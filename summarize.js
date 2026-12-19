@@ -2,7 +2,7 @@
 // pour le jour du bulletin et le lendemain (projection), et l'intègre à la page.
 // Usage : node summarize.js page.html   (réécrit la page ; a besoin de playwright-core et de Chrome)
 const fs = require('fs'), path = require('path');
-const { chromium } = require('playwright-core');
+const { chromium } = require(require.resolve('playwright-core', { paths: [process.cwd(), __dirname] }));
 const file = path.resolve(process.argv[2] || 'skicondis.html');
 const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 // six vues au zoom 10 qui couvrent les Alpes suisses (1300 × 900 px ≈ 70 tuiles de relief chacune)
