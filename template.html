@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkiCondis</title>
+<meta name="description" content="SkiCondis, carte des conditions de ski de randonnée en Suisse : où trouver de la bonne neige, pour quel risque d'avalanche. Croise le bulletin SLF, les mesures des stations SLF, la météo MeteoSuisse ICON-CH et le relief.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#14161a);--panel:light-dark(#ffffff,#1d2026);--ink:light-dark(#16181c,#eceae6);--mute:light-dark(#5d6068,#a3a6ad);--line:light-dark(#dcd8d0,#33363d);--acc:#c8371e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr)}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:22px;line-height:1.05;margin:0;font-weight:700}
+h1 span{color:var(--acc)}
+#status{color:var(--mute);font-size:13px;flex:1 1 260px}
+.ctl{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap}
+.ctl label{font-size:13px;color:var(--mute)}
+select,button,input[type=number]{font:inherit;font-size:15px;min-height:38px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+input[type=number]{width:84px}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#map{height:100%;background:#cfd6dc}
+aside{overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:14px 16px 30px}
+aside h2{font-size:17px;margin:18px 0 6px}
+aside h2:first-child{margin-top:0}
+.legend div{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:14px}
+.sw{flex:none;width:18px;height:18px;border-radius:4px;margin-top:2px}
+.small{font-size:13px;color:var(--mute)}
+.verdict{border-radius:10px;padding:8px 12px;font-weight:600;margin:6px 0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px}
+.kv b{font-weight:600}
+ul{padding-left:18px;margin:6px 0}
+li{margin:3px 0}
+.prob{border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.tag{display:inline-block;padding:1px 7px;border-radius:20px;background:var(--bg);border:1px solid var(--line);font-size:12px;margin:1px 2px 1px 0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{padding:4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+.scroll{overflow-x:auto}
+details{margin-top:12px;font-size:14px}
+summary{cursor:pointer;font-weight:600}
+.leaflet-container{font:inherit}
+.lvl{display:inline-block;min-width:22px;text-align:center;border-radius:4px;color:#111;font-weight:700;padding:0 5px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.top b{font-weight:600}
+.top button{min-height:32px;font-size:13px}
+.q{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:-4px 0 12px;border-bottom:1px solid var(--line);position:sticky;top:-14px;background:var(--panel);padding-top:6px;z-index:2}
+.tabs button{border:0;border-radius:8px 8px 0 0;background:none;min-height:40px;padding:4px 10px;color:var(--mute);font-weight:600}
+.tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
+.pane[hidden]{display:none}
+.warn{background:#fff3cd;color:#5c4400;border-radius:8px;padding:6px 10px;font-size:13px;margin:8px 0}
+@media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:auto 62vh auto}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}}
+</style>
+</head>
+<body>
+<header>
+ <h1>Ski<span>Condis</span></h1>
+ <div class="ctl">
+  <label for="mode">Carte</label>
+  <select id="mode"><option value="ski">Où skier (neige × risque)</option><option value="snow">Type de neige</option><option value="risk">Risque avalanche</option><option value="hs">Hauteur de neige</option></select>
+  <label for="tol">Risque accepté</label>
+  <select id="tol"><option value="0">RR ≤ 0,5 (prudent)</option><option value="1" selected>RR ≤ 1 (standard Munter)</option><option value="2">RR ≤ 1,5 (engagé)</option></select>
+  <label for="period">Moment</label>
+  <select id="period"><option value="am">Matin</option><option value="pm">Après-midi</option></select>
+  <label for="group">Groupe</label>
+  <select id="group"><option value="3" selected>À deux, espacés</option><option value="2">À deux, sans espacement</option><option value="1">Seul</option><option value="2.01">Groupe de 5+ espacé</option><option value="1.01">Groupe de 5+</option></select>
+  <button id="reload" type="button">Actualiser</button>
+ </div>
+ <div id="status">Chargement…</div>
+</header>
+<div id="map" role="application" aria-label="Carte de skiabilité"></div>
+<aside id="side">
+ <div class="tabs" role="tablist">
+  <button type="button" role="tab" data-tab="point" aria-selected="true">Point</button>
+  <button type="button" role="tab" data-tab="best" aria-selected="false">Meilleurs secteurs</button>
+  <button type="button" role="tab" data-tab="cond" aria-selected="false">Conditions</button>
+  <button type="button" role="tab" data-tab="guide" aria-selected="false">Mode d'emploi</button>
+  <button type="button" role="tab" data-tab="method" aria-selected="false">Méthode</button>
+ </div>
+ <div class="pane" data-pane="point">
+ <div id="legend" class="legend"></div>
+ <div id="info"><h2>Cliquez sur la carte</h2><p class="small">Le détail d'un point s'affiche ici : neige attendue, hauteur estimée, danger, problèmes avalancheux, stations proches.</p></div>
+ </div>
+ <div class="pane" data-pane="best" hidden>
+  <h2>Meilleurs secteurs dans la zone affichée</h2>
+  <p class="small">Combinaisons région × exposition × altitude qui existent dans le relief de la zone visible, classées par qualité de neige, avec un risque résiduel sous votre limite (évalué pour une pente de 30°). Déplacez ou zoomez la carte puis relancez.</p>
+  <button type="button" id="bestgo">Chercher dans la zone affichée</button>
+  <div id="best"></div>
+ </div>
+ <div class="pane" data-pane="cond" hidden>
+ <div id="obsview"></div>
+ <details id="obsbox">
+  <summary>Mes observations (webcams, terrain)</summary>
+  <p class="small">Si une webcam ou une sortie montre une autre limite de neige skiable que l'estimation, saisissez-la ici : elle remplace l'estimation sur toute la carte. Laissez vide pour l'estimation automatique.</p>
+  <div class="ctl"><label for="obsN">Limite skiable, versants nord (m)</label><input id="obsN" type="number" min="0" max="3500" step="50"></div>
+  <div class="ctl" style="margin-top:6px"><label for="obsS">Limite skiable, versants sud (m)</label><input id="obsS" type="number" min="0" max="3500" step="50"></div>
+ </details>
+ <div id="wx"></div>
+ <h2>Webcams</h2>
+ <p class="small">Les icônes de caméra sur la carte renvoient aux webcams de l'Oberland. Pour le reste de la Suisse :</p>
+ <ul>
+  <li><a href="https://feratel.com/en/webcams/switzerland" target="_blank" rel="noopener">feratel, toute la Suisse</a></li>
+  <li><a href="https://www.skiresort.info/weather/webcams/switzerland/" target="_blank" rel="noopener">skiresort.info, webcams des domaines suisses</a></li>
+  <li><a href="https://www.roundshot.com/en/webcams.html/12" target="_blank" rel="noopener">Roundshot, panoramas à 360°</a></li>
+  <li><a href="https://www.snow-online.com/webcams_switzerland/_4" target="_blank" rel="noopener">snow-online, Suisse</a></li>
+ </ul>
+ </div>
+ <div class="pane" data-pane="guide" hidden>
+  <h2>Utiliser SkiCondis en 5 étapes</h2>
+  <ol>
+   <li><b>Réglez vos paramètres</b> en haut : le risque accepté (RR ≤ 1 est le standard de Munter), votre groupe, et le moment (matin ou après-midi, qui change la neige de printemps et le réchauffement).</li>
+   <li><b>Zoomez sur un massif.</b> À petite échelle, la carte montre le niveau de danger par région. L'analyse pente par pente apparaît à partir d'environ 1:50 000.</li>
+   <li><b>Lisez la carte « Où skier ».</b> Le bleu foncé indique une excellente neige à risque accepté, le bleu clair une bonne neige, le beige une neige moyenne et le brun une neige médiocre. Les hachures rouges signalent un risque au-dessus de votre limite. Passez à « Type de neige » pour comprendre pourquoi.</li>
+   <li><b>Ouvrez l'onglet « Meilleurs secteurs ».</b> Il classe les combinaisons région × exposition × altitude de la zone affichée. « Voir » centre la carte sur l'une d'elles.</li>
+   <li><b>Cliquez sur votre itinéraire</b>, pente par pente : la neige attendue, la hauteur estimée, le danger, les problèmes avalancheux et le calcul du risque. Puis vérifiez avec le bulletin complet et les webcams (onglet « Conditions »), et saisissez ce que vous observez.</li>
+  </ol>
+  <h2>Lire le risque résiduel (méthode de réduction de Munter)</h2>
+  <p><b>RR = potentiel de danger ÷ (pente × exposition × groupe).</b> Un RR de 1 ou moins est le risque jugé acceptable par Munter. Plus le chiffre est bas, plus la marge est grande.</p>
+  <div class="scroll"><table>
+   <thead><tr><th>Élément</th><th>Valeur</th></tr></thead>
+   <tbody>
+    <tr><td>Potentiel de danger</td><td>Niveau 1 : 2 · niveau 2 : 4 · niveau 3 : 8 · niveau 4 : 16. Sous-niveau + : ×1,4, sous-niveau − : ×0,75. +50 % si la météo ajoute une surcharge que le bulletin ne mentionne pas (vent, neige fraîche, réchauffement).</td></tr>
+    <tr><td>Pente (partie la plus raide)</td><td>Moins de 30° : 6 · 30 à 34° : 4 · 35 à 39° : 2 · 40° et plus : 1</td></tr>
+    <tr><td>Exposition</td><td>Hors des zones critiques du bulletin (expositions et altitudes) : 4. Sinon : versant sud 3, est ou ouest 2, nord 1.</td></tr>
+    <tr><td>Groupe</td><td>À deux espacés : 3 · à deux : 2 · groupe de 5 et plus espacé : 2 · seul ou grand groupe : 1</td></tr>
+   </tbody></table></div>
+  <p><b>Exemple.</b> Pente de 28°, exposée sud-ouest, à 2258 m, bulletin 2+ avec des plaques au-dessus de 2000 m au sud-ouest, réchauffement sans regel. Potentiel : 4 × 1,4 × 1,5 = 8,4. Facteurs : 6 (moins de 30°) × 3 (versant sud dans la zone critique) × 3 (à deux, espacés) = 54. RR = 8,4 ÷ 54 = 0,16 : acceptable.</p>
+  <p>Au même endroit, une pente de 38° donne 8,4 ÷ (2 × 3 × 3) = 0,47, encore acceptable. Une pente de 38° orientée nord donne 8,4 ÷ (2 × 1 × 3) = 1,4, à la limite.</p>
+  <p class="small">La méthode ne couvre pas la neige mouillée : quand la carte annonce de la neige humide ou de la moquette l'après-midi, c'est l'horaire qui protège (partir tôt, être sorti des pentes raides avant le ramollissement). Les zones de dépôt sous des pentes raides ne sont pas comptées : regardez toujours ce qui vous domine.</p>
+ </div>
+ <div class="pane" data-pane="method" hidden>
+ <details open>
+  <summary>Méthode et limites</summary>
+  <p><b>Hauteur de neige.</b> Mesures des stations SLF (réseau IMIS et sites d'observation manuels) de toute la Suisse, intégrées au moment où le fichier a été généré. Pour chaque endroit, une régression locale de la hauteur de neige selon l'altitude est calculée avec les stations voisines (pondérées par la distance). Elle est ensuite corrigée selon l'exposition (en plein hiver, environ −35 % en sud raide et +10 % en nord), et selon le vent (+15 % sous le vent, −25 % au vent). Moins de 15 cm : non skiable. Entre 15 et 40 cm : neige mince.</p>
+  <p><b>Type de neige.</b> Il est déduit pour chaque tranche de 100 m d'altitude à partir de la météo ICON-CH2 des 72 dernières heures : la limite pluie-neige suit l'isotherme 0 °C moins 300 m. On en tire la neige fraîche, la pluie, le soleil et le réchauffement (fonte), le regel nocturne et le vent (mesuré aux stations IMIS, sinon modélisé). Les plaques signalées par le bulletin sont aussi reprises.</p>
+  <p><b>Risque.</b> Méthode de réduction de Munter, version élémentaire, appliquée à chaque pente. Le potentiel de danger vaut 2, 4, 8 ou 16 selon le niveau du bulletin (×1,4 pour un sous-niveau +, ×0,75 pour un −, ×1,5 si la météo ajoute une surcharge que le bulletin ne signale pas). On le divise par les facteurs de réduction : pente, exposition (hors zones critiques du bulletin ×4, sinon sud ×3, est ou ouest ×2) et groupe. RR ≤ 1 est le risque résiduel jugé acceptable par Munter. La méthode ne couvre pas la neige mouillée.</p>
+  <p><b>Où skier.</b> On colore les pentes de 20° et plus où il y a assez de neige, selon la qualité de neige attendue, si le risque résiduel reste sous votre limite. Les autres sont hachurées en rouge.</p>
+  <p><b>Limites.</b> Il s'agit d'estimations, à 30 m de résolution pour le relief et à 2 km pour la météo. Les corniches, les couloirs étroits et les variations locales du vent ne sont pas visibles. La carte aide à choisir où aller voir. Elle ne remplace ni la lecture complète du bulletin, ni l'observation sur place, ni la méthode de réduction.</p>
+ </details>
+ <p class="small" style="margin-top:14px">Données : <a href="https://www.slf.ch/fr/bulletin-davalanches-et-situation-nivologique/">bulletin et stations SLF</a>, <a href="https://www.meteosuisse.admin.ch">MeteoSuisse ICON-CH2</a> via <a href="https://open-meteo.com">Open-Meteo</a>, fond <a href="https://www.swisstopo.admin.ch">swisstopo</a>, relief <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>. Voir aussi la <a href="https://www.slf.ch/fr/bulletin-davalanches-et-situation-nivologique/situation-nivologique/hauteur-de-neige-et-neige-fraiche/">carte de hauteur de neige du SLF</a>.</p>
+ </div>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// ================= Configuration =================
+const SNOW = /*SNOWDATA*/null;
+const BOUNDS = [[45.80, 5.90], [47.85, 10.55]]; // Suisse
+const SLF_URL = 'https://aws.slf.ch/api/bulletin/caaml/fr/geojson';
+const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const LEVELS = {low: 1, moderate: 2, considerable: 3, high: 4, very_high: 5};
+const LVL_NAME = ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'];
+const LVL_COL = ['', '#ccff66', '#ffff00', '#ff9900', '#ff0000', '#9e0000'];
+const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const ASP_FR = {N: 'N', NE: 'NE', E: 'E', SE: 'SE', S: 'S', SW: 'SO', W: 'O', NW: 'NO'};
+const PROB_FR = {new_snow: 'Neige fraîche', wind_slab: 'Neige soufflée', persistent_weak_layers: 'Neige ancienne', wet_snow: 'Neige mouillée', gliding_snow: 'Avalanches de glissement', favourable_situation: 'Situation favorable', no_distinct_avalanche_problem: 'Pas de problème marqué', cornices: 'Corniches'};
+const RISK_COL = [[46, 158, 79], [242, 194, 48], [238, 122, 29], [211, 47, 47]];
+const RISK_TXT = ['Très faible (RR ≤ 0,5)', 'Acceptable (RR ≤ 1)', 'Limite (RR ≤ 1,5)', 'Trop élevé (RR > 1,5)'];
+const RR_MAX = [.5, 1, 1.5];
+const fmtRR = v => v >= 50 ? '—' : v.toFixed(v < 1 ? 2 : 1).replace('.', ',');
+const SUNNY = ['SE', 'S', 'SW'], HALF = ['E', 'W'], SHADY = ['NW', 'N', 'NE'];
+// Types de neige : couleur, libellé, qualité de ski (0 à 3), explication
+const ST = {
+ powder:     {c: [37, 99, 235],  t: 'Poudreuse (neige fraîche)', q: 3, d: 'Neige tombée ces 72 h à cette altitude, peu touchée par le vent ni le soleil.'},
+ cold_old:   {c: [96, 190, 230], t: 'Neige froide ancienne', q: 2, d: 'Versant ombragé et froid : neige sans croûte, souvent tassée mais agréable.'},
+ spring:     {c: [245, 158, 11], t: 'Neige de printemps (moquette)', q: 3, d: 'Cycle regel-dégel : excellente une fois ramollie, avant qu\'elle ne devienne lourde.'},
+ spring_am:  {c: [180, 120, 30], t: 'Regel dur, à attendre', q: 1.5, d: 'Croûte de regel portante tôt le matin, qui deviendra moquette avec le soleil.'},
+ wind_slab:  {c: [147, 72, 201], t: 'Neige soufflée, plaquée', q: 1.75, d: 'Accumulations sous le vent : souvent agréable à skier, mais c\'est là que se trouvent les plaques.'},
+ wind_affected: {c: [120, 90, 180], t: 'Neige ventée, irrégulière', q: 1.25, d: 'Haute montagne avec vent fort : même de côté, la neige est remaniée, tassée par endroits, soufflée ailleurs.'},
+ wind_crust: {c: [100, 105, 150], t: 'Neige ventée dure (croûte, sastrugi)', q: 1, d: 'Versant au vent ou crête : neige érodée, compactée, irrégulière.'},
+ sun_crust:  {c: [214, 196, 120], t: 'Croûte de soleil regelée', q: 1, d: 'Versant ensoleillé qui a fondu puis regelé : croûte, cassante ou portante.'},
+ wet:        {c: [139, 90, 43],  t: 'Neige mouillée, lourde', q: 1, d: 'Pas de regel ou fort réchauffement : neige profonde et lourde, risque de neige mouillée.'},
+ rain_crust: {c: [90, 70, 54],   t: 'Croûte de pluie', q: 0.5, d: 'Pluie tombée sur la neige à cette altitude, regelée, sans neige fraîche suffisante dessus.'},
+ old:        {c: [176, 186, 196], t: 'Neige ancienne variable', q: 1.5, d: 'Ni neige fraîche ni regel marqué : qualité variable.'},
+ thin:       {c: [215, 205, 185], t: 'Neige mince, cailloux', q: 0.5, d: 'Entre 15 et 40 cm estimés : skiable par endroits, gare aux pierres.'},
+ none:       {c: [141, 143, 148], t: 'Pas assez de neige', q: 0, d: 'Moins de 15 cm estimés.'}
+};
+const FAM = {
+ cold:  {c: [37, 99, 235],  t: 'Poudreuse ou neige froide', d: 'Neige fraîche, ou neige ancienne restée froide à l\'ombre : la meilleure en hiver.'},
+ spring:{c: [245, 158, 11], t: 'Neige de printemps', d: 'Regel la nuit, dégel le jour : dure tôt le matin, excellente une fois ramollie.'},
+ wind:  {c: [147, 51, 234], t: 'Neige travaillée par le vent', d: 'Plaques sous le vent (là où se trouve le danger), neige dure et sastrugis au vent.'},
+ crust: {c: [100, 116, 139], t: 'Neige dure ou croûtée', d: 'Croûte de soleil ou de pluie, ou neige ancienne sans regel marqué.'},
+ wet:   {c: [219, 39, 119], t: 'Neige humide et lourde', d: 'Pas de regel ou fort redoux : lourde, et risque de neige mouillée.'},
+ thin:  {c: [203, 213, 225], t: 'Peu ou pas de neige', d: 'Moins de 40 cm estimés : cailloux, ou pas skiable.'}
+};
+const FAM_OF = {powder: 'cold', cold_old: 'cold', spring: 'spring', spring_am: 'spring', wind_slab: 'wind', wind_crust: 'wind', wind_affected: 'wind', sun_crust: 'crust', rain_crust: 'crust', old: 'crust', wet: 'wet', thin: 'thin', none: 'thin'};
+const ST_ORDER = ['powder', 'spring', 'cold_old', 'wind_slab', 'wind_affected', 'spring_am', 'old', 'wind_crust', 'sun_crust', 'wet', 'rain_crust', 'thin', 'none'];
+const QCOL = q => q >= 2.75 ? [29, 78, 216] : q >= 2 ? [59, 158, 230] : q >= 1.25 ? [200, 182, 140] : [150, 110, 80];
+const QTXT = q => q >= 2.75 ? 'Excellente' : q >= 2 ? 'Bonne' : q >= 1.25 ? 'Moyenne' : 'Médiocre';
+// Webcams (pages publiques ; elles s'ouvrent dans un nouvel onglet)
+const WEBCAMS = [
+ ['Gadmen', 46.737, 8.353, 'https://www.bergfex.com/gadmen/webcams/c19700/'],
+ ['Tälli (Gadmen)', 46.727, 8.373, 'https://www.bergfex.com/gadmen/webcams/c11008/'],
+ ['Schilthorn', 46.558, 7.835, 'https://www.bergfex.com/snow-parks/freestyle-park-schilthorn/webcams/c15388/'],
+ ['Tschentenalp (Adelboden)', 46.493, 7.535, 'https://www.bergfex.com/adelboden/webcams/c26035/'],
+ ['Sillerenbühl (Adelboden)', 46.468, 7.523, 'https://www.bergfex.com/adelboden/webcams/c7521/'],
+ ['Metschstand (Lenk)', 46.435, 7.462, 'https://www.bergfex.com/lenk/webcams/c8472/'],
+ ['Videmanette (Rougemont)', 46.443, 7.231, 'https://www.bergfex.com/gstaad/webcams/c8372/'],
+ ['Springenboden (Diemtigtal)', 46.622, 7.530, 'https://www.bergfex.com/springenboden/webcams/'],
+ ['Adelboden, Lenk, Kandersteg (toutes)', 46.490, 7.660, 'https://adelboden-lenk-kandersteg.ch/en/webcams'],
+ ['Oberland bernois (liste)', 46.600, 7.900, 'https://www.snow-online.com/webcams_bernese-oberland/']
+];
+
+// ================= State & helpers =================
+const S = {features: [], wx: [], wind: [], day: null, period: 'am', group: 3, tol: 1, mode: 'ski', obsN: null, obsS: null, demCache: new Map(), grid: null, hist: null};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const strip = h => { const d = new DOMParser().parseFromString(String(h || ''), 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); };
+const setStatus = t => { $('status').textContent = t; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const kmDist = (la1, lo1, la2, lo2) => Math.hypot((la1 - la2) * 111.2, (lo1 - lo2) * 76.4);
+const sector = a => ASPECTS[Math.round(a / 45) % 8];
+const rgb = c => `rgb(${c.join(',')})`;
+try { const p = JSON.parse(localStorage.getItem('skiab3') || '{}'); for (const k of ['mode', 'tol', 'period', 'group', 'obsN', 'obsS']) if (p[k] != null && $(k)) $(k).value = p[k]; } catch (e) {}
+
+// ================= Map =================
+const map = L.map('map', {minZoom: 8, maxZoom: 16, maxBounds: [[45.4, 5.4], [48.3, 11.1]]}).setView([46.62, 8.1], 9);
+const ANALYSIS_ZOOM = 11;
+const swiss = L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', {maxZoom: 18, attribution: '© swisstopo'}).addTo(map);
+const swissGrey = L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg', {maxZoom: 18, attribution: '© swisstopo'});
+const ski = L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo-karto.skitouren/default/current/3857/{z}/{x}/{y}.png', {maxZoom: 17, opacity: .9, attribution: 'Itinéraires © swisstopo / CAS'});
+const slope30 = L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.hangneigung-ueber_30/default/current/3857/{z}/{x}/{y}.png', {maxZoom: 17, opacity: .6, attribution: 'Pentes > 30° © swisstopo'});
+const regionsLayer = L.layerGroup().addTo(map), badgeLayer = L.layerGroup(), wxLayer = L.layerGroup(), stLayer = L.layerGroup(), camLayer = L.layerGroup().addTo(map);
+
+// ================= Terrain =================
+function loadDem(z, x, y) {
+ const k = `${z}/${x}/${y}`;
+ if (S.demCache.has(k)) return S.demCache.get(k);
+ const p = new Promise((res, rej) => {
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = () => {
+   const c = document.createElement('canvas'); c.width = c.height = 256;
+   const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(img, 0, 0);
+   const d = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
+   for (let i = 0; i < 65536; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768;
+   res(e);
+  };
+  img.onerror = () => rej(new Error('DEM ' + k));
+  img.src = DEM_URL(z, x, y);
+ });
+ S.demCache.set(k, p);
+ if (S.demCache.size > 500) S.demCache.delete(S.demCache.keys().next().value);
+ return p;
+}
+const tile2lon = (x, z) => x / 2 ** z * 360 - 180;
+const tile2lat = (y, z) => { const n = Math.PI - 2 * Math.PI * y / 2 ** z; return 180 / Math.PI * Math.atan(Math.sinh(n)); };
+const lon2tile = (lon, z) => (lon + 180) / 360 * 2 ** z;
+const lat2tile = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
+function slopeAspect(e, i, j, cell) {
+ const at = (a, b) => e[clamp(b, 0, 255) * 256 + clamp(a, 0, 255)];
+ const dzdx = ((at(i + 1, j - 1) + 2 * at(i + 1, j) + at(i + 1, j + 1)) - (at(i - 1, j - 1) + 2 * at(i - 1, j) + at(i - 1, j + 1))) / (8 * cell);
+ const dzdy = ((at(i - 1, j + 1) + 2 * at(i, j + 1) + at(i + 1, j + 1)) - (at(i - 1, j - 1) + 2 * at(i, j - 1) + at(i + 1, j - 1))) / (8 * cell);
+ let asp = Math.atan2(-dzdx, dzdy) * 180 / Math.PI; if (asp < 0) asp += 360;
+ return [Math.atan(Math.hypot(dzdx, dzdy)) * 180 / Math.PI, asp];
+}
+
+// ================= Bulletin =================
+function bbox(geom) {
+ let x0 = 999, y0 = 999, x1 = -999, y1 = -999;
+ const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+ for (const p of polys) for (const [x, y] of p[0]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+ return [x0, y0, x1, y1];
+}
+function inRing(x, y, r) {
+ let ins = false;
+ for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; }
+ return ins;
+}
+function inGeom(x, y, g) {
+ const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+ return polys.some(p => inRing(x, y, p[0]) && !p.slice(1).some(h => inRing(x, y, h)));
+}
+function findRegion(lon, lat, cands) {
+ for (const f of cands) if (lon >= f.bb[0] && lon <= f.bb[2] && lat >= f.bb[1] && lat <= f.bb[3] && inGeom(lon, lat, f.geometry)) return f;
+ return null;
+}
+const bound = v => v == null ? null : (v === 'treeline' ? 1900 : +v);
+const elevOk = (el, z) => { if (!el) return true; const lo = bound(el.lowerBound), hi = bound(el.upperBound); return (lo == null || z >= lo) && (hi == null || z < hi); };
+const timeOk = vp => !vp || vp === 'all_day' || (S.period === 'am' ? vp === 'earlier' : vp === 'later');
+const aspOk = (asps, a) => !asps || !asps.length || asps.includes(a);
+function dangerAt(f, z, asp) {
+ if (!f) return {lvl: 0, sub: 'neutral', probs: [], core: false};
+ const p = f.properties; let lvl = 0, sub = 'neutral';
+ for (const r of p.dangerRatings || []) {
+  if (!timeOk(r.validTimePeriod) || !elevOk(r.elevation, z) || !aspOk(r.aspects, asp)) continue;
+  const v = LEVELS[r.mainValue] || 0; if (v > lvl) { lvl = v; sub = r.customData?.CH?.subdivision || 'neutral'; }
+ }
+ if (!lvl) for (const r of p.dangerRatings || []) { const v = LEVELS[r.mainValue] || 0; if (v && (!lvl || v < lvl)) { lvl = v; sub = r.customData?.CH?.subdivision || 'neutral'; } }
+ const probs = (p.avalancheProblems || []).filter(a => !['favourable_situation', 'no_distinct_avalanche_problem'].includes(a.problemType) && timeOk(a.validTimePeriod) && elevOk(a.elevation, z) && aspOk(a.aspects, asp));
+ return {lvl, sub, probs, core: probs.some(a => a.problemType !== 'gliding_snow')};
+}
+// Méthode de réduction de Munter (version élémentaire) : risque résiduel RR = potentiel de danger / facteurs de réduction
+function munter(slope, d, asp, extra) {
+ if (!d.lvl) return {rr: .1, dp: 0, f1: 1, f2: 1, f3: 1};
+ if (d.lvl >= 5) return {rr: 99, dp: 32, f1: 1, f2: 1, f3: 1};
+ let dp = [0, 2, 4, 8, 16][d.lvl] * (d.sub === 'plus' ? 1.4 : d.sub === 'minus' ? .75 : 1);
+ if (extra) dp *= 1.5;
+ const f1 = slope < 30 ? 6 : slope < 35 ? 4 : slope < 40 ? 2 : 1;
+ const f2 = !d.core ? 4 : SUNNY.includes(asp) ? 3 : HALF.includes(asp) ? 2 : 1;
+ const f3 = Math.round(S.group);
+ return {rr: dp / (f1 * f2 * f3), dp, f1, f2, f3};
+}
+const rrClass = rr => rr <= .5 ? 0 : rr <= 1 ? 1 : rr <= 1.5 ? 2 : 3;
+
+// ================= Snow depth from stations =================
+function buildSnowGrid() {
+ const st = (SNOW?.stations || []).filter(s => s.hs != null);
+ if (!st.length) return null;
+ const step = .03, la0 = BOUNDS[0][0] - .04, lo0 = BOUNDS[0][1] - .04, nla = Math.ceil((BOUNDS[1][0] - la0 + .04) / step) + 1, nlo = Math.ceil((BOUNDS[1][1] - lo0 + .04) / step) + 1;
+ const cells = new Array(nla * nlo);
+ for (let a = 0; a < nla; a++) for (let b = 0; b < nlo; b++) {
+  const lat = la0 + a * step, lon = lo0 + b * step;
+  let Sw = 0, Sz = 0, Sh = 0, Szz = 0, Szh = 0, zmax = 0;
+  for (const s of st) {
+   const d = kmDist(lat, lon, s.lat, s.lon); if (d > 40) continue;
+   const w = 1 / (d * d + 16);
+   Sw += w; Sz += w * s.z; Sh += w * s.hs; Szz += w * s.z * s.z; Szh += w * s.z * s.hs;
+   if (d < 25) zmax = Math.max(zmax, s.z);
+  }
+  if (!Sw) { cells[a * nlo + b] = null; continue; }
+  const den = Sw * Szz - Sz * Sz;
+  let k = den > 1e-6 ? (Sw * Szh - Sz * Sh) / den : 0;
+  k = clamp(k, 0, .25);
+  cells[a * nlo + b] = {a: (Sh - k * Sz) / Sw, k, zcap: (zmax || 2500) + 400};
+ }
+ return {la0, lo0, step, nla, nlo, cells};
+}
+function hsFlat(lat, lon, z) {
+ const g = S.grid; if (!g) return null;
+ const a = Math.round((lat - g.la0) / g.step), b = Math.round((lon - g.lo0) / g.step);
+ const c = g.cells[clamp(a, 0, g.nla - 1) * g.nlo + clamp(b, 0, g.nlo - 1)];
+ if (!c) return null;
+ return Math.max(0, c.a + c.k * Math.min(z, c.zcap));
+}
+function aspectFactor(asp, slope) {
+ const m = (S.day || new Date()).getMonth(); // 0 = janvier
+ const south = m >= 3 && m <= 5 ? .45 : (m === 1 || m === 2) ? .55 : .65;
+ const f = {N: 1.1, NE: 1.05, NW: 1.05, E: .9, W: .9, SE: (1 + south) / 2 + .02, SW: (1 + south) / 2 + .02, S: south}[asp];
+ return 1 + (f - 1) * Math.min(1, slope / 30);
+}
+
+// ================= Weather =================
+const BAND0 = 600, NB = 40, bandIdx = z => clamp(Math.round((z - BAND0) / 100), 0, NB - 1);
+function localDay(d) { return d.toLocaleDateString('sv-SE', {timeZone: 'Europe/Zurich'}); }
+function addDays(day, n) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function regionPoints() {
+ // un point météo par région SLF : centre de son plus grand polygone
+ return S.features.map(f => {
+  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  const ring = polys.reduce((a, p) => p[0].length > a.length ? p[0] : a, []);
+  let x = 0, y = 0; for (const [lo, la] of ring) { x += lo; y += la; }
+  return [f.properties.regions[0].name, +(y / ring.length).toFixed(3), +(x / ring.length).toFixed(3)];
+ });
+}
+async function fetchWx(pts, m) {
+ const vars = 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,freezing_level_height,cloud_cover';
+ const out = [];
+ for (let k = 0; k < pts.length; k += 50) {
+  const ch = pts.slice(k, k + 50);
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${ch.map(p => p[1]).join(',')}&longitude=${ch.map(p => p[2]).join(',')}&hourly=${vars}${m ? '&models=' + m : ''}&past_days=3&forecast_days=4&timezone=Europe%2FZurich`;
+  const r = await fetch(url); let d = await r.json(); if (d.error) throw new Error(d.reason);
+  if (!Array.isArray(d)) d = [d]; out.push(...d);
+ }
+ return out;
+}
+async function loadWeather() {
+ const WX_POINTS = S.wxPoints || (S.wxPoints = regionPoints());
+ let data, model = 'ICON-CH2 (MeteoSuisse)';
+ try { data = await fetchWx(WX_POINTS, 'meteoswiss_icon_ch2'); }
+ catch (e) { data = await fetchWx(WX_POINTS, ''); model = 'meilleur modèle disponible'; }
+ const day = localDay(S.day), dm1 = addDays(day, -1), dm2 = addDays(day, -2);
+ S.wxModel = model; _wxC.clear(); _wiC.clear();
+ S.wx = data.map((d, n) => {
+  const h = d.hourly, T = h.time, idx = t => T.indexOf(t);
+  const P = h.precipitation, F = h.freezing_level_height.map(v => v ?? 0), C = h.cloud_cover, WS = h.wind_speed_10m, WD = h.wind_direction_10m, WG = h.wind_gusts_10m;
+  const i09 = idx(day + 'T09:00'), i12 = idx(day + 'T12:00'), i14 = idx(day + 'T14:00');
+  const dayStats = ds => {
+   const a = idx(ds + 'T10:00'), b = idx(ds + 'T16:00'); if (a < 0) return null;
+   let sun = 0, fmax = 0; for (let i = a; i <= b; i++) { if ((C[i] ?? 100) < 40) sun++; fmax = Math.max(fmax, F[i]); }
+   return {sun, fmax};
+  };
+  const nightMin = ds => { const a = idx(ds + 'T00:00'), b = idx(ds + 'T07:00'); if (a < 0) return null; let m = 1e9, cl = 0; for (let i = a; i <= b; i++) { m = Math.min(m, F[i]); cl += (C[i] ?? 100); } return {fmin: m, cloudy: cl / (b - a + 1) > 70}; };
+  const today = dayStats(day), past = [dayStats(dm1), dayStats(dm2)].filter(Boolean), night = nightMin(day);
+  // tables par tranche d'altitude
+  const fresh = new Float32Array(NB), rain = new Float32Array(NB), after = new Float32Array(NB);
+  const lastRain = new Int16Array(NB).fill(-1);
+  const end = i09 >= 0 ? (S.period === 'pm' ? i14 : i09) : T.length - 1;
+  for (let i = Math.max(0, end - 72); i <= end; i++) {
+   const p = P[i] || 0; if (p < .1) continue;
+   for (let b = 0; b < NB; b++) {
+    const z = BAND0 + b * 100;
+    if (z >= F[i] - 300) { fresh[b] += p; after[b] += p; } else if (p >= .2) { rain[b] += p; after[b] = 0; lastRain[b] = i; }
+   }
+  }
+  // vent : 48 h avant midi + prévision du jour
+  let vx = 0, vy = 0, wmax = 0, gmax = 0;
+  for (let i = Math.max(0, i12 - 48); i <= i12 && i >= 0; i++) {
+   if (WS[i] == null) continue; wmax = Math.max(wmax, WS[i]); gmax = Math.max(gmax, WG[i] || 0);
+   if (WS[i] >= 20) { vx += WS[i] * Math.sin(WD[i] * Math.PI / 180); vy += WS[i] * Math.cos(WD[i] * Math.PI / 180); }
+  }
+  let from = (Math.atan2(vx, vy) * 180 / Math.PI + 360) % 360; if (!vx && !vy) from = WD[i12] ?? 0;
+  return {
+   name: WX_POINTS[n][0], lat: WX_POINTS[n][1], lon: WX_POINTS[n][2], elev: Math.round(d.elevation),
+   fresh, rain, after, today, past, night,
+   windMax: Math.round(wmax), gustMax: Math.round(gmax), windFrom: from, windLoad: wmax >= 35 || gmax >= 60,
+   windNoon: Math.round(WS[i12] ?? 0), dirNoon: WD[i12] ?? from,
+   fzl14: i14 >= 0 ? Math.round(F[i14] / 50) * 50 : null,
+   fresh72Here: Math.round(fresh[bandIdx(d.elevation)])
+  };
+ });
+}
+const _wxC = new Map(), _wiC = new Map();
+function memo(m, f, lat, lon) { const k = Math.round(lat * 100) * 1000 + Math.round(lon * 100); if (m.has(k)) return m.get(k); const v = f(lat, lon); m.set(k, v); return v; }
+function nearestWx(lat, lon) { return memo(_wxC, nearestWx0, lat, lon); }
+function windAt(lat, lon, z) { const zb = Math.round(z / 400), k = Math.round(lat * 100) * 1e5 + Math.round(lon * 100) * 10 + zb; if (_wiC.has(k)) return _wiC.get(k); const v = windAt0(lat, lon, zb * 400); _wiC.set(k, v); return v; }
+function nearestWx0(lat, lon) { let best = null, bd = 1e9; for (const w of S.wx) { const d = kmDist(lat, lon, w.lat, w.lon); if (d < bd) { bd = d; best = w; } } return best; }
+function windAt0(lat, lon, z) {
+ // station de vent IMIS la plus représentative : proche (< 20 km) et d'altitude comparable (1 km d'écart ≈ 10 km de distance)
+ let best = null, bd = 1e9;
+ for (const s of S.wind) { const d = kmDist(lat, lon, s.lat, s.lon); if (d > 20) continue; const sc = d + Math.abs(s.z - z) / 100; if (sc < bd) { bd = sc; best = s; } }
+ const w = nearestWx0(lat, lon);
+ if (best && bd < 25) return {from: best.wFrom, transport: best.wTransportH >= 3 || best.wMax >= 40, max: best.wMax, src: `mesuré à ${best.name} (${best.z} m)`, fcst: w && w.windNoon >= 35 ? w.dirNoon : null};
+ if (w) {
+  // le vent du modèle est celui de l'altitude du point de grille : on l'augmente au-dessus, on le réduit en dessous
+  const k = clamp(1 + (z - w.elev) / 2500, .7, 1.5), wm = Math.round(w.windMax * k), gm = w.gustMax * k;
+  return {from: w.windFrom, transport: wm >= 35 || gm >= 60, max: wm, src: `modèle ${w.name}, ajusté à ${Math.round(z / 100) * 100} m`, fcst: w.windNoon * k >= 35 ? w.dirNoon : null};
+ }
+ return null;
+}
+function relSector(asp, fromDeg) { // 0 = sous le vent, 2 = au vent, 1 = de côté
+ const a = ASPECTS.indexOf(asp) * 45, lee = (fromDeg + 180) % 360;
+ const d = Math.abs(((a - lee) + 540) % 360 - 180);
+ return d <= 67.5 ? 0 : d >= 112.5 ? 2 : 1;
+}
+
+// ================= Observations webcams (consultation quotidienne) =================
+// observations.json : {date, zones: [{name, lat, lon, r_km, snowN, snowS, note}], summary}
+const OBS = SNOW?.obs && Array.isArray(SNOW.obs.zones) && (Date.now() - new Date(SNOW.obs.date)) / 36e5 < 60 ? SNOW.obs : null;
+function zoneObs(lat, lon) { if (!OBS) return null; let best = null, bd = 1e9; for (const z of OBS.zones) { const d = kmDist(lat, lon, z.lat, z.lon); if (d <= (z.r_km || 20) && d < bd) { bd = d; best = z; } } return best; }
+function obsHtml() {
+ if (!OBS) return '';
+ const d = new Date(OBS.date).toLocaleString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'});
+ return `<h2>Webcams du ${esc(d)}</h2><p class="small">Limites de neige skiable observées, utilisées par la carte tant que vous n'en saisissez pas d'autres.</p>${OBS.zones.map(o => { return o ? `<div class="prob"><b>${esc(o.name)}</b><br>Nord ${o.snowN ?? '–'} m · Sud ${o.snowS ?? '–'} m${o.note ? `<br><span class="small">${esc(o.note)}</span>` : ''}</div>` : ''; }).join('')}${OBS.summary ? `<p class="small">${esc(OBS.summary)}</p>` : ''}`;
+}
+
+// ================= Point evaluation =================
+function evaluate(lat, lon, z, slope, aspDeg, f) {
+ const asp = sector(aspDeg);
+ const d = dangerAt(f, z, asp);
+ const w = nearestWx(lat, lon), wind = windAt(lat, lon, z);
+ const b = bandIdx(z);
+ // --- neige
+ let hs = hsFlat(lat, lon, z);
+ const rel = wind && wind.from != null ? relSector(asp, wind.from) : 1;
+ if (hs != null) {
+  hs *= aspectFactor(asp, slope);
+  if (wind && wind.transport && z >= 1800) hs *= rel === 0 ? 1.15 : rel === 2 ? .75 : 1;
+ }
+ let oN = S.obsN, oS = S.obsS;
+ if (oN == null && oS == null) { const zo = zoneObs(lat, lon); if (zo) { oN = zo.snowN ?? null; oS = zo.snowS ?? null; } }
+ const obs = SHADY.includes(asp) ? oN : SUNNY.includes(asp) ? oS : (oN != null && oS != null ? (oN + oS) / 2 : (oN ?? oS));
+ let type;
+ if (obs != null && z < obs) type = 'none';
+ else if (hs != null && obs == null && hs < 15) type = 'none';
+ else if (hs != null && hs < 40 && (obs == null || z < obs + 150)) type = 'thin';
+ const fresh = w ? w.fresh[b] : 0, rain = w ? w.rain[b] : 0, after = w ? w.after[b] : 0;
+ const sunny = SUNNY.includes(asp) || (HALF.includes(asp) && slope >= 25);
+ const sunToday = w?.today && w.today.sun >= 3;
+ const meltToday = w?.today && (w.today.fmax > z + 200 || (sunny && sunToday && w.today.fmax > z - 300));
+ const meltPast = w && w.past.some(p => p.fmax > z + 200 || (sunny && p.sun >= 3 && p.fmax > z - 300));
+ const refroze = w?.night ? w.night.fmin < z - (w.night.cloudy ? 300 : 100) : true;
+ const windSlabBulletin = d.probs.some(a => a.problemType === 'wind_slab');
+ // au-dessus de la forêt (≈ 2000 m) le vent travaille la neige ; en haute montagne (≥ 2400 m) il touche toutes les expositions
+ const windy = wind && wind.transport && z >= 2000, alpine = z >= 2400;
+ if (!type) {
+  if (rain >= 2 && after < 10) type = 'rain_crust';
+  else if (meltToday && !refroze) type = 'wet';
+  else if (meltToday && sunny) type = S.period === 'pm' ? 'spring' : 'spring_am';
+  else if (windy && rel === 2) type = 'wind_crust';
+  else if (windSlabBulletin || (windy && rel === 0)) type = 'wind_slab';
+  else if (windy && alpine) type = 'wind_affected';
+  else if (fresh >= 10 && !(sunny && meltPast && sunToday)) type = 'powder';
+  else if (sunny && meltPast) type = 'sun_crust';
+  else if (SHADY.includes(asp) && z >= 1500 && (w ? w.fzl14 < z + 200 : true)) type = 'cold_old';
+  else type = 'old';
+  if (S.period === 'pm' && type === 'spring' && w?.today && w.today.fmax > z + 600) type = 'wet';
+ }
+ // --- risque
+ const wf = [];
+ if (slope >= 28 && z >= 1800) {
+  if (windy && rel === 0 && !windSlabBulletin) wf.push(`versant sous le vent (vent ${wind.src}, max ${wind.max} km/h)`);
+  if (fresh >= 30 && !d.probs.some(a => a.problemType === 'new_snow')) wf.push(`${Math.round(fresh)} cm de neige fraîche en 72 h`);
+  if (S.period === 'pm' && meltToday && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('réchauffement : neige qui s\'humidifie l\'après-midi');
+  else if (!refroze && meltToday && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('pas de regel nocturne et réchauffement');
+ }
+ const mu = munter(slope, d, asp, wf.length > 0), risk = rrClass(mu.rr);
+ return {asp, d, f, w, wind, rel, hs: hs == null ? null : Math.round(hs), type, q: ST[type].q, risk, mu, wf, fresh, rain};
+}
+
+// ================= Rendering =================
+function pixelColor(r, slope, i, j) {
+ const m = S.mode;
+ if (m === 'hs') {
+  if (r.type === 'none') return null;
+  const h = r.hs ?? 0;
+  const c = h >= 150 ? [30, 64, 175] : h >= 80 ? [59, 130, 246] : h >= 40 ? [147, 197, 253] : [219, 234, 254];
+  return [c, 140];
+ }
+ if (r.type === 'none') return slope >= 20 ? [[141, 143, 148], 70] : null;
+ if (m === 'snow') return slope >= 15 ? [FAM[FAM_OF[r.type]].c, 170] : null;
+ if (m === 'risk') return slope >= 25 ? [RISK_COL[r.risk], 150] : null;
+ // où skier
+ if (slope < 20 || slope > 50) return null;
+ if (r.mu.rr > RR_MAX[S.tol]) return ((i + j) % 6 < 2) ? [[200, 30, 30], 170] : [[200, 30, 30], 40];
+ return [QCOL(r.q), r.q >= 2 ? 170 : 120];
+}
+const SkiLayer = L.GridLayer.extend({
+ createTile(coords, done) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const {x, y, z} = coords;
+  const lon0 = tile2lon(x, z), lon1 = tile2lon(x + 1, z), lat0 = tile2lat(y, z), lat1 = tile2lat(y + 1, z);
+  if (lon1 < BOUNDS[0][1] || lon0 > BOUNDS[1][1] || lat0 < BOUNDS[0][0] || lat1 > BOUNDS[1][0] || !S.features.length) { setTimeout(() => done(null, c), 0); return c; }
+  loadDem(z, x, y).then(e => {
+   const g = c.getContext('2d'), img = g.createImageData(256, 256), px = img.data;
+   const cell = 40075016.7 * Math.cos((lat0 + lat1) / 2 * Math.PI / 180) / (256 * 2 ** z);
+   const cands = S.features.filter(f => !(f.bb[2] < lon0 || f.bb[0] > lon1 || f.bb[3] < lat1 || f.bb[1] > lat0));
+   const reg = [];
+   for (let j = 0; j < 256; j += 8) for (let i = 0; i < 256; i += 8) reg[(j >> 3) * 32 + (i >> 3)] = findRegion(lon0 + (i + 4) / 256 * (lon1 - lon0), lat0 + (j + 4) / 256 * (lat1 - lat0), cands);
+   for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+    const k = j * 256 + i, zz = e[k];
+    const [s, a] = slopeAspect(e, i, j, cell);
+    if (s < 15 && S.mode !== 'hs') continue;
+    const la = lat0 + (j + .5) / 256 * (lat1 - lat0), lo = lon0 + (i + .5) / 256 * (lon1 - lon0);
+    const r = evaluate(la, lo, zz, s, a, reg[(j >> 3) * 32 + (i >> 3)]);
+    const pc = pixelColor(r, s, i, j); if (!pc) continue;
+    px[k * 4] = pc[0][0]; px[k * 4 + 1] = pc[0][1]; px[k * 4 + 2] = pc[0][2]; px[k * 4 + 3] = pc[1];
+   }
+   g.putImageData(img, 0, 0); done(null, c);
+  }).catch(() => done(null, c));
+  return c;
+ }
+});
+const skiLayer = new SkiLayer({minZoom: ANALYSIS_ZOOM, minNativeZoom: 12, maxNativeZoom: 13, opacity: .85, bounds: BOUNDS, attribution: 'SLF · MeteoSuisse · Terrarium'}).addTo(map);
+L.control.layers({'Carte nationale': swiss, 'Carte grise': swissGrey}, {'Analyse': skiLayer, 'Itinéraires ski (swisstopo)': ski, 'Pentes > 30° (swisstopo)': slope30, 'Stations SLF (mesures)': stLayer, 'Météo modèle (régions)': wxLayer, 'Webcams': camLayer}, {collapsed: true}).addTo(map);
+L.control.scale({imperial: false}).addTo(map);
+const zoomHint = L.control({position: 'bottomleft'});
+zoomHint.onAdd = () => { const d = L.DomUtil.create('div'); d.id = 'zoomhint'; d.style.cssText = 'background:rgba(255,255,255,.92);color:#111;padding:6px 10px;border-radius:8px;font-size:13px'; d.textContent = 'Zoomez pour voir l\'analyse pente par pente. À cette échelle : niveau de danger par région.'; return d; };
+zoomHint.addTo(map);
+// Niveaux de danger : aplats en vue d'ensemble ; en zoomant, simples contours + pastille du niveau, pour ne pas masquer l'analyse
+let showDanger = true;
+try { showDanger = localStorage.getItem('skicondis-danger') !== '0'; } catch (e) {}
+const dangerBtn = L.control({position: 'topleft'});
+dangerBtn.onAdd = () => {
+ const b = L.DomUtil.create('button'); b.type = 'button'; b.id = 'dangerbtn';
+ b.style.cssText = 'font:600 13px/1.2 inherit;min-height:36px;padding:6px 10px;border-radius:8px;border:2px solid rgba(0,0,0,.25);background:#fff;color:#111;cursor:pointer';
+ L.DomEvent.disableClickPropagation(b);
+ b.addEventListener('click', () => { showDanger = !showDanger; try { localStorage.setItem('skicondis-danger', showDanger ? '1' : '0'); } catch (e) {} onZoom(); });
+ return b;
+};
+dangerBtn.addTo(map);
+function onZoom() {
+ const z = map.getZoom(), low = z < ANALYSIS_ZOOM, h = document.getElementById('zoomhint'), b = document.getElementById('dangerbtn');
+ if (h) h.style.display = low ? '' : 'none';
+ if (b) { b.textContent = showDanger ? 'Niveaux de danger : affichés' : 'Niveaux de danger : masqués'; b.setAttribute('aria-pressed', showDanger); }
+ regionsLayer.eachLayer(l => l.setStyle(low ? {weight: 1, color: '#222', dashArray: null, fillOpacity: .3} : {weight: 1.5, color: '#333', dashArray: '6 5', fillOpacity: 0}));
+ if (showDanger) regionsLayer.addTo(map); else map.removeLayer(regionsLayer);
+ if (showDanger && !low) badgeLayer.addTo(map); else map.removeLayer(badgeLayer);
+ if (z >= 10) stLayer.addTo(map); else map.removeLayer(stLayer);
+}
+map.on('zoomend', onZoom);
+map.on('moveend', () => { if (!document.querySelector('[data-pane="cond"]').hidden) drawWxTable(); });
+
+function legend() {
+ const m = S.mode; let h;
+ if (m === 'ski') h = `<h2>Où skier</h2><p class="small">Pentes de 20° à 50° avec assez de neige, colorées selon la qualité de neige attendue, si le risque résiduel reste sous votre limite.</p>
+  ${[[3, 'Excellente (poudreuse, moquette)'], [2, 'Bonne'], [1.5, 'Moyenne'], [.5, 'Médiocre (croûte, mouillée, mince)']].map(([q, t]) => `<div><span class="sw" style="background:${rgb(QCOL(q))}"></span><span>${t}</span></div>`).join('')}
+  <div><span class="sw" style="background:repeating-linear-gradient(45deg,#c81e1e 0 3px,transparent 3px 8px)"></span><span>Risque résiduel au-dessus de votre limite</span></div>`;
+ else if (m === 'snow') h = `<h2>Type de neige attendu</h2>${Object.values(FAM).map(F => `<div><span class="sw" style="background:${rgb(F.c)}"></span><span><b>${F.t}</b><br><span class="small">${F.d}</span></span></div>`).join('')}<p class="small">Cliquez sur un point pour le type précis.</p>`;
+ else if (m === 'risk') h = `<h2>Risque résiduel (méthode de réduction)</h2>${RISK_TXT.map((t, k) => `<div><span class="sw" style="background:${rgb(RISK_COL[k])}"></span><span>${t}</span></div>`).join('')}<p class="small">RR = potentiel de danger du bulletin (2, 4, 8 ou 16 selon le niveau) divisé par les facteurs de réduction : pente (moins de 30° ×6, 30 à 34° ×4, 35 à 39° ×2), exposition (hors zones critiques du bulletin ×4, versants sud ×3, est ou ouest ×2), groupe (à deux espacés ×3). RR ≤ 1 est le seuil standard de Munter. Pentes de 25° et plus. Les pentes douces restent exposées aux pentes raides qui les dominent.</p>`;
+ else h = `<h2>Hauteur de neige estimée</h2>${[['≥ 150 cm', [30, 64, 175]], ['80 à 150 cm', [59, 130, 246]], ['40 à 80 cm', [147, 197, 253]], ['15 à 40 cm', [219, 234, 254]]].map(([t, c]) => `<div><span class="sw" style="background:${rgb(c)}"></span><span>${t}</span></div>`).join('')}<p class="small">Corrigée selon l'exposition et le vent. Les cercles sur la carte indiquent les hauteurs mesurées aux stations.</p>`;
+ $('legend').innerHTML = h;
+}
+
+// ================= Regional terrain histogram & best sectors =================
+async function buildHist() {
+ const b = map.getBounds(), z = 11;
+ const x0 = Math.floor(lon2tile(Math.max(b.getWest(), BOUNDS[0][1]), z)), x1 = Math.floor(lon2tile(Math.min(b.getEast(), BOUNDS[1][1]), z)), y0 = Math.floor(lat2tile(Math.min(b.getNorth(), BOUNDS[1][0]), z)), y1 = Math.floor(lat2tile(Math.max(b.getSouth(), BOUNDS[0][0]), z));
+ if ((x1 - x0 + 1) * (y1 - y0 + 1) > 70) { S.hist = null; $('best').innerHTML = '<p class="warn">Zone trop grande : zoomez sur un massif (environ 60 × 40 km au plus), puis relancez.</p>'; return false; }
+ const H = new Map();
+ const jobs = [];
+ for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push([x, y]);
+ let done = 0;
+ await Promise.all(jobs.map(async ([x, y]) => {
+  let e; try { e = await loadDem(z, x, y); } catch (err) { return; }
+  const lon0 = tile2lon(x, z), lon1 = tile2lon(x + 1, z), lat0 = tile2lat(y, z), lat1 = tile2lat(y + 1, z);
+  const cell = 40075016.7 * Math.cos((lat0 + lat1) / 2 * Math.PI / 180) / (256 * 2 ** z);
+  const cands = S.features.filter(f => !(f.bb[2] < lon0 || f.bb[0] > lon1 || f.bb[3] < lat1 || f.bb[1] > lat0));
+  for (let j = 4; j < 256; j += 8) for (let i = 4; i < 256; i += 8) {
+   const lo = lon0 + i / 256 * (lon1 - lon0), la = lat0 + j / 256 * (lat1 - lat0);
+   if (!b.contains([la, lo])) continue;
+   const f = findRegion(lo, la, cands); if (!f) continue;
+   for (let dj = -3; dj <= 3; dj += 3) for (let di = -3; di <= 3; di += 3) {
+    const ii = i + di, jj = j + dj, zz = e[jj * 256 + ii];
+    const [s, a] = slopeAspect(e, ii, jj, cell);
+    if (s < 25 || s > 45 || zz < 1200) continue;
+    const key = f.properties.bulletinID + '|' + f.properties.regions[0].regionID;
+    let h = H.get(key); if (!h) H.set(key, h = {f, cells: new Map()});
+    const ck = sector(a) + '|' + Math.floor(zz / 300) * 300;
+    let cc = h.cells.get(ck); if (!cc) h.cells.set(ck, cc = {n: 0, lat: 0, lon: 0, z: 0, s: 0});
+    cc.n++; cc.lat += la; cc.lon += lo; cc.z += zz; cc.s += s;
+   }
+  }
+  done++; $('bestgo').textContent = `Analyse du relief… ${done}/${jobs.length}`;
+ }));
+ S.hist = H; return true;
+}
+function bestSectors() {
+ if (!S.hist) return;
+ const out = [];
+ for (const {f, cells} of S.hist.values()) for (const [k, c] of cells) {
+  if (c.n < 12) continue;
+  const [asp, z0] = k.split('|'), lat = c.lat / c.n, lon = c.lon / c.n, zm = c.z / c.n;
+  const aspDeg = ASPECTS.indexOf(asp) * 45;
+  const r30 = evaluate(lat, lon, zm, 30, aspDeg, f), r35 = evaluate(lat, lon, zm, 35, aspDeg, f);
+  if (r30.type === 'none' || r30.type === 'thin' || r30.mu.rr > RR_MAX[S.tol]) continue;
+  out.push({f, asp, z0: +z0, lat, lon, n: c.n, r: r30, steep: r35.mu.rr <= RR_MAX[S.tol]});
+ }
+ out.sort((a, b) => b.r.q - a.r.q || (b.steep - a.steep) || a.r.mu.rr - b.r.mu.rr || (b.r.hs ?? 0) - (a.r.hs ?? 0) || b.n - a.n);
+ const seen = new Set(), top = [];
+ for (const o of out) { const key = o.f.properties.regions[0].name + o.asp; if (seen.has(key)) continue; seen.add(key); top.push(o); if (top.length >= 10) break; }
+ S.top = top;
+ $('best').innerHTML = `${top.length ? top.map((o, n) => `<div class="top"><span><span class="q" style="background:${rgb(QCOL(o.r.q))}"></span><b>${esc(o.f.properties.regions.map(r => r.name).join(', '))}</b> · ${esc(ASP_FR[o.asp])} · ${o.z0}–${o.z0 + 300} m<br>
+  <span class="small">${esc(ST[o.r.type].t)}, ≈ ${o.r.hs ?? '?'} cm · RR ${fmtRR(o.r.mu.rr)} à 30°${o.steep ? ', 35° encore acceptable' : ', rester sous 30°'}</span></span>
+  <button type="button" data-n="${n}">Voir</button></div>`).join('') : '<p>Aucun secteur de cette zone ne combine assez de neige et un risque sous votre limite.</p>'}`;
+}
+$('best').addEventListener('click', ev => { const b = ev.target.closest('button[data-n]'); if (!b) return; const o = S.top[+b.dataset.n]; map.setView([o.lat, o.lon], 13); });
+async function runBest() {
+ if (!S.features.length) return;
+ if (map.getZoom() < 9) { $('best').innerHTML = '<p class="warn">Zoomez sur un massif, puis relancez.</p>'; return; }
+ $('bestgo').disabled = true;
+ if (await buildHist()) bestSectors();
+ $('bestgo').disabled = false; $('bestgo').textContent = 'Chercher dans la zone affichée';
+}
+$('bestgo').addEventListener('click', runBest);
+function showTab(t) {
+ document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+ document.querySelectorAll('.pane').forEach(p => { p.hidden = p.dataset.pane !== t; });
+ if (t === 'cond') drawWxTable();
+ if (t === 'best' && !S.hist) runBest();
+}
+document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
+
+// ================= Data loading =================
+async function loadBulletin() {
+ const r = await fetch(SLF_URL); if (!r.ok) throw new Error('SLF ' + r.status);
+ const gj = await r.json();
+ S.features = gj.features.filter(f => f.geometry).map(f => (f.bb = bbox(f.geometry), f)).filter(f => !(f.bb[2] < BOUNDS[0][1] || f.bb[0] > BOUNDS[1][1] || f.bb[3] < BOUNDS[0][0] || f.bb[1] > BOUNDS[1][0]));
+ regionsLayer.clearLayers(); badgeLayer.clearLayers();
+ for (const f of S.features) {
+  let lv = 0, sub = '';
+  for (const d of f.properties.dangerRatings || []) { const v = LEVELS[d.mainValue] || 0; if (v > lv) { lv = v; sub = d.customData?.CH?.subdivision; } }
+  L.geoJSON(f, {style: {color: '#222', weight: 1, fillColor: LVL_COL[lv] || '#ccc', fillOpacity: .3}, interactive: false}).addTo(regionsLayer);
+  if (!lv) continue;
+  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  const ring = polys.reduce((a, p) => p[0].length > a.length ? p[0] : a, []);
+  let x = 0, y = 0; for (const [lo, la] of ring) { x += lo; y += la; }
+  const txt = lv + (sub === 'plus' ? '+' : sub === 'minus' ? '−' : '');
+  L.marker([y / ring.length, x / ring.length], {interactive: false, keyboard: false, icon: L.divIcon({className: '', iconSize: [64, 22], iconAnchor: [32, 11],
+   html: `<div style="display:flex;gap:4px;align-items:center;justify-content:center;font:700 12px/1 system-ui,sans-serif;color:#111"><span style="background:${LVL_COL[lv]};border:1.5px solid #333;border-radius:5px;padding:3px 5px">${esc(txt)}</span></div>`})}).addTo(badgeLayer);
+ }
+ S.valid = S.features[0]?.properties.validTime; S.pub = S.features[0]?.properties.publicationTime;
+ S.day = S.valid ? new Date(S.valid.endTime) : new Date();
+}
+function drawStations() {
+ stLayer.clearLayers();
+ S.wind = (SNOW?.stations || []).filter(s => s.wMax != null);
+ for (const s of SNOW?.stations || []) {
+  if (s.hs != null) {
+   const r = 6 + Math.min(10, s.hs / 20);
+   L.circleMarker([s.lat, s.lon], {radius: r, color: '#0b2a6b', weight: 1.5, fillColor: s.hs >= 40 ? '#3b82f6' : s.hs >= 15 ? '#bfdbfe' : '#e5e7eb', fillOpacity: .9})
+    .bindTooltip(`<b>${esc(s.name)}</b> (${s.z} m, ${s.type === 'MANUAL' ? 'observateur' : 'IMIS'})<br>Neige : ${s.hs} cm${s.hn24 != null ? ` · +${s.hn24} cm en 24 h` : ''}${s.hn72 != null ? ` · jusqu'à +${s.hn72} cm en 72 h` : ''}${s.ta != null ? `<br>Air ${s.ta} °C (max 24 h ${s.taMax24} °C)` : ''}${s.tssMax24 != null ? ` · surface max ${s.tssMax24} °C` : ''}`).addTo(stLayer);
+  }
+  if (s.wMax != null && s.wFrom != null) {
+   const col = s.wTransportH >= 3 || s.wMax >= 45 ? '#c8371e' : '#1c4f8a';
+   L.marker([s.lat, s.lon], {keyboard: false, icon: L.divIcon({className: '', iconSize: [30, 30], iconAnchor: [15, 15], html: `<svg viewBox="-15 -15 30 30" width="30" height="30" aria-hidden="true"><circle r="13" fill="white" fill-opacity=".85" stroke="${col}" stroke-width="2"/><g transform="rotate(${(s.wFrom + 180) % 360})"><path d="M0 -9 L4.5 4 L0 1 L-4.5 4 Z" fill="${col}"/></g></svg>`})})
+    .bindTooltip(`<b>${esc(s.name)}</b> (${s.z} m), vent mesuré sur 72 h<br>Max ${s.wMax} km/h (rafales ${s.gMax}) du ${esc(ASP_FR[sector(s.wFrom)])} · ${s.wTransportH} h au-dessus de 25 km/h<br>Maintenant ${s.wNow} km/h`).addTo(stLayer);
+  }
+ }
+ camLayer.clearLayers();
+ for (const [n, la, lo, u] of WEBCAMS) {
+  L.marker([la, lo], {keyboard: false, icon: L.divIcon({className: '', iconSize: [24, 24], iconAnchor: [12, 12], html: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="1" y="5" width="16" height="14" rx="3" fill="#111" fill-opacity=".85"/><path d="M17 10 L23 6 V18 L17 14Z" fill="#111" fill-opacity=".85"/><circle cx="9" cy="12" r="3.5" fill="#fff"/></svg>'})})
+   .bindPopup(`<b>Webcam ${esc(n)}</b><br><a href="${esc(u)}" target="_blank" rel="noopener">Ouvrir la webcam</a><br><span class="small">Comparez la limite de neige et la neige soufflée visibles avec la carte, et reportez vos observations dans le panneau.</span>`).addTo(camLayer);
+ }
+}
+function drawWx() {
+ wxLayer.clearLayers();
+ for (const w of S.wx) {
+  const col = w.windLoad ? '#c8371e' : '#1c4f8a';
+  L.marker([w.lat, w.lon], {keyboard: false, icon: L.divIcon({className: '', iconSize: [34, 34], iconAnchor: [17, 17], html: `<svg viewBox="-17 -17 34 34" width="34" height="34" aria-hidden="true"><circle r="15" fill="white" fill-opacity=".85" stroke="${col}" stroke-width="2" stroke-dasharray="3 2"/><g transform="rotate(${(w.dirNoon + 180) % 360})"><path d="M0 -10 L5 4 L0 1 L-5 4 Z" fill="${col}"/></g><text y="14" font-size="8" text-anchor="middle" fill="#111">${w.windNoon}</text></svg>`})})
+   .bindTooltip(`<b>${esc(w.name)}</b> (modèle, ${w.elev} m)<br>Vent à midi ${w.windNoon} km/h · max 48 h ${w.windMax}, rafales ${w.gustMax}<br>Neige fraîche 72 h à cette altitude : ${w.fresh72Here} cm · 0 °C à 14 h : ${w.fzl14 ?? '–'} m`).addTo(wxLayer);
+ }
+ drawWxTable();
+}
+function drawWxTable() {
+ if (!S.day) return;
+ const c = map.getCenter(), near = (arr, n) => arr.map(x => [kmDist(c.lat, c.lng, x.lat, x.lon), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+ const dayTxt = S.day.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich'});
+ const meas = near((SNOW?.stations || []).filter(s => s.hs != null && s.type !== 'MANUAL'), 15).sort((a, b) => a.z - b.z);
+ const wxs = near(S.wx, 12);
+ $('wx').innerHTML = `<h2>Conditions pour le ${esc(dayTxt)}</h2>
+ <p class="small">Modèle ${esc(S.wxModel || '–')}, un point par région SLF, les 12 plus proches du centre de la carte.</p>
+ <div class="scroll"><table><thead><tr><th>Point</th><th>Vent max 48 h</th><th>Neige 72 h</th><th>0 °C 14 h</th><th>Soleil</th></tr></thead><tbody>${
+  wxs.map(w => `<tr><td>${esc(w.name)}</td><td style="color:${w.windLoad ? 'var(--acc)' : 'inherit'}">${w.windMax} km/h ${esc(ASP_FR[sector(w.windFrom)])}</td><td>${w.fresh72Here} cm</td><td>${w.fzl14 ?? '–'} m</td><td>${w.today ? w.today.sun + ' h' : '–'}</td></tr>`).join('')}</tbody></table></div>
+ <details open><summary>Hauteurs mesurées aux 15 stations IMIS les plus proches</summary><div class="scroll"><table><thead><tr><th>Station</th><th>Alt.</th><th>Neige</th><th>72 h</th></tr></thead><tbody>${meas.map(s => `<tr><td>${esc(s.name)}</td><td>${s.z} m</td><td>${s.hs} cm</td><td>${s.hn72 != null ? '+' + s.hn72 : '–'}</td></tr>`).join('')}</tbody></table></div></details>`;
+}
+
+// ================= Click detail =================
+async function pointInfo(ll) {
+ const z = 13, n = 2 ** z, fx = lon2tile(ll.lng, z), fy = lat2tile(ll.lat, z);
+ const x = Math.floor(fx), y = Math.floor(fy), i = Math.floor((fx - x) * 256), j = Math.floor((fy - y) * 256);
+ let e; try { e = await loadDem(z, x, y); } catch (err) { $('info').innerHTML = '<h2>Point</h2><p>Relief indisponible ici.</p>'; return; }
+ const cell = 40075016.7 * Math.cos(ll.lat * Math.PI / 180) / (256 * n);
+ const [s, a] = slopeAspect(e, i, j, cell), elev = Math.round(e[j * 256 + i]);
+ const f = findRegion(ll.lng, ll.lat, S.features);
+ const r = evaluate(ll.lat, ll.lng, elev, s, a, f), d = r.d, p = f?.properties, st = ST[r.type];
+ const reasons = [];
+ const mu = r.mu;
+ if (d.lvl) reasons.push(`Risque résiduel = ${fmtRR(mu.dp)} ÷ (pente ${mu.f1} × exposition ${mu.f2} × groupe ${mu.f3}) = ${fmtRR(mu.rr)}. Niveau ${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}${r.wf.length ? ', majoré de 50 % pour la météo' : ''}, point ${d.core ? 'dans' : 'hors'} des zones critiques du bulletin.`);
+ for (const w of r.wf) reasons.push('Météo : ' + w + '.');
+ if (r.type === 'wet' || (r.type === 'spring' && S.period === 'pm')) reasons.push('La méthode de réduction ne couvre pas la neige mouillée : partez tôt et soyez hors des pentes raides avant le ramollissement.');
+ if (s < 25) reasons.push('Pente douce : vérifiez les pentes raides au-dessus (zone de dépôt).');
+ const near = (SNOW?.stations || []).filter(x => x.hs != null).map(x => [kmDist(ll.lat, ll.lng, x.lat, x.lon), x]).sort((a, b) => a[0] - b[0]).slice(0, 3);
+ const inMargin = r.mu.rr <= RR_MAX[S.tol];
+ $('info').innerHTML = `<h2>Point ${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}</h2>
+  <div class="verdict" style="background:${rgb(FAM[FAM_OF[r.type]].c)};color:${['thin', 'spring'].includes(FAM_OF[r.type]) ? '#111' : '#fff'}">${esc(FAM[FAM_OF[r.type]].t)} : ${esc(st.t.toLowerCase())}</div>
+  <p class="small">${esc(st.d)}</p>
+  <div class="verdict" style="background:${rgb(RISK_COL[r.risk])};color:${r.risk === 1 ? '#111' : '#fff'}">Risque résiduel ${fmtRR(r.mu.rr)} : ${esc(RISK_TXT[r.risk].split(' (')[0].toLowerCase())} ${inMargin ? '· sous votre limite' : '· au-dessus de votre limite'}</div>
+  <div class="kv"><b>Altitude</b><span>${elev} m</span><b>Pente</b><span>${s.toFixed(0)}°</span><b>Exposition</b><span>${esc(ASP_FR[r.asp])}</span>
+  <b>Neige estimée</b><span>${r.hs != null ? '≈ ' + r.hs + ' cm' : '–'}</span>
+  <b>Neige fraîche 72 h</b><span>${Math.round(r.fresh)} cm (modèle à cette altitude)${r.rain >= 2 ? ` · pluie ${Math.round(r.rain)} mm` : ''}</span>
+  <b>Vent</b><span>${r.wind ? `${esc(r.wind.src)}, max ${r.wind.max} km/h du ${esc(ASP_FR[sector(r.wind.from)])} → ${['sous le vent', 'de côté', 'au vent'][r.rel]}` : '–'}</span>
+  <b>Région SLF</b><span>${esc(p ? p.regions.map(x => x.name).join(', ') : '–')}</span>
+  <b>Danger</b><span>${d.lvl ? `<span class="lvl" style="background:${LVL_COL[d.lvl]}">${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}</span> ${LVL_NAME[d.lvl]}` : '–'}</span></div>
+  ${reasons.length ? '<ul>' + reasons.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''}
+  ${near.length ? `<p class="small">Stations proches : ${near.map(([dk, x]) => `${esc(x.name)} ${x.z} m, ${x.hs} cm (${dk.toFixed(0)} km)`).join(' · ')}</p>` : ''}
+  ${(p?.avalancheProblems || []).length ? '<h2>Problèmes avalancheux de la région</h2>' + p.avalancheProblems.map(a => {
+    const concerns = elevOk(a.elevation, elev) && aspOk(a.aspects, r.asp), el = a.elevation || {};
+    const elTxt = el.lowerBound ? 'au-dessus de ' + el.lowerBound + ' m' : el.upperBound ? 'en dessous de ' + el.upperBound + ' m' : 'toutes altitudes';
+    return `<div class="prob"><b>${esc(PROB_FR[a.problemType] || a.problemType || 'Problème')}</b> ${concerns ? '<span class="tag" style="border-color:var(--acc);color:var(--acc)">concerne ce point</span>' : ''}<br>
+    <span class="small">${esc(elTxt)} · ${(a.aspects || []).map(x => `<span class="tag">${esc(ASP_FR[x] || x)}</span>`).join('')}</span>
+    ${a.comment ? `<p class="small">${esc(strip(a.comment))}</p>` : ''}</div>`; }).join('') : ''}
+  ${p?.snowpackStructure?.comment ? `<details><summary>Manteau neigeux (SLF)</summary><p>${esc(strip(p.snowpackStructure.comment))}</p></details>` : ''}
+  ${p?.weatherForecast?.comment ? `<details><summary>Prévisions météo (SLF)</summary><p>${esc(strip(p.weatherForecast.comment))}</p></details>` : ''}`;
+ if (window.innerWidth <= 900) $('info').scrollIntoView({behavior: 'smooth'});
+}
+let marker = null;
+map.on('click', ev => { if (marker) marker.remove(); marker = L.circleMarker(ev.latlng, {radius: 6, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(map); pointInfo(ev.latlng); });
+
+// ================= Controls =================
+function readCtl() {
+ S.mode = $('mode').value; S.tol = +$('tol').value; S.period = $('period').value; S.group = +$('group').value;
+ S.obsN = $('obsN').value === '' ? null : +$('obsN').value; S.obsS = $('obsS').value === '' ? null : +$('obsS').value;
+ try { localStorage.setItem('skiab3', JSON.stringify({mode: S.mode, tol: S.tol, period: S.period, group: $('group').value, obsN: $('obsN').value, obsS: $('obsS').value})); } catch (e) {}
+}
+let periodChanged = false;
+['mode', 'tol', 'period', 'group', 'obsN', 'obsS'].forEach(id => $(id).addEventListener('change', async () => {
+ const prevPeriod = S.period; readCtl(); legend();
+ if (S.period !== prevPeriod && S.wx.length) { try { await loadWeather(); drawWx(); } catch (e) {} }
+ if (S.hist) bestSectors(); skiLayer.redraw();
+}));
+$('reload').addEventListener('click', () => init());
+
+async function init() {
+ readCtl(); legend();
+ S.grid = buildSnowGrid(); drawStations();
+ $('obsview').innerHTML = obsHtml();
+ setStatus('Chargement du bulletin SLF…');
+ try { await loadBulletin(); } catch (e) { setStatus('Bulletin SLF indisponible (' + e.message + '). Réessayez avec Actualiser.'); return; }
+ setStatus('Chargement de la météo MeteoSuisse…');
+ try { await loadWeather(); drawWx(); } catch (e) { S.wx = []; $('wx').innerHTML = '<p class="small">Météo indisponible : la carte n\'utilise que le bulletin et les stations.</p>'; }
+ skiLayer.redraw(); onZoom();
+ const fmt = t => new Date(t).toLocaleString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'});
+ const age = SNOW ? (Date.now() - new Date(SNOW.built)) / 36e5 : null;
+ setStatus((S.valid ? `Bulletin du ${fmt(S.pub)}, valable jusqu'au ${fmt(S.valid.endTime)}` : 'Pas de bulletin en vigueur') + ` · météo ${S.wx.length ? S.wxModel : 'absente'} · stations ${SNOW ? 'relevées ' + fmt(SNOW.built) : 'absentes'}`);
+ if (!SNOW || age > 36) $('info').insertAdjacentHTML('beforebegin', `<div class="warn">${SNOW ? `Les mesures des stations datent de ${Math.round(age)} h.` : 'Aucune mesure de station intégrée.'} Régénérez le fichier avec build_snow.py pour une hauteur de neige à jour.</div>`);
+}
+init();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Récupère les mesures des stations SLF (IMIS + sites manuels) de toute la Suisse
+et les intègre dans skicondis.html (l'API SLF n'autorise pas les
+appels depuis un navigateur, d'où cette étape).
+
+Usage : python3 build_snow.py   (depuis n'importe quel dossier)
+Écrit : skicondis.html à côté de ce script, à partir de template.html
+"""
+import json, math, sys, urllib.request, datetime, pathlib, concurrent.futures as cf
+
+API = 'https://measurement-api.slf.ch/public/api'
+BOX = (45.75, 5.85, 47.90, 10.60)  # lat0, lon0, lat1, lon1 : toute la Suisse
+HERE = pathlib.Path(__file__).resolve().parent
+
+
+def get(path):
+    req = urllib.request.Request(API + path, headers={'User-Agent': 'skicondis/3'})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)
+
+
+def inbox(s):
+    return BOX[0] <= s['lat'] <= BOX[2] and BOX[1] <= s['lon'] <= BOX[3]
+
+
+def t(s):
+    return datetime.datetime.fromisoformat(s.replace('Z', '+00:00'))
+
+
+def imis_summary(st):
+    rows = get(f"/imis/station/{st['code']}/measurements?period_in_days=3")
+    rows = [r for r in rows if r.get('measure_date')]
+    rows.sort(key=lambda r: r['measure_date'])
+    if not rows:
+        return None
+    now = t(rows[-1]['measure_date'])
+    out = {'code': st['code'], 'name': st['label'], 'lat': round(st['lat'], 5), 'lon': round(st['lon'], 5),
+           'z': round(st['elevation']), 'type': st.get('type'), 'date': rows[-1]['measure_date']}
+    hs = [(t(r['measure_date']), r['HS']) for r in rows if r.get('HS') is not None]
+    if hs:
+        out['hs'] = round(hs[-1][1])
+        # neige nouvelle approx. : plus forte hausse de HS sur 72 h (minimum glissant -> maximum ultérieur)
+        lo, best = 1e9, 0
+        for _, v in hs:
+            lo = min(lo, v)
+            best = max(best, v - lo)
+        out['hn72'] = round(best)
+        h24 = [v for d, v in hs if (now - d).total_seconds() <= 86400]
+        if h24:
+            lo, b24 = 1e9, 0
+            for v in h24:
+                lo = min(lo, v); b24 = max(b24, v - lo)
+            out['hn24'] = round(b24)
+    ta = [r['TA_30MIN_MEAN'] for r in rows if r.get('TA_30MIN_MEAN') is not None]
+    if ta:
+        out['ta'] = round(ta[-1], 1)
+        out['taMax24'] = round(max(ta[-48:]), 1)
+        out['taMin24'] = round(min(ta[-48:]), 1)
+    tss = [r['TSS_30MIN_MEAN'] for r in rows if r.get('TSS_30MIN_MEAN') is not None]
+    if tss:
+        out['tss'] = round(tss[-1], 1)
+        out['tssMax24'] = round(max(tss[-48:]), 1)
+    # vent (m/s -> km/h)
+    vw = [(r['VW_30MIN_MEAN'], r.get('DW_30MIN_MEAN'), r.get('VW_30MIN_MAX')) for r in rows if r.get('VW_30MIN_MEAN') is not None]
+    if vw and st.get('type') == 'WIND':
+        vx = vy = 0.0
+        hrs = 0
+        for v, d, _ in vw:
+            if v >= 5 and d is not None:
+                vx += v * math.sin(math.radians(d)); vy += v * math.cos(math.radians(d))
+            if v >= 7:
+                hrs += 0.5
+        out['wMax'] = round(max(v for v, _, _ in vw) * 3.6)
+        out['gMax'] = round(max((g or 0) for _, _, g in vw) * 3.6)
+        out['wNow'] = round(vw[-1][0] * 3.6)
+        out['wTransportH'] = hrs  # heures de vent >= 25 km/h sur 72 h
+        if vx or vy:
+            out['wFrom'] = round((math.degrees(math.atan2(vx, vy)) + 360) % 360)
+        elif vw[-1][1] is not None:
+            out['wFrom'] = round(vw[-1][1])
+    return out
+
+
+def main():
+    stations = [s for s in get('/imis/stations') if inbox(s)]
+    plots = [s for s in get('/study-plot/stations') if inbox(s)]
+    with cf.ThreadPoolExecutor(8) as ex:
+        imis = [x for x in ex.map(lambda s: _safe(imis_summary, s), stations) if x]
+    last = {}
+    for r in get('/study-plot/measurements'):
+        last[r['station_code']] = r
+    manual = []
+    for s in plots:
+        r = last.get(s['code'])
+        if r and r.get('HS') is not None:
+            manual.append({'code': s['code'], 'name': s['label'], 'lat': round(s['lat'], 5), 'lon': round(s['lon'], 5),
+                           'z': round(s['elevation']), 'type': 'MANUAL', 'hs': round(r['HS']),
+                           'hn24': r.get('HN_1D'), 'date': r['measure_date']})
+    data = {'built': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='minutes'),
+            'stations': imis + manual}
+    # observations webcams (écrites par la consultation quotidienne), facultatives
+    obs = HERE / 'observations.json'
+    if obs.exists():
+        try:
+            data['obs'] = json.loads(obs.read_text(encoding='utf-8'))
+        except Exception as e:
+            print('observations.json illisible :', e, file=sys.stderr)
+    tpl = (HERE / 'template.html').read_text(encoding='utf-8')
+    blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    html = tpl.replace('/*SNOWDATA*/null', blob)
+    (HERE / 'skicondis.html').write_text(html, encoding='utf-8')
+    n_hs = sum(1 for s in data['stations'] if 'hs' in s)
+    n_w = sum(1 for s in data['stations'] if 'wMax' in s)
+    print(f"{len(data['stations'])} stations ({n_hs} avec hauteur de neige, {n_w} de vent) -> skicondis.html")
+
+
+def _safe(f, s):
+    try:
+        return f(s)
+    except Exception as e:  # une station en panne ne bloque pas le reste
+        print('station', s.get('code'), 'ignorée :', e, file=sys.stderr)
+        return None
+
+
+if __name__ == '__main__':
+    main()
