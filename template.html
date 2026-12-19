@@ -55,6 +55,10 @@ summary{cursor:pointer;font-weight:600}
 .pane[hidden]{display:none}
 .warn{background:#fff3cd;color:#5c4400;border-radius:8px;padding:6px 10px;font-size:13px;margin:8px 0}
 @media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:auto 62vh auto}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}}
+.hl-pulse{animation:hlp 1.2s ease-in-out infinite}
+@keyframes hlp{0%,100%{stroke-opacity:1}50%{stroke-opacity:.35}}
+.leaflet-tooltip.hl-tip{background:#e600ac;color:#fff;border:2px solid #fff;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.leaflet-tooltip.hl-tip:before{border-top-color:#e600ac}
 </style>
 </head>
 <body>
@@ -771,6 +775,35 @@ async function scoreRoute(r) {
  r.score = r.stats.good * 3 + r.stats.mid - r.stats.bad * 2 - Math.max(0, rrMax - RR_MAX[S.tol]) * 2;
  r.key = S.renderKey; r.segs = segs; return segs;
 }
+// mise en évidence après « Voir » : magenta, absent du reste de la carte ; un clic sur la carte l'efface
+map.createPane('hl'); map.getPane('hl').style.zIndex = 640; map.getPane('hl').style.pointerEvents = 'none';
+const hlLayer = L.layerGroup().addTo(map);
+function clearHL() { hlLayer.clearLayers(); }
+map.on('popupopen', clearHL);
+function hlRoute(r) {
+ clearHL();
+ for (const l of r.lines) {
+  const pts = []; for (let k = 0; k < l.length; k += 2) pts.push([l[k], l[k + 1]]);
+  L.polyline(pts, {pane: 'hl', color: '#fff', weight: 11, opacity: .95, interactive: false}).addTo(hlLayer);
+  L.polyline(pts, {pane: 'hl', color: '#e600ac', weight: 6, opacity: 1, interactive: false, className: 'hl-pulse'}).addTo(hlLayer);
+ }
+ const l0 = r.lines[0];
+ if (l0) L.circleMarker([l0[0], l0[1]], {pane: 'hl', radius: 7, color: '#fff', weight: 3, fillColor: '#e600ac', fillOpacity: 1, interactive: false}).bindTooltip(`${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}`, {permanent: true, direction: 'top', offset: [0, -8], className: 'hl-tip'}).addTo(hlLayer);
+ map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14, padding: [30, 30]});
+}
+function hlSector(lat, lon, label) {
+ clearHL();
+ L.circle([lat, lon], {pane: 'hl', radius: 900, color: '#fff', weight: 7, fill: false, interactive: false}).addTo(hlLayer);
+ L.circle([lat, lon], {pane: 'hl', radius: 900, color: '#e600ac', weight: 4, fillColor: '#e600ac', fillOpacity: .08, interactive: false, className: 'hl-pulse'}).addTo(hlLayer);
+ L.circleMarker([lat, lon], {pane: 'hl', radius: 5, color: '#fff', weight: 2, fillColor: '#e600ac', fillOpacity: 1, interactive: false}).bindTooltip(esc(label), {permanent: true, direction: 'top', offset: [0, -6], className: 'hl-tip'}).addTo(hlLayer);
+ map.setView([lat, lon], 13);
+}
+function sectorLabel(o) { const reg = o.region || (o.f ? o.f.properties.regions[0].name : ''); const asp = o.aspFr || ASP_FR[o.asp] || o.asp || ''; return `${reg} · ${asp}${o.z0 != null ? ` · ${o.z0}–${o.z0 + 300} m` : ''}`; }
+async function routeFor(r) {
+ let R; try { R = await loadRoutes(); } catch (e) { return null; }
+ if (r.id != null) { const x = R.find(q => q.id === r.id); if (x) return x; }
+ return R.find(q => q.name === r.name && Math.abs(q.bb[0] - r.bb[0]) < 1e-3 && Math.abs(q.bb[1] - r.bb[1]) < 1e-3) || null;
+}
 // trait noir cerné de blanc : distinct de toutes les couleurs de la carte
 function drawRouteLine(r, pop) {
  for (const l of r.lines) {
@@ -798,12 +831,12 @@ async function drawRoutes() {
   $('routelist').innerHTML = `<p class="small">Analyse de ${vis.length} itinéraires…</p>`;
   for (const r of vis) drawRouteLine(r, pop);
   for (const r of vis) await scoreRoute(r);
-  const top = vis.filter(r => r.stats && r.stats.km > .5).sort((a, c) => c.score - a.score).slice(0, 10);
+  const top = vis.filter(r => r.stats && r.stats.km > .5 && r.url && !/Keine Routeninfo/i.test(r.name || '')).sort((a, c) => c.score - a.score).slice(0, 10);
   S.topRoutes = top;
   $('routelist').innerHTML = top.length ? top.map((r, n) => `<div class="top"><span><b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}` : ''} · ${esc(r.diff || '–')}<br><span class="small">${Math.round(r.stats.good * 100)} % bonne neige · ${Math.round(r.stats.mid * 100)} % moyenne · ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée · RR max ${fmtRR(r.stats.rrMax)}</span></span><button type="button" data-r="${n}">Voir</button></div>`).join('') : '<p class="small">Aucun itinéraire dans cette zone.</p>';
  }, 250);
 }
-$('routelist').addEventListener('click', ev => { const b = ev.target.closest('button[data-r]'); if (!b) return; const r = S.topRoutes[+b.dataset.r]; map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14}); });
+$('routelist').addEventListener('click', ev => { const b = ev.target.closest('button[data-r]'); if (!b) return; const r = S.topRoutes[+b.dataset.r]; hlRoute(r); });
 const routeBtn = L.control({position: 'topleft'});
 routeBtn.onAdd = () => {
  const b = L.DomUtil.create('button'); b.type = 'button'; b.id = 'routebtn';
@@ -834,6 +867,7 @@ function legend() {
   <div><span class="sw" style="background:#3b9ee6;clip-path:polygon(50% 0,100% 100%,0 100%)"></span><span>Triangle : sortie Camptocamp, couleur selon les conditions (bleu foncé excellentes, bleu bonnes, beige moyennes, brun mauvaises, bordeaux exécrables) ; plus pâle si ancienne.</span></div>
   <div><span class="sw" style="background:#2e9e4f;border-radius:2px"></span><span>Carré : profil de neige SLF, stabilité bonne (vert), moyenne (jaune), faible (rouge), non évaluée (gris).</span></div>
   <div><span class="sw" style="background:#000;height:4px;margin-top:8px;box-shadow:0 0 0 2px #fff"></span><span>Trait noir : itinéraire de ski swisstopo / CAS (bouton « Itinéraires »).</span></div>
+  <div><span class="sw" style="background:#e600ac;height:5px;margin-top:7px;box-shadow:0 0 0 2px #fff"></span><span>Magenta clignotant : itinéraire ou secteur choisi avec « Voir ». Un clic sur la carte l'efface.</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #111;border-radius:50%"></span><span>Point blanc : le point cliqué, détaillé dans ce panneau.</span></div>
   <p class="small">Les couleurs de fond changent avec le menu « Carte » : où skier, type de neige, risque, hauteur de neige (légende ci-dessus). En vue d'ensemble (zoom 8 à 10), elles sont approximatives.</p></details>`;
 }
@@ -891,7 +925,7 @@ function bestSectors() {
   <span class="small">${esc(ST[o.r.type].t)}, ≈ ${o.r.hs ?? '?'} cm · RR ${fmtRR(o.r.mu.rr)} à 30°${o.steep ? ', 35° encore acceptable' : ', rester sous 30°'}</span></span>
   <button type="button" data-n="${n}">Voir</button></div>`).join('') : '<p>Aucun secteur de cette zone ne combine assez de neige et un risque sous votre limite.</p>'}`;
 }
-$('best').addEventListener('click', ev => { const b = ev.target.closest('button[data-n]'); if (!b) return; const o = S.top[+b.dataset.n]; map.setView([o.lat, o.lon], 13); });
+$('best').addEventListener('click', ev => { const b = ev.target.closest('button[data-n]'); if (!b) return; const o = S.top[+b.dataset.n]; hlSector(o.lat, o.lon, sectorLabel(o)); });
 async function runBest() {
  if (!S.features.length) return;
  if (map.getZoom() < 9) { $('best').innerHTML = '<p class="warn">Zoomez sur un massif, puis relancez.</p>'; return; }
@@ -928,8 +962,8 @@ function goHtml() {
  ${d.elsewhere ? `<p class="small">${esc(d.elsewhere)}</p>` : ''}`).join('')}
  ${SNOW?.obs?.summary ? `<h3 style="margin:16px 0 2px">Webcams</h3><p class="small">${esc(SNOW.obs.summary)}</p>` : ''}`;
 }
-$('go').addEventListener('click', ev => { const br = ev.target.closest('button[data-rt]'); if (br) { const d = +br.dataset.d, r = SUMMARY.days[d].routes[+br.dataset.rt]; if (S.dayOff !== d) setDay(d); if (!showRoutes) { showRoutes = true; try { localStorage.setItem('skicondis-routes', '1'); } catch (e) {} routeLabel(); } map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14}); return; }
- const b = ev.target.closest('button[data-n]'); if (!b) return; const d = +b.dataset.d, o = SUMMARY.days[d].picks[+b.dataset.n]; if (S.dayOff !== d) setDay(d); map.setView([o.lat, o.lon], 13); });
+$('go').addEventListener('click', ev => { const br = ev.target.closest('button[data-rt]'); if (br) { const d = +br.dataset.d, r = SUMMARY.days[d].routes[+br.dataset.rt]; if (S.dayOff !== d) setDay(d); if (!showRoutes) { showRoutes = true; try { localStorage.setItem('skicondis-routes', '1'); } catch (e) {} routeLabel(); } routeFor(r).then(x => x ? hlRoute(x) : map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14})); return; }
+ const b = ev.target.closest('button[data-n]'); if (!b) return; const d = +b.dataset.d, o = SUMMARY.days[d].picks[+b.dataset.n]; if (S.dayOff !== d) setDay(d); hlSector(o.lat, o.lon, sectorLabel(o)); });
 // Détail d'un secteur pour le résumé : neige de base mesurée, neige à venir, météo du jour
 function sectorInfo(lat, lon, z, asp) {
  const f = findRegion(lon, lat, S.features), aspDeg = ASPECTS.indexOf(asp) * 45, b = bandIdx(z);
@@ -1090,7 +1124,7 @@ async function pointInfo(ll) {
  if (window.innerWidth <= 900) $('info').scrollIntoView({behavior: 'smooth'});
 }
 let marker = null;
-map.on('click', ev => { if (marker) marker.remove(); marker = L.circleMarker(ev.latlng, {radius: 6, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(map); pointInfo(ev.latlng); });
+map.on('click', ev => { clearHL(); if (marker) marker.remove(); marker = L.circleMarker(ev.latlng, {radius: 6, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(map); pointInfo(ev.latlng); });
 
 // ================= Controls =================
 function readCtl() {

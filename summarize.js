@@ -153,7 +153,7 @@ function judge(c, off) {
     days.push({ date: meta.day.slice(0, 10), label: (off ? 'Demain, ' : '') + lbl,
       note: off ? 'Projection : météo et neige prévues, danger du bulletin en cours relevé si de fortes chutes sont attendues. À revoir après le bulletin de 17 h.' : `Bulletin valable jusqu'au ${new Date(meta.valid).toLocaleString('fr-CH', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' })}.`,
       elsewhere: dl.length ? `Sur ${tot} secteurs examinés, écartés surtout pour : ${dl.join(', ')}.` : '',
-      routes: routes.map(r => ({ name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, region: r.seed.am.region, timing: r.seed.timing, warn: r.seed.warn.slice(0, 2) })),
+      routes: routes.map(r => ({ id: r.id, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, region: r.seed.am.region, timing: r.seed.timing, warn: r.seed.warn.slice(0, 2) })),
       picks: picks.map(c => ({ region: c.am.region, asp: c.asp, aspFr: ASP_FR[c.asp], z0: c.z0, lat: +c.lat.toFixed(4), lon: +c.lon.toFixed(4), type: c.am.type, score: +c.score.toFixed(2), why: c.why, warn: c.warn, timing: c.timing, cam: c.cam })) });
     console.error(`jour +${off} : ${tot} secteurs, ${ok.length} retenus ; ${picks.map(c => `${c.am.region} ${c.asp} ${c.z0} (${c.score.toFixed(2)})`).join(' | ')} ; écartés : ${JSON.stringify(drops)}`);
   }
