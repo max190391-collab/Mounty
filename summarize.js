@@ -54,20 +54,21 @@ function judge(c, off) {
   const SQ = { excellent: 'excellente', good: 'bonne', average: 'moyenne', poor: 'mauvaise', awful: 'exécrable' };
   const GL = { good: 'bien bouché', possible: 'passable', difficult: 'difficile', impossible: 'impraticable' };
   const dd = d => new Date(d).toLocaleDateString('fr-CH', { day: 'numeric', month: 'numeric' });
-  const rated = (am.c2c || []).filter(o => o.cond);
+  // chaque retour pèse selon son âge (1 le jour même, ≈ 0,5 la veille, ≈ 0,15 à 3 jours) et la neige tombée depuis
+  const rated = (am.c2c || []).filter(o => o.cond && o.w >= .05);
   if (rated.length) {
-    const m = rated.reduce((s, o) => s + CR[o.cond], 0) / rated.length;
-    score += m > 0 ? .2 * m : .3 * m;
-    const o = rated[0];
-    (m < 0 ? warn : why).push(`Camptocamp ${dd(o.date)}, ${o.title} (${o.km} km) : conditions ${CF[o.cond]}${o.snowQ ? `, neige ${SQ[o.snowQ]}` : ''}${rated.length > 1 ? ` (${rated.length} sorties proches)` : ''}`);
+    const W = rated.reduce((s, o) => s + o.w, 0), m = rated.reduce((s, o) => s + CR[o.cond] * o.w, 0) / W, conf = Math.min(1, W);
+    score += (m > 0 ? .25 : .35) * m * conf;
+    const o = rated.slice().sort((a, b) => b.w - a.w)[0];
+    (m < 0 ? warn : why).push(`Camptocamp ${o.when}, ${o.title} (${o.km} km) : conditions ${CF[o.cond]}${o.snowQ ? `, neige ${SQ[o.snowQ]}` : ''}${rated.length > 1 ? ` (${rated.length} sorties proches)` : ''}${conf < .4 ? ', retour ancien, peu de poids' : ''}`);
   }
-  const av = (am.c2c || []).find(o => o.aval && o.aval.length);
-  if (av) { score -= .4; warn.push(`signes d'instabilité ou avalanches signalés le ${dd(av.date)} près de ${av.title}`); }
-  const gl = c.z >= 2600 ? (am.c2c || []).find(o => o.glacier) : null;
-  if (gl) { (gl.glacier === 'good' ? why : warn).push(`glacier ${GL[gl.glacier]} (sortie du ${dd(gl.date)}, ${gl.title})`); if (['difficult', 'impossible'].includes(gl.glacier)) score -= .4; }
-  const weak = (am.prof || []).find(x => x.st === 'WEAK'), strong = (am.prof || []).filter(x => x.st === 'STRONG');
-  if (weak) { score -= .5; warn.push(`profil SLF du ${dd(weak.dt)} à ${weak.km} km : stabilité faible (${weak.ty === 'ECT' ? 'test ECT' : 'bloc de glissement'})`); }
-  else if (strong.length) why.push(`profil SLF du ${dd(strong[0].dt)} à ${strong[0].km} km : bonne stabilité`);
+  const av = (am.c2c || []).find(o => o.aval && o.aval.length && o.w >= .1);
+  if (av) { score -= .6 * av.w; warn.push(`signes d'instabilité ou avalanches signalés ${av.when} près de ${av.title}`); }
+  const gl = c.z >= 2600 ? (am.c2c || []).find(o => o.glacier && o.w >= .1) : null;
+  if (gl) { (gl.glacier === 'good' ? why : warn).push(`glacier ${GL[gl.glacier]} (sortie ${gl.when}, ${gl.title})`); if (['difficult', 'impossible'].includes(gl.glacier)) score -= .4; }
+  const weak = (am.prof || []).find(x => x.st === 'WEAK' && x.w >= .1), strong = (am.prof || []).filter(x => x.st === 'STRONG' && x.w >= .2);
+  if (weak) { score -= .8 * weak.w; warn.push(`profil SLF ${weak.when} à ${weak.km} km : stabilité faible (${weak.ty === 'ECT' ? 'test ECT' : 'bloc de glissement'})`); }
+  else if (strong.length) why.push(`profil SLF ${strong[0].when} à ${strong[0].km} km : bonne stabilité`);
   // évolution de la journée à cette altitude
   const e = am.evo;
   if (e) {
@@ -97,6 +98,7 @@ function judge(c, off) {
   p.on('pageerror', e => console.error('erreur page :', e.message));
   await p.goto('file://' + file);
   await p.waitForFunction(() => /stations/.test(document.getElementById('status').textContent), null, { timeout: 240000 });
+  await p.evaluate(() => window.__sk.setFieldDays(7)); // l'analyse lit 7 jours, chaque retour pondéré par son âge
   await p.evaluate(() => { const o = document.getElementById('overviewLayer'); window.__sk.map.eachLayer(l => { if (l.createTile && l.options.minZoom === 8) window.__sk.map.removeLayer(l); }); });
   const days = [];
   for (const off of [0, 1]) {

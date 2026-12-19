@@ -211,7 +211,7 @@ const QTXT = q => q >= 2.75 ? 'Excellente' : q >= 2 ? 'Bonne' : q >= 1.25 ? 'Moy
 
 
 // ================= State & helpers =================
-const S = {features: [], wx: [], wind: [], day: null, baseDay: null, dayOff: 0, period: 'am', group: 3, tol: 1, mode: 'ski', obsN: null, obsS: null, demCache: new Map(), grid: null, hist: null};
+const S = {features: [], wx: [], wind: [], day: null, baseDay: null, dayOff: 0, fieldDays: 3, period: 'am', group: 3, tol: 1, mode: 'ski', obsN: null, obsS: null, demCache: new Map(), grid: null, hist: null};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const strip = h => { const d = new DOMParser().parseFromString(String(h || ''), 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); };
@@ -466,13 +466,17 @@ function relSector(asp, fromDeg) { // 0 = sous le vent, 2 = au vent, 1 = de côt
 // observations.json : {date, zones: [{name, lat, lon, r_km, snowN, snowS, note}], summary}
 const OBS = SNOW?.obs && Array.isArray(SNOW.obs.zones) && (Date.now() - new Date(SNOW.obs.date)) / 36e5 < 60 ? SNOW.obs : null;
 function zoneObs(lat, lon) { if (!OBS) return null; let best = null, bd = 1e9; for (const z of OBS.zones) { const d = kmDist(lat, lon, z.lat, z.lon); if (d <= (z.r_km || 20) && d < bd) { bd = d; best = z; } } return best; }
+// Âge d'un retour de terrain (jours) et poids : 1 le jour même, ≈ 0,5 la veille, ≈ 0,15 à 3 jours ; divisé par deux si ≥ 15 cm sont tombés depuis
+const ageDays = d => Math.max(0, (Date.now() - new Date(d)) / 864e5);
+const fieldWeight = (age, fresh) => Math.exp(-age / 1.5) * (age >= 1 && fresh >= 15 ? .5 : 1);
+const ageTxt = d => { const a = Math.floor((new Date(new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Zurich'})) - new Date(new Date(d).toLocaleDateString('sv-SE', {timeZone: 'Europe/Zurich'}))) / 864e5); return a <= 0 ? 'aujourd\'hui' : a === 1 ? 'hier' : `il y a ${a} jours`; };
 // Limite de la neige skiable d'après les sorties Camptocamp récentes (≤ 5 jours, ≤ 8 km, « skis aux pieds dès »), par groupe d'exposition
 const _c2cC = new Map();
 function c2cLine(lat, lon) {
  const k = Math.round(lat * 50) * 1e4 + Math.round(lon * 50); if (_c2cC.has(k)) return _c2cC.get(k);
  let N = null, Sd = null;
  for (const o of SNOW?.c2c || []) {
-  if (!o.upSnow || (Date.now() - new Date(o.date)) / 864e5 > 5 || kmDist(lat, lon, o.lat, o.lon) > 8) continue;
+  if (!o.upSnow || ageDays(o.date) > Math.min(3, S.fieldDays) + 1 || kmDist(lat, lon, o.lat, o.lon) > 8) continue;
   const sh = (o.ori || []).some(a => SHADY.includes(a)), su = (o.ori || []).some(a => SUNNY.includes(a));
   if (sh || !o.ori?.length) N = N == null ? o.upSnow : Math.min(N, o.upSnow);
   if (su) Sd = Sd == null ? o.upSnow : Math.min(Sd, o.upSnow);
@@ -680,21 +684,20 @@ const camLabel = () => { const b = document.getElementById('cambtn'); if (b) { c
 map.on('layeradd layerremove', camLabel);
 if (!showCams) camLayer.remove();
 camLabel();
-let showField = true;
-try { showField = localStorage.getItem('skicondis-field') !== '0'; } catch (e) {}
-const fieldBtn = L.control({position: 'topleft'});
-fieldBtn.onAdd = () => {
- const b = L.DomUtil.create('button'); b.type = 'button'; b.id = 'fieldbtn';
- b.style.cssText = 'font:600 13px/1.2 inherit;min-height:36px;padding:6px 10px;border-radius:8px;border:2px solid rgba(0,0,0,.25);background:#fff;color:#111;cursor:pointer';
- L.DomEvent.disableClickPropagation(b);
- b.addEventListener('click', () => { const on = !map.hasLayer(fieldLayer); try { localStorage.setItem('skicondis-field', on ? '1' : '0'); } catch (e) {} if (on) fieldLayer.addTo(map); else fieldLayer.remove(); });
- return b;
+// Retours de terrain : période affichée et utilisée (masqués, 1, 3 ou 7 jours)
+try { const v = localStorage.getItem('skicondis-fielddays'); if (v != null) S.fieldDays = +v; } catch (e) {}
+const fieldCtl = L.control({position: 'topleft'});
+fieldCtl.onAdd = () => {
+ const d = L.DomUtil.create('div'); d.style.cssText = 'background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:8px;padding:3px 6px;font:600 13px/1.2 inherit;color:#111';
+ d.innerHTML = '<label for="fielddays">Sorties et profils</label> <select id="fielddays" style="min-height:30px;font:inherit"><option value="0">masqués</option><option value="1">1 jour</option><option value="3">3 jours</option><option value="7">7 jours</option></select>';
+ L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+ return d;
 };
-fieldBtn.addTo(map);
-const fieldLabel = () => { const b = document.getElementById('fieldbtn'); if (b) { const on = map.hasLayer(fieldLayer); b.textContent = on ? 'Sorties et profils : affichés' : 'Sorties et profils : masqués'; b.setAttribute('aria-pressed', on); } };
-map.on('layeradd layerremove', fieldLabel);
-if (!showField) fieldLayer.remove();
-fieldLabel();
+fieldCtl.addTo(map);
+$('fielddays').value = String(S.fieldDays);
+$('fielddays').addEventListener('change', () => { S.fieldDays = +$('fielddays').value; try { localStorage.setItem('skicondis-fielddays', S.fieldDays); } catch (e) {} _c2cC.clear(); applyField(); drawStations(); skiLayer.redraw(); overviewLayer.redraw(); drawRoutes(); });
+function applyField() { if (S.fieldDays > 0) fieldLayer.addTo(map); else fieldLayer.remove(); }
+applyField();
 function onZoom() {
  const z = map.getZoom(), low = z < ANALYSIS_ZOOM, h = document.getElementById('zoomhint'), b = document.getElementById('dangerbtn');
  if (h) h.style.display = low ? '' : 'none';
@@ -909,15 +912,15 @@ function sectorInfo(lat, lon, z, asp) {
  return {type: r.type, q: r.q, hs: r.hs, base, rr: +r.mu.rr.toFixed(2), rr35: +r35.mu.rr.toFixed(2), lvl: r.d.lvl, sub: r.d.sub, probs: r.d.probs.map(a => a.problemType),
   fresh: Math.round(r.fresh), fut: w ? Math.round(w.fut[b]) : 0, rain: Math.round(r.rain), km: Math.round(km), wf: r.wf,
   dw: w?.dw ? {...w.dw, wind: Math.round(w.dw.wind * kz), gust: Math.round(w.dw.gust * kz)} : null, sun: w?.today?.sun ?? null, windSrc: r.wind?.src || null, windMax: r.wind?.max ?? null,
-  c2c: (SNOW?.c2c || []).map(o => ({o, d: kmDist(lat, lon, o.lat, o.lon), age: (Date.now() - new Date(o.date)) / 864e5})).filter(x => x.d <= 15 && x.age <= 6).sort((a, b) => a.age - b.age || a.d - b.d).slice(0, 4).map(({o, d}) => ({title: o.title, date: o.date, cond: o.cond, snowQ: o.snowQ, glacier: o.glacier, aval: o.aval, zmax: o.zmax, km: Math.round(d), id: o.id})),
-  prof: (SNOW?.profiles || []).map(([id, la, lo, dt, ty, st]) => ({st, ty, dt, d: kmDist(lat, lon, la, lo), age: (Date.now() - new Date(dt)) / 864e5})).filter(x => x.st && x.d <= 15 && x.age <= 5).sort((a, b) => a.d - b.d).slice(0, 3).map(x => ({st: x.st, ty: x.ty, dt: x.dt, km: Math.round(x.d)})),
+  c2c: (SNOW?.c2c || []).map(o => ({o, d: kmDist(lat, lon, o.lat, o.lon), age: ageDays(o.date)})).filter(x => x.d <= 15 && x.age <= S.fieldDays + 1).sort((a, b) => a.age - b.age || a.d - b.d).slice(0, 5).map(({o, d, age}) => ({title: o.title, date: o.date, when: ageTxt(o.date), w: +fieldWeight(Math.max(0, age - .5), r.fresh).toFixed(2), cond: o.cond, snowQ: o.snowQ, glacier: o.glacier, aval: o.aval, zmax: o.zmax, km: Math.round(d), id: o.id})),
+  prof: (SNOW?.profiles || []).map(([id, la, lo, dt, ty, st]) => ({st, ty, dt, d: kmDist(lat, lon, la, lo), age: ageDays(dt)})).filter(x => x.st && x.d <= 15 && x.age <= S.fieldDays).sort((a, b) => a.age - b.age || a.d - b.d).slice(0, 3).map(x => ({st: x.st, ty: x.ty, dt: x.dt, when: ageTxt(x.dt), w: +fieldWeight(x.age, r.fresh).toFixed(2), km: Math.round(x.d)})),
   obs: zo ? {name: zo.name, note: zo.note || ''} : null, crit: critDepth(w, b, z), warmOnCold: w ? Math.round(w.warmOnCold[b]) : 0,
   evo: w?.hours ? (() => { const H = w.hours, seg = (a, c) => { const x = H.filter(o => o.h >= a && o.h < c); return {p: +x.reduce((s, o) => s + o.p, 0).toFixed(1), w: Math.round(Math.max(...x.map(o => o.w)) * kz), g: Math.round(Math.max(...x.map(o => o.g)) * kz), f: Math.round(x.reduce((s, o) => s + o.f, 0) / x.length / 50) * 50, c: Math.round(x.reduce((s, o) => s + o.c, 0) / x.length), rain: x.some(o => o.p >= .2 && z < o.f - 300)}; };
    const first = (fn) => { const o = H.find(fn); return o ? o.h : null; };
    return {am: seg(7, 12), pm: seg(12, 17), pStart: first(o => o.p >= .5), wStart: first(o => o.w * kz >= 40)}; })() : null, region: f ? f.properties.regions.map(x => x.name).join(', ') : '', north: lat > 46.45};
 }
 async function setPeriod(p) { $('period').value = p; S.period = p; if (S.wx.length) { await loadWeather(); } }
-window.__sk = {map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, findRegion, hsFlat};
+window.__sk = {setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, findRegion, hsFlat};
 document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 
 // ================= Data loading =================
@@ -975,18 +978,20 @@ function drawStations() {
  const GL_FR = {good: 'bien bouché', possible: 'passable', difficult: 'difficile', impossible: 'impraticable'};
  const AV_FR = {danger_sign: 'signes d\'instabilité', recent_avalanche: 'avalanches récentes', natural_avalanche: 'avalanche spontanée', accidental_avalanche: 'avalanche déclenchée'};
  for (const o of SNOW?.c2c || []) {
+  if (ageDays(o.date) > S.fieldDays + 1) continue; // date sans heure : la journée entière compte
   const col = C2C_COL[o.cond] || '#666';
-  L.marker([o.lat, o.lon], {keyboard: false, title: o.title, icon: L.divIcon({className: '', iconSize: [20, 20], iconAnchor: [10, 10], html: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1 L19 18 H1 Z" fill="${col}" stroke="#fff" stroke-width="1.5"/></svg>`})})
-   .bindPopup(`<b>${esc(o.title)}</b><br><span class="small">Sortie Camptocamp du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))}${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? `, versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}</span><br>
+  L.marker([o.lat, o.lon], {keyboard: false, title: o.title, opacity: Math.max(.45, Math.exp(-ageDays(o.date) / 4)), icon: L.divIcon({className: '', iconSize: [20, 20], iconAnchor: [10, 10], html: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1 L19 18 H1 Z" fill="${col}" stroke="#fff" stroke-width="1.5"/></svg>`})})
+   .bindPopup(`<b>${esc(o.title)}</b><br><span class="small">Sortie Camptocamp du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? `, versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}</span><br>
    Conditions : ${esc(C2C_FR[o.cond] || '–')} · neige : ${esc(C2C_FR[o.snowQ] || '–')} · quantité : ${esc(C2C_FR[o.snowN] || '–')}${o.upSnow ? `<br>Skis aux pieds dès ${o.upSnow} m${o.downSnow ? `, déchaussé à ${o.downSnow} m` : ''}` : ''}${o.glacier ? `<br>Glacier : ${esc(GL_FR[o.glacier] || o.glacier)}` : ''}${o.aval?.length ? `<br><b style="color:var(--acc)">${esc(o.aval.map(a => AV_FR[a] || a).join(', '))}</b>` : ''}<br>
    <a href="https://www.camptocamp.org/outings/${o.id}" target="_blank" rel="noopener">Lire le compte rendu</a> <span class="small">(© les auteurs, CC BY-NC-ND)</span>`).addTo(fieldLayer);
  }
  const STAB = {STRONG: ['#2e9e4f', 'bonne'], MEDIUM: ['#f2c230', 'moyenne'], WEAK: ['#d32f2f', 'faible']};
  const PTYPE = {RB: 'bloc de glissement', ECT: 'test ECT', FLAT: 'profil en terrain plat', NOSTABTEST: 'profil sans test'};
  for (const [id, la, lo, dt, ty, st] of SNOW?.profiles || []) {
+  if (ageDays(dt) > S.fieldDays) continue;
   const [col, txt] = STAB[st] || ['#9ca3af', 'non évaluée'];
-  L.marker([la, lo], {keyboard: false, icon: L.divIcon({className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="${col}" stroke="#fff" stroke-width="1.5"/></svg>`})})
-   .bindPopup(() => `<b>Profil de neige SLF</b><br><span class="small">${esc(new Date(dt).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} · ${esc(PTYPE[ty] || ty)} · stabilité ${esc(txt)}</span><br><a href="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/pdf" target="_blank" rel="noopener"><img src="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/webp" alt="Profil de neige" style="width:260px;max-width:100%;display:block;margin:6px 0" loading="lazy"></a><a href="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/pdf" target="_blank" rel="noopener">Ouvrir le profil complet (PDF)</a>`, {maxWidth: 280}).addTo(fieldLayer);
+  L.marker([la, lo], {keyboard: false, opacity: Math.max(.45, Math.exp(-ageDays(dt) / 4)), icon: L.divIcon({className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="${col}" stroke="#fff" stroke-width="1.5"/></svg>`})})
+   .bindPopup(() => `<b>Profil de neige SLF</b><br><span class="small">${esc(new Date(dt).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(dt))}) · ${esc(PTYPE[ty] || ty)} · stabilité ${esc(txt)}</span><br><a href="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/pdf" target="_blank" rel="noopener"><img src="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/webp" alt="Profil de neige" style="width:260px;max-width:100%;display:block;margin:6px 0" loading="lazy"></a><a href="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/pdf" target="_blank" rel="noopener">Ouvrir le profil complet (PDF)</a>`, {maxWidth: 280}).addTo(fieldLayer);
  }
  for (const [id, n, la, lo, alt, u] of SNOW?.cams || []) {
   L.marker([la, lo], {keyboard: false, title: n, icon: camIcon('#0b4f8a')})
