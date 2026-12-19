@@ -105,6 +105,23 @@ def main():
             data['obs'] = json.loads(obs.read_text(encoding='utf-8'))
         except Exception as e:
             print('observations.json illisible :', e, file=sys.stderr)
+    # webcams Roundshot de toute la Suisse (carte) ; facultatif
+    try:
+        sys.path.insert(0, str(HERE))
+        from fetch_webcams import load_cams
+        cams, meta = load_cams()
+        lst = []
+        for cid, c in cams.items():
+            g, x = c.get('cam', {}), meta.get(cid)
+            lat, lon, alt = g.get('latitude'), g.get('longitude'), g.get('altitude') or 0
+            if not x or lat is None or lon is None or alt < 1000 or x.get('status') != 'working':
+                continue
+            if not (BOX[0] <= lat <= BOX[2] and BOX[1] <= lon <= BOX[3]):
+                continue
+            lst.append([cid, x['name'], round(lat, 4), round(lon, 4), round(alt), x['link']])
+        data['cams'] = lst
+    except Exception as e:
+        print('liste des webcams indisponible :', e, file=sys.stderr)
     tpl = (HERE / 'template.html').read_text(encoding='utf-8')
     blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     html = tpl.replace('/*SNOWDATA*/null', blob)

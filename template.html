@@ -65,6 +65,8 @@ summary{cursor:pointer;font-weight:600}
   <select id="mode"><option value="ski">Où skier (neige × risque)</option><option value="snow">Type de neige</option><option value="risk">Risque avalanche</option><option value="hs">Hauteur de neige</option></select>
   <label for="tol">Risque accepté</label>
   <select id="tol"><option value="0">RR ≤ 0,5 (prudent)</option><option value="1" selected>RR ≤ 1 (standard Munter)</option><option value="2">RR ≤ 1,5 (engagé)</option></select>
+  <label for="dayoff">Jour</label>
+  <select id="dayoff"><option value="0">Jour du bulletin</option><option value="1">Lendemain (projection)</option></select>
   <label for="period">Moment</label>
   <select id="period"><option value="am">Matin</option><option value="pm">Après-midi</option></select>
   <label for="group">Groupe</label>
@@ -76,12 +78,14 @@ summary{cursor:pointer;font-weight:600}
 <div id="map" role="application" aria-label="Carte de skiabilité"></div>
 <aside id="side">
  <div class="tabs" role="tablist">
+  <button type="button" role="tab" data-tab="go" aria-selected="false">Où aller</button>
   <button type="button" role="tab" data-tab="point" aria-selected="true">Point</button>
   <button type="button" role="tab" data-tab="best" aria-selected="false">Meilleurs secteurs</button>
   <button type="button" role="tab" data-tab="cond" aria-selected="false">Conditions</button>
   <button type="button" role="tab" data-tab="guide" aria-selected="false">Mode d'emploi</button>
   <button type="button" role="tab" data-tab="method" aria-selected="false">Méthode</button>
  </div>
+ <div class="pane" data-pane="go" hidden><div id="go"></div></div>
  <div class="pane" data-pane="point">
  <div id="legend" class="legend"></div>
  <div id="info"><h2>Cliquez sur la carte</h2><p class="small">Le détail d'un point s'affiche ici : neige attendue, hauteur estimée, danger, problèmes avalancheux, stations proches.</p></div>
@@ -102,7 +106,7 @@ summary{cursor:pointer;font-weight:600}
  </details>
  <div id="wx"></div>
  <h2>Webcams</h2>
- <p class="small">Les icônes de caméra sur la carte renvoient aux webcams de l'Oberland. Pour le reste de la Suisse :</p>
+ <p class="small">Les icônes de caméra sur la carte ouvrent les webcams panoramiques Roundshot de toute la Suisse (et quelques webcams de l'Oberland). Le bouton « Webcams » sur la carte les affiche ou les masque. Autres annuaires :</p>
  <ul>
   <li><a href="https://feratel.com/en/webcams/switzerland" target="_blank" rel="noopener">feratel, toute la Suisse</a></li>
   <li><a href="https://www.skiresort.info/weather/webcams/switzerland/" target="_blank" rel="noopener">skiresort.info, webcams des domaines suisses</a></li>
@@ -151,6 +155,7 @@ summary{cursor:pointer;font-weight:600}
 {
 // ================= Configuration =================
 const SNOW = /*SNOWDATA*/null;
+const SUMMARY = /*SUMMARY*/null;
 const BOUNDS = [[45.80, 5.90], [47.85, 10.55]]; // Suisse
 const SLF_URL = 'https://aws.slf.ch/api/bulletin/caaml/fr/geojson';
 const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
@@ -208,7 +213,7 @@ const WEBCAMS = [
 ];
 
 // ================= State & helpers =================
-const S = {features: [], wx: [], wind: [], day: null, period: 'am', group: 3, tol: 1, mode: 'ski', obsN: null, obsS: null, demCache: new Map(), grid: null, hist: null};
+const S = {features: [], wx: [], wind: [], day: null, baseDay: null, dayOff: 0, period: 'am', group: 3, tol: 1, mode: 'ski', obsN: null, obsS: null, demCache: new Map(), grid: null, hist: null};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const strip = h => { const d = new DOMParser().parseFromString(String(h || ''), 'text/html'); return (d.body.textContent || '').replace(/\s+/g, ' ').trim(); };
@@ -217,7 +222,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const kmDist = (la1, lo1, la2, lo2) => Math.hypot((la1 - la2) * 111.2, (lo1 - lo2) * 76.4);
 const sector = a => ASPECTS[Math.round(a / 45) % 8];
 const rgb = c => `rgb(${c.join(',')})`;
-try { const p = JSON.parse(localStorage.getItem('skiab3') || '{}'); for (const k of ['mode', 'tol', 'period', 'group', 'obsN', 'obsS']) if (p[k] != null && $(k)) $(k).value = p[k]; } catch (e) {}
+try { const p = JSON.parse(localStorage.getItem('skiab3') || '{}'); for (const k of ['mode', 'tol', 'period', 'group', 'obsN', 'obsS', 'dayoff']) if (p[k] != null && $(k)) $(k).value = p[k]; } catch (e) {}
 
 // ================= Map =================
 const map = L.map('map', {minZoom: 8, maxZoom: 16, maxBounds: [[45.4, 5.4], [48.3, 11.1]]}).setView([46.62, 8.1], 9);
@@ -375,6 +380,7 @@ async function loadWeather() {
  try { data = await fetchWx(WX_POINTS, 'meteoswiss_icon_ch2'); }
  catch (e) { data = await fetchWx(WX_POINTS, ''); model = 'meilleur modèle disponible'; }
  const day = localDay(S.day), dm1 = addDays(day, -1), dm2 = addDays(day, -2);
+ const nowH = new Date().toLocaleString('sv-SE', {timeZone: 'Europe/Zurich'}).slice(0, 13).replace(' ', 'T') + ':00';
  S.wxModel = model; _wxC.clear(); _wiC.clear();
  S.wx = data.map((d, n) => {
   const h = d.hourly, T = h.time, idx = t => T.indexOf(t);
@@ -387,6 +393,8 @@ async function loadWeather() {
   };
   const nightMin = ds => { const a = idx(ds + 'T00:00'), b = idx(ds + 'T07:00'); if (a < 0) return null; let m = 1e9, cl = 0; for (let i = a; i <= b; i++) { m = Math.min(m, F[i]); cl += (C[i] ?? 100); } return {fmin: m, cloudy: cl / (b - a + 1) > 70}; };
   const today = dayStats(day), past = [dayStats(dm1), dayStats(dm2)].filter(Boolean), night = nightMin(day);
+  // neige qui tombera entre maintenant et le moment choisi : pas encore dans les hauteurs mesurées aux stations
+  const fut = new Float32Array(NB), iNow = idx(nowH);
   // tables par tranche d'altitude
   const fresh = new Float32Array(NB), rain = new Float32Array(NB), after = new Float32Array(NB);
   const lastRain = new Int16Array(NB).fill(-1);
@@ -395,7 +403,7 @@ async function loadWeather() {
    const p = P[i] || 0; if (p < .1) continue;
    for (let b = 0; b < NB; b++) {
     const z = BAND0 + b * 100;
-    if (z >= F[i] - 300) { fresh[b] += p; after[b] += p; } else if (p >= .2) { rain[b] += p; after[b] = 0; lastRain[b] = i; }
+    if (z >= F[i] - 300) { fresh[b] += p; after[b] += p; if (iNow >= 0 && i > iNow) fut[b] += p; } else if (p >= .2) { rain[b] += p; after[b] = 0; lastRain[b] = i; }
    }
   }
   // vent : 48 h avant midi + prévision du jour
@@ -407,7 +415,7 @@ async function loadWeather() {
   let from = (Math.atan2(vx, vy) * 180 / Math.PI + 360) % 360; if (!vx && !vy) from = WD[i12] ?? 0;
   return {
    name: WX_POINTS[n][0], lat: WX_POINTS[n][1], lon: WX_POINTS[n][2], elev: Math.round(d.elevation),
-   fresh, rain, after, today, past, night,
+   fresh, rain, after, fut, today, past, night,
    windMax: Math.round(wmax), gustMax: Math.round(gmax), windFrom: from, windLoad: wmax >= 35 || gmax >= 60,
    windNoon: Math.round(WS[i12] ?? 0), dirNoon: WD[i12] ?? from,
    fzl14: i14 >= 0 ? Math.round(F[i14] / 50) * 50 : null,
@@ -459,6 +467,7 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
  let hs = hsFlat(lat, lon, z);
  const rel = wind && wind.from != null ? relSector(asp, wind.from) : 1;
  if (hs != null) {
+  if (w && w.fut) hs += w.fut[b] * .8; // ≈ 1 cm de neige par mm, tassée
   hs *= aspectFactor(asp, slope);
   if (wind && wind.transport && z >= 1800) hs *= rel === 0 ? 1.15 : rel === 2 ? .75 : 1;
  }
@@ -564,6 +573,21 @@ dangerBtn.onAdd = () => {
  return b;
 };
 dangerBtn.addTo(map);
+let showCams = true;
+try { showCams = localStorage.getItem('skicondis-cams') !== '0'; } catch (e) {}
+const camBtn = L.control({position: 'topleft'});
+camBtn.onAdd = () => {
+ const b = L.DomUtil.create('button'); b.type = 'button'; b.id = 'cambtn';
+ b.style.cssText = 'font:600 13px/1.2 inherit;min-height:36px;padding:6px 10px;border-radius:8px;border:2px solid rgba(0,0,0,.25);background:#fff;color:#111;cursor:pointer';
+ L.DomEvent.disableClickPropagation(b);
+ b.addEventListener('click', () => { showCams = !map.hasLayer(camLayer); try { localStorage.setItem('skicondis-cams', showCams ? '1' : '0'); } catch (e) {} if (showCams) camLayer.addTo(map); else camLayer.remove(); });
+ return b;
+};
+camBtn.addTo(map);
+const camLabel = () => { const b = document.getElementById('cambtn'); if (b) { const on = map.hasLayer(camLayer); b.textContent = on ? 'Webcams : affichées' : 'Webcams : masquées'; b.setAttribute('aria-pressed', on); } };
+map.on('layeradd layerremove', camLabel);
+if (!showCams) camLayer.remove();
+camLabel();
 function onZoom() {
  const z = map.getZoom(), low = z < ANALYSIS_ZOOM, h = document.getElementById('zoomhint'), b = document.getElementById('dangerbtn');
  if (h) h.style.display = low ? '' : 'none';
@@ -628,7 +652,7 @@ function bestSectors() {
   const [asp, z0] = k.split('|'), lat = c.lat / c.n, lon = c.lon / c.n, zm = c.z / c.n;
   const aspDeg = ASPECTS.indexOf(asp) * 45;
   const r30 = evaluate(lat, lon, zm, 30, aspDeg, f), r35 = evaluate(lat, lon, zm, 35, aspDeg, f);
-  if (r30.type === 'none' || r30.type === 'thin' || r30.mu.rr > RR_MAX[S.tol]) continue;
+  if (r30.type === 'none' || r30.type === 'thin' || r30.hs == null || r30.mu.rr > RR_MAX[S.tol]) continue; // sans station proche, hauteur inconnue : écarté
   out.push({f, asp, z0: +z0, lat, lon, n: c.n, r: r30, steep: r35.mu.rr <= RR_MAX[S.tol]});
  }
  out.sort((a, b) => b.r.q - a.r.q || (b.steep - a.steep) || a.r.mu.rr - b.r.mu.rr || (b.r.hs ?? 0) - (a.r.hs ?? 0) || b.n - a.n);
@@ -654,6 +678,20 @@ function showTab(t) {
  if (t === 'cond') drawWxTable();
  if (t === 'best' && !S.hist) runBest();
 }
+// ================= Où aller : résumé calculé à chaque mise à jour du site =================
+function goHtml() {
+ const el = $('go');
+ if (!SUMMARY?.days?.length) { el.innerHTML = '<h2>Où aller</h2><p class="small">Le résumé est calculé à chaque mise à jour du site en ligne. Ici, utilisez l\'onglet « Meilleurs secteurs » sur la zone affichée.</p>'; return; }
+ const age = (Date.now() - new Date(SUMMARY.built)) / 36e5;
+ const famCol = t => rgb(FAM[FAM_OF[t]]?.c || [200, 200, 200]);
+ el.innerHTML = `<h2>Où aller</h2><p class="small">Mis à jour le ${esc(fmtT(SUMMARY.built))}${age > 30 ? ` <b style="color:var(--acc)">(il y a ${Math.round(age)} h)</b>` : ''}. Toute la Suisse, ${esc(SUMMARY.settings)}. Classé par qualité de neige, puis par risque. Vérifiez toujours le bulletin et le terrain.</p>
+ ${SUMMARY.days.map((d, k) => `<h3 style="margin:14px 0 2px">${esc(d.label)}</h3><p class="small" style="margin:0 0 4px">${esc(d.note)}</p>${d.top.length ? d.top.map((o, n) => `<div class="top"><span><span class="q" style="background:${famCol(o.type)}"></span><b>${n + 1}. ${esc(o.region)}</b> · ${esc(ASP_FR[o.asp] || o.asp)} · ${o.z0}–${o.z0 + 300} m<br>
+  <span class="small">${esc(ST[o.type]?.t || o.type)}, ≈ ${o.hs ?? '?'} cm · RR ${fmtRR(o.rr)} à 30°${o.steep ? ', 35° encore acceptable' : ', rester sous 30°'} · danger ${esc(o.lvl)}</span></span>
+  <button type="button" data-d="${k}" data-n="${n}">Voir</button></div>`).join('') : '<p>Aucun secteur ne combine assez de neige et un risque sous la limite.</p>'}`).join('')}
+ ${SNOW?.obs?.summary ? `<h3 style="margin:14px 0 2px">Webcams</h3><p class="small">${esc(SNOW.obs.summary)}</p>` : ''}`;
+}
+$('go').addEventListener('click', ev => { const b = ev.target.closest('button[data-n]'); if (!b) return; const d = +b.dataset.d, o = SUMMARY.days[d].top[+b.dataset.n]; if (S.dayOff !== d) setDay(d); map.setView([o.lat, o.lon], 13); });
+window.__sk = {map, S, showTab, runBest, setDay};
 document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 
 // ================= Data loading =================
@@ -675,7 +713,18 @@ async function loadBulletin() {
    html: `<div style="display:flex;gap:4px;align-items:center;justify-content:center;font:700 12px/1 system-ui,sans-serif;color:#111"><span style="background:${LVL_COL[lv]};border:1.5px solid #333;border-radius:5px;padding:3px 5px">${esc(txt)}</span></div>`})}).addTo(badgeLayer);
  }
  S.valid = S.features[0]?.properties.validTime; S.pub = S.features[0]?.properties.publicationTime;
- S.day = S.valid ? new Date(S.valid.endTime) : new Date();
+ S.baseDay = S.valid ? new Date(S.valid.endTime) : new Date();
+ S.day = new Date(S.baseDay.getTime() + S.dayOff * 864e5);
+ const dl = d => d.toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Zurich'});
+ const o = $('dayoff').options; o[0].text = dl(S.baseDay) + ' (bulletin)'; o[1].text = dl(new Date(S.baseDay.getTime() + 864e5)) + ' (projection)';
+}
+// Lendemain : même bulletin (le seul publié), météo et neige fraîche prévues pour ce jour-là
+async function setDay(off) {
+ S.dayOff = +off; $('dayoff').value = String(S.dayOff);
+ if (!S.baseDay) return;
+ S.day = new Date(S.baseDay.getTime() + S.dayOff * 864e5);
+ if (S.wx.length) { try { await loadWeather(); drawWx(); } catch (e) {} }
+ statusLine(); if (S.hist) bestSectors(); skiLayer.redraw();
 }
 function drawStations() {
  stLayer.clearLayers();
@@ -693,6 +742,11 @@ function drawStations() {
   }
  }
  camLayer.clearLayers();
+ const camIcon = col => L.divIcon({className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="1" y="5" width="16" height="14" rx="3" fill="${col}" fill-opacity=".9" stroke="#fff" stroke-width="1"/><path d="M17 10 L23 6 V18 L17 14Z" fill="${col}" fill-opacity=".9"/><circle cx="9" cy="12" r="3.5" fill="#fff"/></svg>`});
+ for (const [id, n, la, lo, alt, u] of SNOW?.cams || []) {
+  L.marker([la, lo], {keyboard: false, title: n, icon: camIcon('#0b4f8a')})
+   .bindPopup(() => `<b>${esc(n)}</b> (${alt} m)<br><a href="${esc(u)}" target="_blank" rel="noopener"><img src="https://backend.roundshot.com/cams/${encodeURIComponent(id)}/thumbnail" alt="Aperçu de la webcam ${esc(n)}" style="width:260px;max-width:100%;display:block;margin:6px 0;border-radius:4px" loading="lazy"></a><a href="${esc(u)}" target="_blank" rel="noopener">Ouvrir le panorama 360°</a>`, {maxWidth: 280}).addTo(camLayer);
+ }
  for (const [n, la, lo, u] of WEBCAMS) {
   L.marker([la, lo], {keyboard: false, icon: L.divIcon({className: '', iconSize: [24, 24], iconAnchor: [12, 12], html: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="1" y="5" width="16" height="14" rx="3" fill="#111" fill-opacity=".85"/><path d="M17 10 L23 6 V18 L17 14Z" fill="#111" fill-opacity=".85"/><circle cx="9" cy="12" r="3.5" fill="#fff"/></svg>'})})
    .bindPopup(`<b>Webcam ${esc(n)}</b><br><a href="${esc(u)}" target="_blank" rel="noopener">Ouvrir la webcam</a><br><span class="small">Comparez la limite de neige et la neige soufflée visibles avec la carte, et reportez vos observations dans le panneau.</span>`).addTo(camLayer);
@@ -766,9 +820,10 @@ map.on('click', ev => { if (marker) marker.remove(); marker = L.circleMarker(ev.
 function readCtl() {
  S.mode = $('mode').value; S.tol = +$('tol').value; S.period = $('period').value; S.group = +$('group').value;
  S.obsN = $('obsN').value === '' ? null : +$('obsN').value; S.obsS = $('obsS').value === '' ? null : +$('obsS').value;
- try { localStorage.setItem('skiab3', JSON.stringify({mode: S.mode, tol: S.tol, period: S.period, group: $('group').value, obsN: $('obsN').value, obsS: $('obsS').value})); } catch (e) {}
+ try { localStorage.setItem('skiab3', JSON.stringify({mode: S.mode, tol: S.tol, period: S.period, group: $('group').value, obsN: $('obsN').value, obsS: $('obsS').value, dayoff: $('dayoff').value})); } catch (e) {}
 }
 let periodChanged = false;
+$('dayoff').addEventListener('change', () => { try { const p = JSON.parse(localStorage.getItem('skiab3') || '{}'); p.dayoff = $('dayoff').value; localStorage.setItem('skiab3', JSON.stringify(p)); } catch (e) {} setDay($('dayoff').value); });
 ['mode', 'tol', 'period', 'group', 'obsN', 'obsS'].forEach(id => $(id).addEventListener('change', async () => {
  const prevPeriod = S.period; readCtl(); legend();
  if (S.period !== prevPeriod && S.wx.length) { try { await loadWeather(); drawWx(); } catch (e) {} }
@@ -776,18 +831,22 @@ let periodChanged = false;
 }));
 $('reload').addEventListener('click', () => init());
 
+const fmtT = t => new Date(t).toLocaleString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'});
+function statusLine() {
+ const proj = S.dayOff ? `Projection pour ${S.day.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich'})} : météo prévue, danger du bulletin en cours (à confirmer au prochain bulletin) · ` : '';
+ setStatus(proj + (S.valid ? `Bulletin du ${fmtT(S.pub)}, valable jusqu'au ${fmtT(S.valid.endTime)}` : 'Pas de bulletin en vigueur') + ` · météo ${S.wx.length ? S.wxModel : 'absente'} · stations ${SNOW ? 'relevées ' + fmtT(SNOW.built) : 'absentes'}`);
+}
 async function init() {
- readCtl(); legend();
- S.grid = buildSnowGrid(); drawStations();
+ readCtl(); legend(); S.dayOff = +$('dayoff').value;
+ S.grid = buildSnowGrid(); drawStations(); goHtml(); if (SUMMARY?.days?.length && !S.started) showTab('go'); S.started = true;
  $('obsview').innerHTML = obsHtml();
  setStatus('Chargement du bulletin SLF…');
  try { await loadBulletin(); } catch (e) { setStatus('Bulletin SLF indisponible (' + e.message + '). Réessayez avec Actualiser.'); return; }
  setStatus('Chargement de la météo MeteoSuisse…');
  try { await loadWeather(); drawWx(); } catch (e) { S.wx = []; $('wx').innerHTML = '<p class="small">Météo indisponible : la carte n\'utilise que le bulletin et les stations.</p>'; }
  skiLayer.redraw(); onZoom();
- const fmt = t => new Date(t).toLocaleString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'});
+ statusLine();
  const age = SNOW ? (Date.now() - new Date(SNOW.built)) / 36e5 : null;
- setStatus((S.valid ? `Bulletin du ${fmt(S.pub)}, valable jusqu'au ${fmt(S.valid.endTime)}` : 'Pas de bulletin en vigueur') + ` · météo ${S.wx.length ? S.wxModel : 'absente'} · stations ${SNOW ? 'relevées ' + fmt(SNOW.built) : 'absentes'}`);
  if (!SNOW || age > 36) $('info').insertAdjacentHTML('beforebegin', `<div class="warn">${SNOW ? `Les mesures des stations datent de ${Math.round(age)} h.` : 'Aucune mesure de station intégrée.'} Régénérez le fichier avec build_snow.py pour une hauteur de neige à jour.</div>`);
 }
 init();

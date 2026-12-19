@@ -27,6 +27,15 @@ jobs:
           python-version: "3.12"
       - name: Intégrer les mesures des stations SLF
         run: python3 build_snow.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Calculer le résumé « Où aller » (toute la Suisse, jour et lendemain)
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          npm install --no-save --silent playwright-core
+          node summarize.js skicondis.html
       - name: Préparer le site
         run: mkdir -p _site && cp skicondis.html _site/index.html
       - uses: actions/upload-pages-artifact@v3
