@@ -95,6 +95,9 @@ summary{cursor:pointer;font-weight:600}
   <p class="small">Combinaisons région × exposition × altitude qui existent dans le relief de la zone visible, classées par qualité de neige, avec un risque résiduel sous votre limite (évalué pour une pente de 30°). Déplacez ou zoomez la carte puis relancez.</p>
   <button type="button" id="bestgo">Chercher dans la zone affichée</button>
   <div id="best"></div>
+  <h2 style="margin-top:18px">Itinéraires de la zone affichée</h2>
+  <p class="small">Itinéraires de ski swisstopo / CAS visibles (zoom 11 et plus, bouton « Itinéraires » affiché), classés selon la neige et le risque le long du tracé.</p>
+  <div id="routelist"><p class="small">Affichez les itinéraires et zoomez sur un massif.</p></div>
  </div>
  <div class="pane" data-pane="cond" hidden>
  <div id="obsview"></div>
@@ -692,7 +695,6 @@ const fieldLabel = () => { const b = document.getElementById('fieldbtn'); if (b)
 map.on('layeradd layerremove', fieldLabel);
 if (!showField) fieldLayer.remove();
 fieldLabel();
-L.control.zoom({position: 'topleft', zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer'}).addTo(map);
 function onZoom() {
  const z = map.getZoom(), low = z < ANALYSIS_ZOOM, h = document.getElementById('zoomhint'), b = document.getElementById('dangerbtn');
  if (h) h.style.display = low ? '' : 'none';
@@ -704,6 +706,100 @@ function onZoom() {
  if (z >= 10) stLayer.addTo(map); else map.removeLayer(stLayer);
 }
 map.on('zoomend', onZoom);
+// ================= Itinéraires de ski (swisstopo / CAS), colorés selon les conditions =================
+const routeLayer = L.layerGroup(), routeRenderer = L.canvas({padding: .3});
+let ROUTES = null, routesLoading = null, showRoutes = false, routeTimer = null;
+try { showRoutes = localStorage.getItem('skicondis-routes') === '1'; } catch (e) {}
+async function loadRoutes() {
+ if (ROUTES) return ROUTES;
+ if (!routesLoading) routesLoading = fetch('routes.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  ROUTES = d.map(([id, name, diff, tgt, talt, url, lines]) => { let a = 90, b = 180, c = -90, e = -180; for (const l of lines) for (let k = 0; k < l.length; k += 2) { a = Math.min(a, l[k]); c = Math.max(c, l[k]); b = Math.min(b, l[k + 1]); e = Math.max(e, l[k + 1]); } return {id, name, diff, tgt, talt, url, lines, bb: [a, b, c, e]}; });
+  return ROUTES; });
+ return routesLoading;
+}
+async function demAt(la, lo) {
+ const z = 12, fx = lon2tile(lo, z), fy = lat2tile(la, z), x = Math.floor(fx), y = Math.floor(fy);
+ const e = await loadDem(z, x, y), i = clamp(Math.floor((fx - x) * 256), 1, 254), j = clamp(Math.floor((fy - y) * 256), 1, 254);
+ const cell = 40075016.7 * Math.cos(la * Math.PI / 180) / (256 * 2 ** z);
+ const [s, a] = slopeAspect(e, i, j, cell);
+ return [e[j * 256 + i], s, a];
+}
+async function scoreRoute(r) {
+ if (r.key === S.renderKey) return r.segs;
+ const segs = []; let good = 0, mid = 0, bad = 0, total = 0, rrMax = 0, zMax = 0, worst = null;
+ const cands = S.features.filter(f => !(f.bb[2] < r.bb[1] || f.bb[0] > r.bb[3] || f.bb[3] < r.bb[0] || f.bb[1] > r.bb[2]));
+ for (const l of r.lines) {
+  let prev = null;
+  for (let k = 0; k + 2 < l.length + 1 && k < l.length; k += 2) {
+   const p = [l[k], l[k + 1]];
+   if (prev) {
+    const d = kmDist(prev[0], prev[1], p[0], p[1]), n = Math.max(1, Math.ceil(d / .15));
+    for (let t = 0; t < n; t++) {
+     const a = [prev[0] + (p[0] - prev[0]) * t / n, prev[1] + (p[1] - prev[1]) * t / n], b = [prev[0] + (p[0] - prev[0]) * (t + 1) / n, prev[1] + (p[1] - prev[1]) * (t + 1) / n];
+     const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+     let col = '#555', len = d / n;
+     try {
+      const [zz, sl, as] = await demAt(m[0], m[1]);
+      const res = evaluate(m[0], m[1], zz, Math.max(sl, 5), as, findRegion(m[1], m[0], cands));
+      zMax = Math.max(zMax, zz);
+      if (res.type === 'none' || res.type === 'thin') { col = '#8d8f94'; bad += len; }
+      else if (res.mu.rr > RR_MAX[S.tol]) { col = '#c8371e'; bad += len; }
+      else { col = rgb(QCOL(res.q)); if (res.q >= 2) good += len; else if (res.q >= 1.25) mid += len; else bad += len; }
+      if (sl >= 25) rrMax = Math.max(rrMax, res.mu.rr);
+      if (!worst || res.q < worst.q) worst = res;
+     } catch (e) {}
+     total += len;
+     const last = segs[segs.length - 1];
+     const lp = last && last.pts[last.pts.length - 1];
+     if (last && last.col === col && lp[0] === a[0] && lp[1] === a[1]) last.pts.push(b); else segs.push({col, pts: [a, b]});
+    }
+   }
+   prev = p;
+  }
+ }
+ r.stats = {good: total ? good / total : 0, mid: total ? mid / total : 0, bad: total ? bad / total : 0, rrMax, zMax: Math.round(zMax), km: total, worst: worst ? ST[worst.type].t : ''};
+ r.score = r.stats.good * 3 + r.stats.mid - r.stats.bad * 2 - Math.max(0, rrMax - RR_MAX[S.tol]) * 2;
+ r.key = S.renderKey; r.segs = segs; return segs;
+}
+async function drawRoutes() {
+ clearTimeout(routeTimer);
+ routeTimer = setTimeout(async () => {
+  routeLayer.clearLayers();
+  if (!showRoutes) return;
+  const z = map.getZoom(), b = map.getBounds();
+  if (z < 10) { $('routelist').innerHTML = '<p class="small">Zoomez (niveau 10 et plus) pour voir les itinéraires.</p>'; return; }
+  let R; try { R = await loadRoutes(); } catch (e) { $('routelist').innerHTML = '<p class="warn">Itinéraires indisponibles (fichier routes.json absent : ouvrez la version en ligne).</p>'; return; }
+  const vis = R.filter(r => !(r.bb[2] < b.getSouth() || r.bb[0] > b.getNorth() || r.bb[3] < b.getWest() || r.bb[1] > b.getEast())).slice(0, 600);
+  S.renderKey = [S.mode, S.tol, S.period, S.group, S.dayOff, S.obsN, S.obsS, S.pub].join('|');
+  const pop = r => `<b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}${r.talt ? ` (${r.talt} m)` : ''}` : ''}<br><span class="small">Difficulté ${esc(r.diff || '–')}</span>${r.stats ? `<br>Le long du tracé : ${Math.round(r.stats.good * 100)} % bonne neige, ${Math.round(r.stats.mid * 100)} % moyenne, ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée<br><span class="small">Couleurs du tracé : celles de la carte « Où skier » ; rouge = au-dessus de votre risque accepté, gris = pas assez de neige.</span><br>Risque max sur les passages ≥ 25° : RR ${fmtRR(r.stats.rrMax)}` : ''}${r.url ? `<br><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche sur le portail des courses du CAS</a>` : ''}<br><span class="small">Tracé © swisstopo / CAS</span>`;
+  if (z < 11) {
+   for (const r of vis) for (const l of r.lines) { const pts = []; for (let k = 0; k < l.length; k += 2) pts.push([l[k], l[k + 1]]); L.polyline(pts, {renderer: routeRenderer, color: '#1e3a8a', weight: 2, opacity: .8}).bindPopup(() => pop(r)).addTo(routeLayer); }
+   $('routelist').innerHTML = '<p class="small">Zoomez au niveau 11 pour colorer et classer les itinéraires selon les conditions.</p>';
+   return;
+  }
+  $('routelist').innerHTML = `<p class="small">Analyse de ${vis.length} itinéraires…</p>`;
+  for (const r of vis) {
+   const segs = await scoreRoute(r);
+   for (const sg of segs) L.polyline(sg.pts, {renderer: routeRenderer, color: sg.col, weight: 4, opacity: .95}).bindPopup(() => pop(r)).addTo(routeLayer);
+  }
+  const top = vis.filter(r => r.stats && r.stats.km > .5).sort((a, c) => c.score - a.score).slice(0, 10);
+  S.topRoutes = top;
+  $('routelist').innerHTML = top.length ? top.map((r, n) => `<div class="top"><span><b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}` : ''} · ${esc(r.diff || '–')}<br><span class="small">${Math.round(r.stats.good * 100)} % bonne neige · ${Math.round(r.stats.mid * 100)} % moyenne · ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée · RR max ${fmtRR(r.stats.rrMax)}</span></span><button type="button" data-r="${n}">Voir</button></div>`).join('') : '<p class="small">Aucun itinéraire dans cette zone.</p>';
+ }, 250);
+}
+$('routelist').addEventListener('click', ev => { const b = ev.target.closest('button[data-r]'); if (!b) return; const r = S.topRoutes[+b.dataset.r]; map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14}); });
+const routeBtn = L.control({position: 'topleft'});
+routeBtn.onAdd = () => {
+ const b = L.DomUtil.create('button'); b.type = 'button'; b.id = 'routebtn';
+ b.style.cssText = 'font:600 13px/1.2 inherit;min-height:36px;padding:6px 10px;border-radius:8px;border:2px solid rgba(0,0,0,.25);background:#fff;color:#111;cursor:pointer';
+ L.DomEvent.disableClickPropagation(b);
+ b.addEventListener('click', () => { showRoutes = !showRoutes; try { localStorage.setItem('skicondis-routes', showRoutes ? '1' : '0'); } catch (e) {} routeLabel(); drawRoutes(); });
+ return b;
+};
+const routeLabel = () => { const b = document.getElementById('routebtn'); if (b) { b.textContent = showRoutes ? 'Itinéraires : affichés' : 'Itinéraires : masqués'; b.setAttribute('aria-pressed', showRoutes); } if (showRoutes) routeLayer.addTo(map); else routeLayer.remove(); };
+routeBtn.addTo(map); routeLabel();
+L.control.zoom({position: 'topleft', zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer'}).addTo(map);
+map.on('moveend', drawRoutes);
 map.on('moveend', () => { if (!document.querySelector('[data-pane="cond"]').hidden) drawWxTable(); });
 
 function legend() {
@@ -854,7 +950,7 @@ async function setDay(off) {
  if (!S.baseDay) return;
  S.day = new Date(S.baseDay.getTime() + S.dayOff * 864e5);
  if (S.wx.length) { try { await loadWeather(); drawWx(); } catch (e) {} }
- statusLine(); if (S.hist) bestSectors(); skiLayer.redraw(); overviewLayer.redraw();
+ statusLine(); if (S.hist) bestSectors(); skiLayer.redraw(); overviewLayer.redraw(); drawRoutes();
 }
 function drawStations() {
  stLayer.clearLayers();
@@ -973,7 +1069,7 @@ $('dayoff').addEventListener('change', () => { try { const p = JSON.parse(localS
 ['mode', 'tol', 'period', 'group', 'obsN', 'obsS'].forEach(id => $(id).addEventListener('change', async () => {
  const prevPeriod = S.period; readCtl(); legend();
  if (S.period !== prevPeriod && S.wx.length) { try { await loadWeather(); drawWx(); } catch (e) {} }
- if (S.hist) bestSectors(); skiLayer.redraw(); overviewLayer.redraw();
+ if (S.hist) bestSectors(); skiLayer.redraw(); overviewLayer.redraw(); drawRoutes();
 }));
 $('reload').addEventListener('click', () => { S.rawWx = null; init(); });
 
@@ -990,7 +1086,7 @@ async function init() {
  try { await loadBulletin(); } catch (e) { setStatus('Bulletin SLF indisponible (' + e.message + '). Réessayez avec Actualiser.'); return; }
  setStatus('Chargement de la météo MeteoSuisse…');
  try { await loadWeather(); drawWx(); } catch (e) { S.wx = []; $('wx').innerHTML = '<p class="small">Météo indisponible : la carte n\'utilise que le bulletin et les stations.</p>'; }
- skiLayer.redraw(); overviewLayer.redraw(); onZoom();
+ skiLayer.redraw(); overviewLayer.redraw(); drawRoutes(); onZoom();
  statusLine();
  const age = SNOW ? (Date.now() - new Date(SNOW.built)) / 36e5 : null;
  if (!SNOW || age > 36) $('info').insertAdjacentHTML('beforebegin', `<div class="warn">${SNOW ? `Les mesures des stations datent de ${Math.round(age)} h.` : 'Aucune mesure de station intégrée.'} Régénérez le fichier avec build_snow.py pour une hauteur de neige à jour.</div>`);
