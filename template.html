@@ -147,6 +147,11 @@ summary{cursor:pointer;font-weight:600}
   <p><b>Limites.</b> Il s'agit d'estimations, à 30 m de résolution pour le relief et à 2 km pour la météo. Les corniches, les couloirs étroits et les variations locales du vent ne sont pas visibles. La carte aide à choisir où aller voir. Elle ne remplace ni la lecture complète du bulletin, ni l'observation sur place, ni la méthode de réduction.</p>
  </details>
  <p class="small" style="margin-top:14px">Données : <a href="https://www.slf.ch/fr/bulletin-davalanches-et-situation-nivologique/">bulletin et stations SLF</a>, <a href="https://www.meteosuisse.admin.ch">MeteoSuisse ICON-CH2</a> via <a href="https://open-meteo.com">Open-Meteo</a>, fond <a href="https://www.swisstopo.admin.ch">swisstopo</a>, relief <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>. Voir aussi la <a href="https://www.slf.ch/fr/bulletin-davalanches-et-situation-nivologique/situation-nivologique/hauteur-de-neige-et-neige-fraiche/">carte de hauteur de neige du SLF</a>.</p>
+ 
+  <h2>Type de chute et évolution de la journée</h2>
+  <p class="small"><b>Hauteur critique de neige fraîche.</b> Pour chaque tranche de 100 m, le vent moyen pendant la chute (pondéré par l'intensité, ajusté à l'altitude) fixe la hauteur au-delà de laquelle le danger augmente nettement : environ 40 cm sans vent, 25 cm avec un vent modéré (15 à 30 km/h), 15 cm avec un vent fort, et 5 cm de moins si la neige est très froide. Au-delà, le potentiel de danger est majoré de 50 % ; au double, il est doublé, et le secteur n'est plus proposé par danger 3.</p>
+  <p class="small"><b>Réchauffement pendant la chute.</b> Si au moins 5 mm sont tombés en neige froide et légère, puis 5 mm de plus en neige humide (0 °C à moins de 300 m au-dessus), une neige lourde repose sur une couche légère pas encore tassée : sous-couche fragile pour un à deux jours, potentiel majoré.</p>
+  <p class="small"><b>Évolution de la journée.</b> Pour les suggestions, la météo heure par heure (7 h à 17 h) est lue à l'altitude du secteur : précipitations qui arrivent ou cessent, vent qui forcit, isotherme 0 °C qui monte, ciel qui se couvre ou se dégage. Cela donne l'horaire conseillé (matin seulement, partir plus tard…) et les mises en garde.</p>
  </div>
 </aside>
 
@@ -293,7 +298,7 @@ function munter(slope, d, asp, extra) {
  if (!d.lvl) return {rr: .1, dp: 0, f1: 1, f2: 1, f3: 1};
  if (d.lvl >= 5) return {rr: 99, dp: 32, f1: 1, f2: 1, f3: 1};
  let dp = [0, 2, 4, 8, 16][d.lvl] * (d.sub === 'plus' ? 1.4 : d.sub === 'minus' ? .75 : 1);
- if (extra) dp *= 1.5;
+ if (extra) dp *= extra === true ? 1.5 : extra; // surcharge météo absente du bulletin
  const f1 = slope < 30 ? 6 : slope < 35 ? 4 : slope < 40 ? 2 : 1;
  const f2 = !d.core ? 4 : SUNNY.includes(asp) ? 3 : HALF.includes(asp) ? 2 : 1;
  const f3 = Math.round(S.group);
@@ -394,13 +399,20 @@ async function loadWeather() {
    return {p: +p.toFixed(1), cloud: Math.round(cl / n), wind: Math.round(wm), gust: Math.round(gm), dir: Math.round((Math.atan2(vx, vy) * 180 / Math.PI + 360) % 360), fz: Math.round(fz)}; })();
   // tables par tranche d'altitude
   const fresh = new Float32Array(NB), rain = new Float32Array(NB), after = new Float32Array(NB);
+  // type de chute : vent pendant la chute (pondéré par l'intensité), neige froide puis neige chaude (sous-couche légère)
+  const wSnow = new Float32Array(NB), coldS = new Float32Array(NB), warmOnCold = new Float32Array(NB);
   const lastRain = new Int16Array(NB).fill(-1);
   const end = i09 >= 0 ? (S.period === 'pm' ? i14 : i09) : T.length - 1;
   for (let i = Math.max(0, end - 72); i <= end; i++) {
    const p = P[i] || 0; if (p < .1) continue;
    for (let b = 0; b < NB; b++) {
     const z = BAND0 + b * 100;
-    if (z >= F[i] - 300) { fresh[b] += p; after[b] += p; if (iNow >= 0 && i > iNow) fut[b] += p; } else if (p >= .2) { rain[b] += p; after[b] = 0; lastRain[b] = i; }
+    if (z >= F[i] - 300) {
+     fresh[b] += p; after[b] += p; if (iNow >= 0 && i > iNow) fut[b] += p;
+     wSnow[b] += p * (WS[i] || 0);
+     if (z - F[i] >= 600) coldS[b] += p; // neige froide et légère (≈ −4 °C et moins)
+     else if (z - F[i] < 300 && coldS[b] >= 5) warmOnCold[b] += p; // neige humide, plus lourde, qui tombe dessus
+    } else if (p >= .2) { rain[b] += p; after[b] = 0; lastRain[b] = i; }
    }
   }
   // vent : 48 h avant midi + prévision du jour
@@ -412,7 +424,8 @@ async function loadWeather() {
   let from = (Math.atan2(vx, vy) * 180 / Math.PI + 360) % 360; if (!vx && !vy) from = WD[i12] ?? 0;
   return {
    name: WX_POINTS[n][0], lat: WX_POINTS[n][1], lon: WX_POINTS[n][2], elev: Math.round(d.elevation),
-   fresh, rain, after, fut, dw, today, past, night,
+   fresh, rain, after, fut, dw, today, past, night, wSnow: wSnow.map((v, b) => fresh[b] > 0 ? v / fresh[b] : 0), coldS, warmOnCold,
+   hours: (() => { const a = idx(day + 'T07:00'); if (a < 0) return null; const o = []; for (let i = a; i <= a + 10; i++) o.push({h: 7 + i - a, p: P[i] || 0, w: WS[i] || 0, g: WG[i] || 0, f: F[i], c: C[i] ?? 100}); return o; })(),
    windMax: Math.round(wmax), gustMax: Math.round(gmax), windFrom: from, windLoad: wmax >= 35 || gmax >= 60,
    windNoon: Math.round(WS[i12] ?? 0), dirNoon: WD[i12] ?? from,
    fzl14: i14 >= 0 ? Math.round(F[i14] / 50) * 50 : null,
@@ -508,17 +521,27 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   }
  }
  // --- risque
- const wf = [];
- if (slope >= 28 && z >= 1800) {
+ const wf = []; let critX = 1.5;
+ if (slope >= 28 && z >= 1500) {
   if (windy && rel === 0 && !windSlabBulletin) wf.push(`versant sous le vent (vent ${wind.src}, max ${wind.max} km/h)`);
-  if (fresh >= 30 && !d.probs.some(a => a.problemType === 'new_snow')) wf.push(`${Math.round(fresh)} cm de neige fraîche en 72 h`);
+  // hauteur critique de neige fraîche : plus faible si la neige est tombée avec du vent (ou très froide)
+  const crit = critDepth(w, b, z);
+  if (fresh >= 10 && fresh >= crit.cm) { wf.push(`${Math.round(fresh)} cm de neige fraîche en 72 h, au-delà de la hauteur critique (≈ ${crit.cm} cm ${crit.why})`); critX = fresh >= 2 * crit.cm ? 2 : 1.5; }
+  if (w && w.warmOnCold[b] >= 5 && fresh >= 15) { wf.push('réchauffement pendant la chute : neige lourde sur une neige légère pas encore tassée, sous-couche fragile pour 1 à 2 jours'); critX = Math.max(critX, 1.5); }
   if (S.period === 'pm' && meltToday && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('réchauffement : neige qui s\'humidifie l\'après-midi');
   else if (!refroze && meltToday && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('pas de regel nocturne et réchauffement');
  }
- const mu = munter(slope, d, asp, wf.length > 0), risk = rrClass(mu.rr);
+ const mu = munter(slope, d, asp, wf.length ? critX : false), risk = rrClass(mu.rr);
  return {asp, d, f, w, wind, rel, hs: hs == null ? null : Math.round(hs), type, q: ST[type].q, risk, mu, wf, fresh, rain};
 }
 
+function critDepth(w, b, z) {
+ if (!w) return {cm: 30, why: ''};
+ const k = clamp(1 + (z - w.elev) / 2500, .7, 1.5), ws = w.wSnow[b] * k, cold = w.fresh[b] > 0 && w.coldS[b] / w.fresh[b] > .7 && z - (w.fzl14 ?? z) > 900;
+ let cm = ws >= 30 ? 15 : ws >= 15 ? 25 : 40, why = ws >= 30 ? `: chute avec vent fort, ${Math.round(ws)} km/h` : ws >= 15 ? `: chute avec vent modéré, ${Math.round(ws)} km/h` : ': chute sans vent';
+ if (cold) { cm -= 5; why += ', neige très froide'; }
+ return {cm, why};
+}
 // ================= Rendering =================
 function pixelColor(r, slope, i, j) {
  const m = S.mode;
@@ -756,7 +779,10 @@ function sectorInfo(lat, lon, z, asp) {
  return {type: r.type, q: r.q, hs: r.hs, base, rr: +r.mu.rr.toFixed(2), rr35: +r35.mu.rr.toFixed(2), lvl: r.d.lvl, sub: r.d.sub, probs: r.d.probs.map(a => a.problemType),
   fresh: Math.round(r.fresh), fut: w ? Math.round(w.fut[b]) : 0, rain: Math.round(r.rain), km: Math.round(km), wf: r.wf,
   dw: w?.dw ? {...w.dw, wind: Math.round(w.dw.wind * kz), gust: Math.round(w.dw.gust * kz)} : null, sun: w?.today?.sun ?? null, windSrc: r.wind?.src || null, windMax: r.wind?.max ?? null,
-  obs: zo ? {name: zo.name, note: zo.note || ''} : null, region: f ? f.properties.regions.map(x => x.name).join(', ') : '', north: lat > 46.45};
+  obs: zo ? {name: zo.name, note: zo.note || ''} : null, crit: critDepth(w, b, z), warmOnCold: w ? Math.round(w.warmOnCold[b]) : 0,
+  evo: w?.hours ? (() => { const H = w.hours, seg = (a, c) => { const x = H.filter(o => o.h >= a && o.h < c); return {p: +x.reduce((s, o) => s + o.p, 0).toFixed(1), w: Math.round(Math.max(...x.map(o => o.w)) * kz), g: Math.round(Math.max(...x.map(o => o.g)) * kz), f: Math.round(x.reduce((s, o) => s + o.f, 0) / x.length / 50) * 50, c: Math.round(x.reduce((s, o) => s + o.c, 0) / x.length), rain: x.some(o => o.p >= .2 && z < o.f - 300)}; };
+   const first = (fn) => { const o = H.find(fn); return o ? o.h : null; };
+   return {am: seg(7, 12), pm: seg(12, 17), pStart: first(o => o.p >= .5), wStart: first(o => o.w * kz >= 40)}; })() : null, region: f ? f.properties.regions.map(x => x.name).join(', ') : '', north: lat > 46.45};
 }
 async function setPeriod(p) { $('period').value = p; S.period = p; if (S.wx.length) { await loadWeather(); } }
 window.__sk = {map, S, showTab, runBest, setDay, sectorInfo, setPeriod};
@@ -850,7 +876,7 @@ async function pointInfo(ll) {
  const r = evaluate(ll.lat, ll.lng, elev, s, a, f), d = r.d, p = f?.properties, st = ST[r.type];
  const reasons = [];
  const mu = r.mu;
- if (d.lvl) reasons.push(`Risque résiduel = ${fmtRR(mu.dp)} ÷ (pente ${mu.f1} × exposition ${mu.f2} × groupe ${mu.f3}) = ${fmtRR(mu.rr)}. Niveau ${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}${r.wf.length ? ', majoré de 50 % pour la météo' : ''}, point ${d.core ? 'dans' : 'hors'} des zones critiques du bulletin.`);
+ if (d.lvl) reasons.push(`Risque résiduel = ${fmtRR(mu.dp)} ÷ (pente ${mu.f1} × exposition ${mu.f2} × groupe ${mu.f3}) = ${fmtRR(mu.rr)}. Niveau ${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}${r.wf.length ? ', potentiel majoré pour la météo (×1,5, ou ×2 au double de la hauteur critique)' : ''}, point ${d.core ? 'dans' : 'hors'} des zones critiques du bulletin.`);
  for (const w of r.wf) reasons.push('Météo : ' + w + '.');
  if (r.type === 'wet' || (r.type === 'spring' && S.period === 'pm')) reasons.push('La méthode de réduction ne couvre pas la neige mouillée : partez tôt et soyez hors des pentes raides avant le ramollissement.');
  if (s < 25) reasons.push('Pente douce : vérifiez les pentes raides au-dessus (zone de dépôt).');

@@ -26,12 +26,14 @@ function judge(c, off) {
   // 3. engagement
   const lvlEff = am.lvl + (am.sub === 'plus' ? .3 : am.sub === 'minus' ? -.3 : 0) + (off && am.fut >= 15 ? 1 : 0);
   if (am.lvl >= 4 || lvlEff >= 3.6) drop.push('danger fort');
+  if (am.fresh >= 2 * am.crit.cm && lvlEff >= 2.6) drop.push('neige fraîche au double de la hauteur critique');
   if (drop.length) return { drop };
   // qualité : le meilleur moment de la journée
   const qa = Q[am.type] ?? 1, qp = Q[pm.type] ?? 1;
   let q = Math.max(qa, qp), timing = '';
   if (qa >= qp + .5) timing = pm.type === 'wet' ? 'Tôt : la neige devient lourde l\'après-midi, être redescendu vers 13 h.' : 'Plutôt le matin.';
-  else if (qp >= qa + .5) timing = 'Pas trop tôt : la croûte de regel ramollit en fin de matinée (10 h 30 à 11 h).';
+  else if (qp >= qa + .5 && ['spring_am', 'sun_crust'].includes(am.type) && pm.type === 'spring') timing = 'Pas trop tôt : la croûte de regel ramollit en fin de matinée (10 h 30 à 11 h).';
+  if (!timing) q = qa; // sans horaire particulier, on juge la neige du matin
   let score = q;
   const freshTot = am.fresh + (off ? am.fut : 0);
   if (lvlEff >= 2.6) { score -= .7; warn.push(`danger ${am.lvl}${am.sub === 'plus' ? '+' : am.sub === 'minus' ? '−' : ''} : pentes de 30° au plus, terrain choisi`); }
@@ -43,10 +45,25 @@ function judge(c, off) {
   if (foehn) { score -= .6; warn.push('vent du sud, foehn probable : neige vite dégradée'); }
   if (dw.cloud >= 85) { score -= .5; warn.push('ciel couvert : visibilité faible, jour blanc possible'); }
   else if (am.sun >= 3) { score += .3; why.push(`soleil (${am.sun} h)`); }
+  // type de chute
+  if (am.fresh >= 10 && am.fresh >= am.crit.cm) { score -= am.fresh >= 2 * am.crit.cm ? 1 : .6; }
+  if (am.warmOnCold >= 5 && am.fresh >= 15) score -= .5;
   if (am.wf.length) warn.push(...am.wf);
+  // évolution de la journée à cette altitude
+  const e = am.evo;
+  if (e) {
+    const fr = x => String(x).replace('.', ',');
+    if (e.pm.p >= 2 && e.am.p < 1) { score -= .3; timing = `Le matin seulement : ${e.pm.rain ? 'pluie' : 'neige'} dès ${e.pStart ?? 12} h environ (${fr(e.pm.p)} mm l'après-midi).`; }
+    else if (e.am.p >= 2 && e.pm.p < 1) { timing = timing || `Plutôt l'après-midi : précipitations le matin (${fr(e.am.p)} mm), puis accalmie.`; }
+    if (e.pm.w >= 30 && e.pm.w >= e.am.w + 15) { score -= .3; warn.push(`le vent forcit l'après-midi (${e.am.w} puis ${e.pm.w} km/h${e.wStart ? `, dès ${e.wStart} h` : ''}) : transport de neige, nouvelles plaques`); }
+    if (e.pm.f - e.am.f >= 400) { score -= .3; warn.push(`réchauffement dans la journée (0 °C de ${e.am.f} à ${e.pm.f} m) : neige qui s'alourdit, être hors des pentes raides ensoleillées tôt`); }
+    if (e.pm.rain && !e.am.rain) warn.push('la pluie remonte jusqu\'à cette altitude l\'après-midi');
+    if (e.am.c >= 85 && e.pm.c < 60) timing = timing || 'Partir plus tard : éclaircies l\'après-midi, visibilité mauvaise le matin.';
+    if (e.am.c < 60 && e.pm.c >= 85) warn.push('le ciel se couvre l\'après-midi : visibilité en baisse');
+  }
   if (am.base >= 100) score += .2;
   score -= Math.min(am.rr, 1) * .4;
-  why.unshift(`${TYPE_FR[q === qp && qp > qa ? pm.type : am.type]}, environ ${am.hs} cm (${am.base} cm mesurés)`);
+  why.unshift(`${TYPE_FR[timing && q === qp && qp > qa ? pm.type : am.type]}, environ ${am.hs} cm (${am.base} cm mesurés)`);
   if (am.fresh >= 10) why.push(`${am.fresh} cm frais en 72 h`);
   why.push(`danger ${am.lvl}${am.sub === 'plus' ? '+' : am.sub === 'minus' ? '−' : ''}, RR ${am.rr.toFixed(2).replace('.', ',')} à 30°${am.rr35 <= 1 ? ', 35° encore acceptable' : ''}`);
   const cam = am.obs?.note && !off ? `${am.obs.name} : ${am.obs.note}` : '';
