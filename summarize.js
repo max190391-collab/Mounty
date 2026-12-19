@@ -49,6 +49,25 @@ function judge(c, off) {
   if (am.fresh >= 10 && am.fresh >= am.crit.cm) { score -= am.fresh >= 2 * am.crit.cm ? 1 : .6; }
   if (am.warmOnCold >= 5 && am.fresh >= 15) score -= .5;
   if (am.wf.length) warn.push(...am.wf);
+  // retours de terrain : sorties Camptocamp et profils SLF proches et récents
+  const CR = { excellent: 2, good: 1, average: 0, poor: -1, awful: -2 }, CF = { excellent: 'excellentes', good: 'bonnes', average: 'moyennes', poor: 'mauvaises', awful: 'exécrables' };
+  const SQ = { excellent: 'excellente', good: 'bonne', average: 'moyenne', poor: 'mauvaise', awful: 'exécrable' };
+  const GL = { good: 'bien bouché', possible: 'passable', difficult: 'difficile', impossible: 'impraticable' };
+  const dd = d => new Date(d).toLocaleDateString('fr-CH', { day: 'numeric', month: 'numeric' });
+  const rated = (am.c2c || []).filter(o => o.cond);
+  if (rated.length) {
+    const m = rated.reduce((s, o) => s + CR[o.cond], 0) / rated.length;
+    score += m > 0 ? .2 * m : .3 * m;
+    const o = rated[0];
+    (m < 0 ? warn : why).push(`Camptocamp ${dd(o.date)}, ${o.title} (${o.km} km) : conditions ${CF[o.cond]}${o.snowQ ? `, neige ${SQ[o.snowQ]}` : ''}${rated.length > 1 ? ` (${rated.length} sorties proches)` : ''}`);
+  }
+  const av = (am.c2c || []).find(o => o.aval && o.aval.length);
+  if (av) { score -= .4; warn.push(`signes d'instabilité ou avalanches signalés le ${dd(av.date)} près de ${av.title}`); }
+  const gl = c.z >= 2600 ? (am.c2c || []).find(o => o.glacier) : null;
+  if (gl) { (gl.glacier === 'good' ? why : warn).push(`glacier ${GL[gl.glacier]} (sortie du ${dd(gl.date)}, ${gl.title})`); if (['difficult', 'impossible'].includes(gl.glacier)) score -= .4; }
+  const weak = (am.prof || []).find(x => x.st === 'WEAK'), strong = (am.prof || []).filter(x => x.st === 'STRONG');
+  if (weak) { score -= .5; warn.push(`profil SLF du ${dd(weak.dt)} à ${weak.km} km : stabilité faible (${weak.ty === 'ECT' ? 'test ECT' : 'bloc de glissement'})`); }
+  else if (strong.length) why.push(`profil SLF du ${dd(strong[0].dt)} à ${strong[0].km} km : bonne stabilité`);
   // évolution de la journée à cette altitude
   const e = am.evo;
   if (e) {

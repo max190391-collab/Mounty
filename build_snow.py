@@ -105,6 +105,18 @@ def main():
             data['obs'] = json.loads(obs.read_text(encoding='utf-8'))
         except Exception as e:
             print('observations.json illisible :', e, file=sys.stderr)
+    # sorties récentes de Camptocamp (ski de randonnée, 10 derniers jours) ; facultatif
+    try:
+        data['c2c'] = c2c_outings()
+    except Exception as e:
+        print('Camptocamp indisponible :', e, file=sys.stderr)
+    # profils de neige du SLF des 7 derniers jours ; facultatif
+    try:
+        gj = json.loads(urllib.request.urlopen(urllib.request.Request(SDS_URL, headers={'User-Agent': 'skicondis'}), timeout=60).read())
+        data['profiles'] = [[f['properties']['id'], round(f['geometry']['coordinates'][1], 5), round(f['geometry']['coordinates'][0], 5),
+                             f['properties']['obsDate'], f['properties']['type'], f['properties'].get('stabilityLevel')] for f in gj['features']]
+    except Exception as e:
+        print('profils SLF indisponibles :', e, file=sys.stderr)
     # webcams Roundshot de toute la Suisse (carte) ; facultatif
     try:
         sys.path.insert(0, str(HERE))
@@ -129,6 +141,48 @@ def main():
     n_hs = sum(1 for s in data['stations'] if 'hs' in s)
     n_w = sum(1 for s in data['stations'] if 'wMax' in s)
     print(f"{len(data['stations'])} stations ({n_hs} avec hauteur de neige, {n_w} de vent) -> skicondis.html")
+
+
+SDS_URL = 'https://snow-maps-sds.slf.ch/public/sds/map/SDS7D/v2/current/geojson'
+C2C = 'https://api.camptocamp.org'
+
+
+def c2c_outings(days=10):
+    import math
+    def get_json(u):
+        return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'skicondis'}), timeout=60).read())
+    since = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
+    today = datetime.date.today().isoformat()
+    docs = []
+    for off in (0, 100):
+        d = get_json(f"{C2C}/outings?act=skitouring&bbox=655000,5740000,1185000,6080000&date={since},{today}&limit=100&offset={off}&pl=fr")
+        docs += d['documents']
+        if len(d['documents']) < 100:
+            break
+
+    def detail(o):
+        try:
+            x = get_json(f"{C2C}/outings/{o['document_id']}?pl=fr")
+        except Exception:
+            return None
+        g = json.loads((x.get('geometry') or {}).get('geom') or 'null')
+        if not g:
+            return None
+        gx, gy = g['coordinates'][:2]
+        lon = gx / 6378137 * 180 / math.pi
+        lat = math.degrees(math.atan(math.sinh(gy / 6378137)))
+        if not (BOX[0] <= lat <= BOX[2] and BOX[1] <= lon <= BOX[3]):
+            return None
+        ori = sorted({a for r in (x.get('associations') or {}).get('routes', []) for a in (r.get('orientations') or [])})
+        return {'id': x['document_id'], 'title': (x.get('locales') or [{}])[0].get('title', ''), 'date': x.get('date_end') or x.get('date_start'),
+                'lat': round(lat, 5), 'lon': round(lon, 5), 'zmax': x.get('elevation_max'), 'zmin': x.get('elevation_min'),
+                'upSnow': x.get('elevation_up_snow'), 'downSnow': x.get('elevation_down_snow'), 'ori': ori,
+                'cond': x.get('condition_rating'), 'snowQ': x.get('snow_quality'), 'snowN': x.get('snow_quantity'),
+                'glacier': x.get('glacier_rating'), 'aval': [a for a in (x.get('avalanche_signs') or []) if a != 'no']}
+    with cf.ThreadPoolExecutor(6) as ex:
+        out = [o for o in ex.map(detail, docs) if o]
+    print(f"Camptocamp : {len(out)} sorties de ski en Suisse depuis le {since}")
+    return out
 
 
 def _safe(f, s):
