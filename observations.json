@@ -1,33 +1,266 @@
-{"date": "2026-12-19T10:00:00Z",
+{
+ "date": "2026-12-19T10:00:00Z",
  "summary": "Webcams 11 h : neige fraîche récente jusque vers 1400-1600 m sur les Alpes (front froid de la nuit), bien plus bas que la limite pluie-neige de la veille. Brouillard ou chutes en cours sur l'ouest et le centre (Jura, Bas-Valais, Gemmi, Jungfrau, Titlis, Gemsstock, Tessin, San Bernardino, Laax). Éclaircies à l'est (Flumserberg, Säntis, Lenzerheide, Arosa, Basse-Engadine). Préalpes et Jura : couche mince et irrégulière, herbe visible en adret sous 1700 m. En altitude, crêtes soufflées et rochers apparents (Säntis, Flumserberg, Arosa).",
  "zones": [
-  {"name": "Jura vaudois et neuchâtelois", "lat": 46.95, "lon": 6.75, "r_km": 30, "snowN": 1300, "snowS": 1450, "note": "Neige récente mince sur herbe, brouillard sur les crêtes ; ski limité."},
-  {"name": "Chablais et Rochers de Naye", "lat": 46.35, "lon": 6.9, "r_km": 20, "snowN": 1500, "snowS": 1800, "note": "Saupoudrage frais, rochers et herbe en adret, brouillard."},
-  {"name": "Préalpes fribourgeoises", "lat": 46.68, "lon": 7.18, "r_km": 20, "snowN": 1400, "snowS": 1600, "note": "Pistes damées, peu de neige hors piste, plafond bas."},
-  {"name": "Saanenland et Glacier 3000", "lat": 46.45, "lon": 7.28, "r_km": 20, "snowN": 1300, "snowS": 1400, "note": "Tout blanc dès 1400 m, gouttes sur l'objectif à 1426 m (pluie ou neige mouillée en bas), brouillard en haut."},
-  {"name": "Val d'Entremont et Verbier", "lat": 46.05, "lon": 7.2, "r_km": 20, "snowN": 1600, "snowS": 1900, "note": "Neige fraîche en haut, adrets de la vallée encore bruns ; Mont Fort dans les nuages, rochers apparents sur les crêtes."},
-  {"name": "Crans-Montana, Gemmi", "lat": 46.37, "lon": 7.55, "r_km": 18, "snowN": 1600, "snowS": 1800, "note": "Chutes de neige et brouillard en cours, visibilité nulle."},
-  {"name": "Kandersteg et Oeschinen", "lat": 46.5, "lon": 7.7, "r_km": 12, "snowN": 1500, "snowS": 1800, "note": "Couverture mince et discontinue à 1700 m en adret, herbe visible."},
-  {"name": "Haut-Simmental et Diemtig (Marbachegg)", "lat": 46.8, "lon": 7.9, "r_km": 15, "snowN": 1300, "snowS": 1600, "note": "Neige fraîche sur les sommets, mince en dessous de 1500 m."},
-  {"name": "Turtmanntal et Saastal", "lat": 46.15, "lon": 7.85, "r_km": 18, "snowN": 1900, "snowS": 2200, "note": "Neige fraîche partout au-dessus de 2200 m, éclaircies à Hohsaas, crêtes ventées."},
-  {"name": "Zermatt Gornergrat", "lat": 45.98, "lon": 7.78, "r_km": 15, "snowN": 2000, "snowS": 2300, "note": "Éclaircies, neige fraîche ; Monte Rosa dans les nuages."},
-  {"name": "Jungfrau et Mönch", "lat": 46.55, "lon": 7.99, "r_km": 12, "note": "Brouillard et givre, rien de visible."},
-  {"name": "Aletsch, Belalp, Simplon", "lat": 46.35, "lon": 8.03, "r_km": 18, "snowN": 1700, "snowS": 1900, "note": "Neige fraîche abondante au Simplon (arbres chargés), chutes en cours, visibilité faible."},
-  {"name": "Brienzer Rothorn", "lat": 46.79, "lon": 8.04, "r_km": 15, "snowN": 1500, "snowS": 1800, "note": "Crêtes bien blanches, adrets inférieurs bruns, plafond bas."},
-  {"name": "Grimsel Oberaar", "lat": 46.55, "lon": 8.28, "r_km": 15, "snowN": 1800, "snowS": 2000, "note": "Neige fraîche sur tout le relief, rochers soufflés sur les crêtes, plafond bas."},
-  {"name": "Titlis Engelberg", "lat": 46.77, "lon": 8.42, "r_km": 15, "note": "Brouillard, neige fraîche visible près du sommet."},
-  {"name": "Rigi et Wildspitz", "lat": 47.07, "lon": 8.53, "r_km": 15, "snowN": 1400, "snowS": 1700, "note": "Couche mince, herbe en adret à 1580 m."},
-  {"name": "Andermatt et Oberalp", "lat": 46.65, "lon": 8.7, "r_km": 18, "snowN": 1500, "snowS": 1700, "note": "Tout blanc à Cuolm da Vi, Gemsstock dans le brouillard."},
-  {"name": "Schächental et Glaris (Weissenboden, Braunwald)", "lat": 46.93, "lon": 8.85, "r_km": 18, "snowN": 1300, "snowS": 1500, "note": "Bonne couverture fraîche, soleil voilé, belle visibilité."},
-  {"name": "Tessin (Tamaro, Matro, San Bernardino)", "lat": 46.35, "lon": 9.0, "r_km": 30, "note": "Brouillard ou objectif enneigé, rien de visible."},
-  {"name": "Flumserberg", "lat": 47.07, "lon": 9.25, "r_km": 15, "snowN": 1400, "snowS": 1700, "note": "Soleil, neige fraîche, crêtes soufflées avec herbe et rochers apparents."},
-  {"name": "Laax Flims", "lat": 46.88, "lon": 9.23, "r_km": 15, "snowN": 1500, "snowS": 1700, "note": "Neige fraîche, brouillard partiel sur les hauts."},
-  {"name": "Rheinwald Splügen", "lat": 46.53, "lon": 9.31, "r_km": 15, "snowN": 1500, "snowS": 1700, "note": "Neige fraîche, chutes et plafond bas."},
-  {"name": "Alpstein (Säntis, Kronberg)", "lat": 47.27, "lon": 9.34, "r_km": 15, "snowN": 1300, "snowS": 1600, "note": "Éclaircies ; Säntis bien blanc mais crêtes soufflées ; Kronberg mince en adret."},
-  {"name": "Lenzerheide et Arosa", "lat": 46.77, "lon": 9.62, "r_km": 18, "snowN": 1500, "snowS": 1800, "note": "Éclaircies, bonne couverture fraîche, crêtes ventées avec rochers."},
-  {"name": "Rätikon (Malbun)", "lat": 47.1, "lon": 9.62, "r_km": 15, "snowN": 1400, "snowS": 1600, "note": "Neige fraîche, quelques herbes en adret, plafond bas."},
-  {"name": "Bregaglia Albigna", "lat": 46.34, "lon": 9.64, "r_km": 15, "snowN": 1700, "snowS": 2000, "note": "Neige fraîche abondante, éclaircies."},
-  {"name": "Albula", "lat": 46.59, "lon": 9.78, "r_km": 12, "snowN": 1500, "snowS": 1700, "note": "Tout blanc à 1790 m, éclaircies."},
-  {"name": "Haute-Engadine", "lat": 46.49, "lon": 9.81, "r_km": 15, "note": "Brouillard."},
-  {"name": "Basse-Engadine (Scuol)", "lat": 46.8, "lon": 10.28, "r_km": 18, "snowN": 1400, "snowS": 1600, "note": "Éclaircies, villages blancs, versants nord bien enneigés au-dessus de 1600 m."}
- ]}
+  {
+   "name": "Jura vaudois et neuchâtelois",
+   "lat": 46.95,
+   "lon": 6.75,
+   "r_km": 30,
+   "snowN": 1300,
+   "snowS": 1450,
+   "note": "Neige récente mince sur herbe, brouillard sur les crêtes ; ski limité."
+  },
+  {
+   "name": "Chablais et Rochers de Naye",
+   "lat": 46.35,
+   "lon": 6.9,
+   "r_km": 20,
+   "snowN": 1500,
+   "snowS": 1800,
+   "note": "Saupoudrage frais, rochers et herbe en adret, brouillard."
+  },
+  {
+   "name": "Préalpes fribourgeoises",
+   "lat": 46.68,
+   "lon": 7.18,
+   "r_km": 20,
+   "snowN": 1400,
+   "snowS": 1600,
+   "note": "Pistes damées, peu de neige hors piste, plafond bas."
+  },
+  {
+   "name": "Saanenland et Glacier 3000",
+   "lat": 46.45,
+   "lon": 7.28,
+   "r_km": 20,
+   "snowN": 1300,
+   "snowS": 1400,
+   "note": "Tout blanc dès 1400 m, gouttes sur l'objectif à 1426 m (pluie ou neige mouillée en bas), brouillard en haut.",
+   "wetBelow": 1500
+  },
+  {
+   "name": "Val d'Entremont et Verbier",
+   "lat": 46.05,
+   "lon": 7.2,
+   "r_km": 20,
+   "snowN": 1600,
+   "snowS": 1900,
+   "note": "Neige fraîche en haut, adrets de la vallée encore bruns ; Mont Fort dans les nuages, rochers apparents sur les crêtes.",
+   "windAbove": 3000
+  },
+  {
+   "name": "Crans-Montana, Gemmi",
+   "lat": 46.37,
+   "lon": 7.55,
+   "r_km": 18,
+   "snowN": 1600,
+   "snowS": 1800,
+   "note": "Chutes de neige et brouillard en cours, visibilité nulle."
+  },
+  {
+   "name": "Kandersteg et Oeschinen",
+   "lat": 46.5,
+   "lon": 7.7,
+   "r_km": 12,
+   "snowN": 1500,
+   "snowS": 1800,
+   "note": "Couverture mince et discontinue à 1700 m en adret, herbe visible."
+  },
+  {
+   "name": "Haut-Simmental et Diemtig (Marbachegg)",
+   "lat": 46.8,
+   "lon": 7.9,
+   "r_km": 15,
+   "snowN": 1300,
+   "snowS": 1600,
+   "note": "Neige fraîche sur les sommets, mince en dessous de 1500 m."
+  },
+  {
+   "name": "Turtmanntal et Saastal",
+   "lat": 46.15,
+   "lon": 7.85,
+   "r_km": 18,
+   "snowN": 1900,
+   "snowS": 2200,
+   "note": "Neige fraîche partout au-dessus de 2200 m, éclaircies à Hohsaas, crêtes ventées.",
+   "windAbove": 3000
+  },
+  {
+   "name": "Zermatt Gornergrat",
+   "lat": 45.98,
+   "lon": 7.78,
+   "r_km": 15,
+   "snowN": 2000,
+   "snowS": 2300,
+   "note": "Éclaircies, neige fraîche ; Monte Rosa dans les nuages."
+  },
+  {
+   "name": "Jungfrau et Mönch",
+   "lat": 46.55,
+   "lon": 7.99,
+   "r_km": 12,
+   "note": "Brouillard et givre, rien de visible."
+  },
+  {
+   "name": "Aletsch, Belalp, Simplon",
+   "lat": 46.35,
+   "lon": 8.03,
+   "r_km": 18,
+   "snowN": 1700,
+   "snowS": 1900,
+   "note": "Neige fraîche abondante au Simplon (arbres chargés), chutes en cours, visibilité faible."
+  },
+  {
+   "name": "Brienzer Rothorn",
+   "lat": 46.79,
+   "lon": 8.04,
+   "r_km": 15,
+   "snowN": 1500,
+   "snowS": 1800,
+   "note": "Crêtes bien blanches, adrets inférieurs bruns, plafond bas."
+  },
+  {
+   "name": "Grimsel Oberaar",
+   "lat": 46.55,
+   "lon": 8.28,
+   "r_km": 15,
+   "snowN": 1800,
+   "snowS": 2000,
+   "note": "Neige fraîche sur tout le relief, rochers soufflés sur les crêtes, plafond bas.",
+   "windAbove": 2500
+  },
+  {
+   "name": "Titlis Engelberg",
+   "lat": 46.77,
+   "lon": 8.42,
+   "r_km": 15,
+   "note": "Brouillard, neige fraîche visible près du sommet."
+  },
+  {
+   "name": "Rigi et Wildspitz",
+   "lat": 47.07,
+   "lon": 8.53,
+   "r_km": 15,
+   "snowN": 1400,
+   "snowS": 1700,
+   "note": "Couche mince, herbe en adret à 1580 m."
+  },
+  {
+   "name": "Andermatt et Oberalp",
+   "lat": 46.65,
+   "lon": 8.7,
+   "r_km": 18,
+   "snowN": 1500,
+   "snowS": 1700,
+   "note": "Tout blanc à Cuolm da Vi, Gemsstock dans le brouillard."
+  },
+  {
+   "name": "Schächental et Glaris (Weissenboden, Braunwald)",
+   "lat": 46.93,
+   "lon": 8.85,
+   "r_km": 18,
+   "snowN": 1300,
+   "snowS": 1500,
+   "note": "Bonne couverture fraîche, soleil voilé, belle visibilité."
+  },
+  {
+   "name": "Tessin (Tamaro, Matro, San Bernardino)",
+   "lat": 46.35,
+   "lon": 9.0,
+   "r_km": 30,
+   "note": "Brouillard ou objectif enneigé, rien de visible."
+  },
+  {
+   "name": "Flumserberg",
+   "lat": 47.07,
+   "lon": 9.25,
+   "r_km": 15,
+   "snowN": 1400,
+   "snowS": 1700,
+   "note": "Soleil, neige fraîche, crêtes soufflées avec herbe et rochers apparents.",
+   "windAbove": 2100
+  },
+  {
+   "name": "Laax Flims",
+   "lat": 46.88,
+   "lon": 9.23,
+   "r_km": 15,
+   "snowN": 1500,
+   "snowS": 1700,
+   "note": "Neige fraîche, brouillard partiel sur les hauts."
+  },
+  {
+   "name": "Rheinwald Splügen",
+   "lat": 46.53,
+   "lon": 9.31,
+   "r_km": 15,
+   "snowN": 1500,
+   "snowS": 1700,
+   "note": "Neige fraîche, chutes et plafond bas."
+  },
+  {
+   "name": "Alpstein (Säntis, Kronberg)",
+   "lat": 47.27,
+   "lon": 9.34,
+   "r_km": 15,
+   "snowN": 1300,
+   "snowS": 1600,
+   "note": "Éclaircies ; Säntis bien blanc mais crêtes soufflées ; Kronberg mince en adret.",
+   "windAbove": 2300
+  },
+  {
+   "name": "Lenzerheide et Arosa",
+   "lat": 46.77,
+   "lon": 9.62,
+   "r_km": 18,
+   "snowN": 1500,
+   "snowS": 1800,
+   "note": "Éclaircies, bonne couverture fraîche, crêtes ventées avec rochers.",
+   "windAbove": 2600
+  },
+  {
+   "name": "Rätikon (Malbun)",
+   "lat": 47.1,
+   "lon": 9.62,
+   "r_km": 15,
+   "snowN": 1400,
+   "snowS": 1600,
+   "note": "Neige fraîche, quelques herbes en adret, plafond bas."
+  },
+  {
+   "name": "Bregaglia Albigna",
+   "lat": 46.34,
+   "lon": 9.64,
+   "r_km": 15,
+   "snowN": 1700,
+   "snowS": 2000,
+   "note": "Neige fraîche abondante, éclaircies."
+  },
+  {
+   "name": "Albula",
+   "lat": 46.59,
+   "lon": 9.78,
+   "r_km": 12,
+   "snowN": 1500,
+   "snowS": 1700,
+   "note": "Tout blanc à 1790 m, éclaircies."
+  },
+  {
+   "name": "Haute-Engadine",
+   "lat": 46.49,
+   "lon": 9.81,
+   "r_km": 15,
+   "note": "Brouillard."
+  },
+  {
+   "name": "Basse-Engadine (Scuol)",
+   "lat": 46.8,
+   "lon": 10.28,
+   "r_km": 18,
+   "snowN": 1400,
+   "snowS": 1600,
+   "note": "Éclaircies, villages blancs, versants nord bien enneigés au-dessus de 1600 m."
+  }
+ ]
+}

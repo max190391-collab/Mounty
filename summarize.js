@@ -1,12 +1,58 @@
-// Calcule le résumé « Où aller » de SkiCondis : meilleurs secteurs de toute la Suisse,
-// pour le jour du bulletin et le lendemain (projection), et l'intègre à la page.
+// Calcule le résumé « Où aller » de SkiCondis : trois secteurs distincts pour toute la Suisse,
+// pour le jour du bulletin et le lendemain (projection), en tenant compte de la neige de base mesurée,
+// de l'engagement (danger, neige fraîche), de la météo de la journée et de l'évolution matin / après-midi.
 // Usage : node summarize.js page.html   (réécrit la page ; a besoin de playwright-core et de Chrome)
 const fs = require('fs'), path = require('path');
 const { chromium } = require(require.resolve('playwright-core', { paths: [process.cwd(), __dirname] }));
 const file = path.resolve(process.argv[2] || 'skicondis.html');
 const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find(p => fs.existsSync(p));
-// six vues au zoom 10 qui couvrent les Alpes suisses (1300 × 900 px ≈ 70 tuiles de relief chacune)
 const VIEWS = [[46.25, 7.05], [46.25, 8.55], [46.45, 9.95], [46.85, 7.3], [46.9, 8.75], [46.95, 9.85]];
+const ASP_FR = { N: 'nord', NE: 'nord-est', E: 'est', SE: 'sud-est', S: 'sud', SW: 'sud-ouest', W: 'ouest', NW: 'nord-ouest' };
+const TYPE_FR = { powder: 'poudreuse', cold_old: 'neige froide', spring: 'moquette', spring_am: 'regel dur', wind_slab: 'neige soufflée', wind_affected: 'neige ventée', wind_crust: 'neige ventée dure', sun_crust: 'croûte de soleil', wet: 'neige lourde', rain_crust: 'croûte de pluie', old: 'neige ancienne variable', thin: 'neige mince', none: 'pas de neige' };
+const Q = { powder: 3, cold_old: 2, spring: 3, spring_am: 1.5, wind_slab: 1.75, wind_affected: 1.25, wind_crust: 1, sun_crust: 1, wet: 1, rain_crust: .5, old: 1.5, thin: .5, none: 0 };
+const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r; return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2)); };
+
+function judge(c, off) {
+  const am = c.am, pm = c.pm, dw = am.dw || {}, why = [], warn = [], drop = [];
+  // 1. neige de base, mesurée par des stations proches
+  if (!am.region || !am.lvl) drop.push('hors des régions du bulletin');
+  if (am.km > 20) drop.push('pas de station de mesure proche');
+  if (am.base == null || am.base < 50) drop.push('neige de base insuffisante');
+  // 2. météo de la journée
+  if (dw.p >= 6) drop.push(dw.fz - 300 > c.z ? 'pluie en journée' : 'chutes de neige toute la journée');
+  if (dw.wind >= 45 || dw.gust >= 80) drop.push('tempête');
+  if (dw.fz - 300 > c.z && dw.p >= 1) drop.push('pluie à cette altitude');
+  const foehn = am.north && dw.dir >= 150 && dw.dir <= 225 && dw.wind >= 30;
+  // 3. engagement
+  const lvlEff = am.lvl + (am.sub === 'plus' ? .3 : am.sub === 'minus' ? -.3 : 0) + (off && am.fut >= 15 ? 1 : 0);
+  if (am.lvl >= 4 || lvlEff >= 3.6) drop.push('danger fort');
+  if (drop.length) return { drop };
+  // qualité : le meilleur moment de la journée
+  const qa = Q[am.type] ?? 1, qp = Q[pm.type] ?? 1;
+  let q = Math.max(qa, qp), timing = '';
+  if (qa >= qp + .5) timing = pm.type === 'wet' ? 'Tôt : la neige devient lourde l\'après-midi, être redescendu vers 13 h.' : 'Plutôt le matin.';
+  else if (qp >= qa + .5) timing = 'Pas trop tôt : la croûte de regel ramollit en fin de matinée (10 h 30 à 11 h).';
+  let score = q;
+  const freshTot = am.fresh + (off ? am.fut : 0);
+  if (lvlEff >= 2.6) { score -= .7; warn.push(`danger ${am.lvl}${am.sub === 'plus' ? '+' : am.sub === 'minus' ? '−' : ''} : pentes de 30° au plus, terrain choisi`); }
+  if (freshTot > 60) { score -= .8; warn.push(`${freshTot} cm de neige fraîche : terrain très engagé, attendre que ça se stabilise`); }
+  else if (freshTot > 40) { score -= .4; warn.push(`${freshTot} cm de neige fraîche : prudence sur les pentes raides`); }
+  if (off && am.fut >= 15) warn.push(`${am.fut} cm attendus d'ici là : le danger va probablement monter, vérifier le bulletin du soir`);
+  if (dw.p >= 2) { score -= .5; warn.push(`précipitations en journée (${String(dw.p).replace('.', ',')} mm)`); }
+  if (dw.wind >= 30 || dw.gust >= 60) { score -= .4; warn.push(`vent fort (${dw.wind} km/h, rafales ${dw.gust})`); }
+  if (foehn) { score -= .6; warn.push('vent du sud, foehn probable : neige vite dégradée'); }
+  if (dw.cloud >= 85) { score -= .5; warn.push('ciel couvert : visibilité faible, jour blanc possible'); }
+  else if (am.sun >= 3) { score += .3; why.push(`soleil (${am.sun} h)`); }
+  if (am.wf.length) warn.push(...am.wf);
+  if (am.base >= 100) score += .2;
+  score -= Math.min(am.rr, 1) * .4;
+  why.unshift(`${TYPE_FR[q === qp && qp > qa ? pm.type : am.type]}, environ ${am.hs} cm (${am.base} cm mesurés)`);
+  if (am.fresh >= 10) why.push(`${am.fresh} cm frais en 72 h`);
+  why.push(`danger ${am.lvl}${am.sub === 'plus' ? '+' : am.sub === 'minus' ? '−' : ''}, RR ${am.rr.toFixed(2).replace('.', ',')} à 30°${am.rr35 <= 1 ? ', 35° encore acceptable' : ''}`);
+  const cam = am.obs?.note && !off ? `${am.obs.name} : ${am.obs.note}` : '';
+  return { score, why, warn, timing, cam };
+}
+
 (async () => {
   const launch = { executablePath: chrome };
   if (process.env.HTTPS_PROXY) launch.proxy = { server: process.env.HTTPS_PROXY };
@@ -15,40 +61,43 @@ const VIEWS = [[46.25, 7.05], [46.25, 8.55], [46.45, 9.95], [46.85, 7.3], [46.9,
   p.on('pageerror', e => console.error('erreur page :', e.message));
   await p.goto('file://' + file);
   await p.waitForFunction(() => /stations/.test(document.getElementById('status').textContent), null, { timeout: 240000 });
+  await p.evaluate(() => { const o = document.getElementById('overviewLayer'); window.__sk.map.eachLayer(l => { if (l.createTile && l.options.minZoom === 8) window.__sk.map.removeLayer(l); }); });
   const days = [];
   for (const off of [0, 1]) {
-    await p.evaluate(o => window.__sk.setDay(o), off);
-    const all = [];
+    await p.evaluate(o => window.__sk.setPeriod('am').then(() => window.__sk.setDay(o)), off);
+    // candidats : toutes les combinaisons région × exposition × 300 m sous la limite de risque
+    const cands = new Map();
     for (const [la, lo] of VIEWS) {
       await p.evaluate(([la, lo]) => { window.__sk.map.setView([la, lo], 10, { animate: false }); window.__sk.S.hist = null; }, [la, lo]);
-      await p.waitForTimeout(300);
+      await p.waitForTimeout(200);
       await p.evaluate(() => window.__sk.runBest());
-      const top = await p.evaluate(() => (window.__sk.S.top || []).map(o => ({
-        region: o.f.properties.regions.map(r => r.name).join(', '), asp: o.asp, z0: o.z0,
-        lat: +o.lat.toFixed(4), lon: +o.lon.toFixed(4), type: o.r.type, hs: o.r.hs ?? null, q: o.r.q, rr: +o.r.mu.rr.toFixed(2), steep: o.steep, n: o.n,
-        lvl: o.r.d.lvl ? o.r.d.lvl + (o.r.d.sub === 'plus' ? '+' : o.r.d.sub === 'minus' ? '−' : '') : '–'
-      })));
-      all.push(...top);
-      console.error(`jour +${off} vue ${la},${lo} : ${top.length} secteurs`);
+      const list = await p.evaluate(() => (window.__sk.S.allOut || []).map(o => ({ key: o.f.properties.regions[0].regionID + o.asp + o.z0, lat: o.lat, lon: o.lon, z: Math.round(o.zm), z0: o.z0, asp: o.asp, n: o.n })));
+      for (const c of list) { const e = cands.get(c.key); if (!e || c.n > e.n) cands.set(c.key, c); }
     }
-    all.sort((a, b) => b.q - a.q || (b.steep - a.steep) || a.rr - b.rr || (b.hs ?? 0) - (a.hs ?? 0) || b.n - a.n);
-    const seen = new Set(), regions = new Map(), top = [];
-    for (const o of all) {
-      const k = o.region + o.asp; if (seen.has(k)) continue; seen.add(k);
-      const c = regions.get(o.region) || 0; if (c >= 2) continue; regions.set(o.region, c + 1); // variété : 2 expositions par région au plus
-      top.push(o); if (top.length >= 8) break;
-    }
-    const info = await p.evaluate(() => ({ day: window.__sk.S.day.toISOString(), valid: window.__sk.S.valid?.endTime || null }));
-    const d = new Date(info.day);
-    const lbl = d.toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich' });
-    days.push({ date: info.day.slice(0, 10), label: (off ? 'Lendemain, ' : '') + lbl,
-      note: off ? 'Projection : météo et neige fraîche prévues, danger du bulletin en cours. À revoir après le prochain bulletin.' : `Bulletin valable jusqu'au ${new Date(info.valid).toLocaleString('fr-CH', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' })}.`,
-      top: top.map(({ q, n, ...o }) => o) });
+    const L = [...cands.values()];
+    const info = list => p.evaluate(l => l.map(c => window.__sk.sectorInfo(c.lat, c.lon, c.z, c.asp)), list);
+    const amI = await info(L);
+    await p.evaluate(() => window.__sk.setPeriod('pm'));
+    const pmI = await info(L);
+    await p.evaluate(() => window.__sk.setPeriod('am'));
+    const drops = {}, ok = [];
+    L.forEach((c, k) => { c.am = amI[k]; c.pm = pmI[k]; const j = judge(c, off); if (j.drop) j.drop.forEach(d => drops[d] = (drops[d] || 0) + 1); else ok.push({ ...c, ...j }); });
+    ok.sort((a, b) => b.score - a.score);
+    const picks = [];
+    for (const c of ok) { if (picks.some(x => km(x, c) < 35)) continue; picks.push(c); if (picks.length >= 3) break; }
+    const meta = await p.evaluate(() => ({ day: window.__sk.S.day.toISOString(), valid: window.__sk.S.valid?.endTime || null }));
+    const lbl = new Date(meta.day).toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich' });
+    const tot = L.length, dl = Object.entries(drops).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([d, n]) => `${d} (${Math.round(n / tot * 100)} %)`);
+    days.push({ date: meta.day.slice(0, 10), label: (off ? 'Demain, ' : '') + lbl,
+      note: off ? 'Projection : météo et neige prévues, danger du bulletin en cours relevé si de fortes chutes sont attendues. À revoir après le bulletin de 17 h.' : `Bulletin valable jusqu'au ${new Date(meta.valid).toLocaleString('fr-CH', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' })}.`,
+      elsewhere: dl.length ? `Sur ${tot} secteurs examinés, écartés surtout pour : ${dl.join(', ')}.` : '',
+      picks: picks.map(c => ({ region: c.am.region, asp: c.asp, aspFr: ASP_FR[c.asp], z0: c.z0, lat: +c.lat.toFixed(4), lon: +c.lon.toFixed(4), type: c.am.type, score: +c.score.toFixed(2), why: c.why, warn: c.warn, timing: c.timing, cam: c.cam })) });
+    console.error(`jour +${off} : ${tot} secteurs, ${ok.length} retenus ; ${picks.map(c => `${c.am.region} ${c.asp} ${c.z0} (${c.score.toFixed(2)})`).join(' | ')} ; écartés : ${JSON.stringify(drops)}`);
   }
   await b.close();
-  const summary = { built: new Date().toISOString(), settings: 'à deux espacés, RR ≤ 1 à 30°, matin', days };
+  const summary = { built: new Date().toISOString(), settings: 'à deux espacés, RR ≤ 1 à 30°', days };
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('/*SUMMARY*/null')) throw new Error('emplacement du résumé absent');
   fs.writeFileSync(file, html.replace('/*SUMMARY*/null', JSON.stringify(summary).replace(/<\//g, '<\\/')));
-  console.error('résumé intégré :', days.map(d => `${d.date} ${d.top.length}`).join(', '));
+  console.error('résumé intégré');
 })().catch(e => { console.error(e); process.exit(1); });
