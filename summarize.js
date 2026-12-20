@@ -79,6 +79,8 @@ function judge(c, off) {
     if (e.pm.f - e.am.f >= 400) { score -= .3; warn.push(`réchauffement dans la journée (0 °C de ${e.am.f} à ${e.pm.f} m) : neige qui s'alourdit, être hors des pentes raides ensoleillées tôt`); }
     if (e.pm.rain && !e.am.rain) warn.push('la pluie remonte jusqu\'à cette altitude l\'après-midi');
     if (e.am.c >= 85 && e.pm.c < 60) timing = timing || 'Partir plus tard : éclaircies l\'après-midi, visibilité mauvaise le matin.';
+    // après une nuit de chutes, les éclaircies prévues arrivent souvent 2 à 3 h plus tard (retour du Rauflihorn, 20/12)
+    if (am.fresh >= 8 && e.am.c >= 60 && e.pm.c < 60) warn.push('éclaircie annoncée après une nuit de chutes : compter 2 à 3 h de retard, visibilité réduite en fin de matinée');
     if (e.am.c < 60 && e.pm.c >= 85) warn.push('le ciel se couvre l\'après-midi : visibilité en baisse');
   }
   if (am.base >= 100) score += .2;

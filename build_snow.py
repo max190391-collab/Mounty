@@ -110,6 +110,12 @@ def main():
         data['c2c'] = c2c_outings()
     except Exception as e:
         print('Camptocamp indisponible :', e, file=sys.stderr)
+    # retours de terrain personnels (field_reports.json), affichés et pondérés comme les sorties C2C
+    frp = pathlib.Path(__file__).resolve().with_name('field_reports.json')
+    if frp.exists():
+        fr = json.loads(frp.read_text(encoding='utf-8'))
+        data['c2c'] = [dict(r, src='perso') for r in fr] + data.get('c2c', [])
+        print(f"retours de terrain : {len(fr)}")
     # profils de neige du SLF des 7 derniers jours ; facultatif
     try:
         gj = json.loads(urllib.request.urlopen(urllib.request.Request(SDS_URL, headers={'User-Agent': 'skicondis'}), timeout=60).read())

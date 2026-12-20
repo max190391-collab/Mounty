@@ -476,6 +476,13 @@ const fieldWeight = (age, fresh) => Math.exp(-age / 1.5) * (age >= 1 && fresh >=
 const ageTxt = d => { const a = Math.floor((new Date(new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Zurich'})) - new Date(new Date(d).toLocaleDateString('sv-SE', {timeZone: 'Europe/Zurich'}))) / 864e5); return a <= 0 ? 'aujourd\'hui' : a === 1 ? 'hier' : `il y a ${a} jours`; };
 // Limite de la neige skiable d'après les sorties Camptocamp récentes (≤ 5 jours, ≤ 8 km, « skis aux pieds dès »), par groupe d'exposition
 const _c2cC = new Map();
+const _fmC = new Map();
+function freshMeasured(lat, lon, z) {
+ const k = Math.round(lat * 40) * 1e6 + Math.round(lon * 40) * 100 + Math.round(z / 300); if (_fmC.has(k)) return _fmC.get(k);
+ let v = null;
+ for (const s of SNOW?.stations || []) { if (s.hn72 == null || Math.abs(s.z - z) > 400 || kmDist(lat, lon, s.lat, s.lon) > 15) continue; v = Math.max(v ?? 0, s.hn72); }
+ _fmC.set(k, v); return v;
+}
 function c2cLine(lat, lon) {
  const k = Math.round(lat * 50) * 1e4 + Math.round(lon * 50); if (_c2cC.has(k)) return _c2cC.get(k);
  let N = null, Sd = null;
@@ -516,7 +523,9 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
  if (obs != null && z < obs) type = 'none';
  else if (hs != null && obs == null && hs < 15) type = 'none';
  else if (hs != null && hs < 40 && (obs == null || z < obs + 150)) type = 'thin';
- const fresh = w ? w.fresh[b] : 0, rain = w ? w.rain[b] : 0, after = w ? w.after[b] : 0;
+// neige fraîche mesurée aux stations proches (< 15 km, ± 400 m) : le modèle la sous-estime souvent (retour du Rauflihorn, 20/12)
+ let fresh = w ? w.fresh[b] : 0; const fm = freshMeasured(lat, lon, z); if (fm != null && fm > fresh) fresh = fm;
+ const rain = w ? w.rain[b] : 0, after = w ? w.after[b] : 0;
  const sunny = SUNNY.includes(asp) || (HALF.includes(asp) && slope >= 25);
  const sunToday = w?.today && w.today.sun >= 3;
  const meltToday = w?.today && (w.today.fmax > z + 200 || (sunny && sunToday && w.today.fmax > z - 300));
@@ -533,6 +542,8 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   // en plein hiver le cycle regel-dégel donne surtout une croûte ; la vraie moquette vient à partir de février
   else if (meltToday && sunny && [11, 0].includes(S.day.getMonth())) type = S.period === 'pm' && w.today.fmax > z + 400 ? 'wet' : 'sun_crust';
   else if (meltToday && sunny) type = S.period === 'pm' ? 'spring' : 'spring_am';
+  // neige fraîche tombée sans vent : poudreuse en surface, même sur une ancienne neige ventée ou plaquée (fond dur)
+  else if (fresh >= 8 && !alpine && !(sunny && meltPast && sunToday) && (critDepth(w, b, z).cm >= 40 || (critDepth(w, b, z).cm >= 25 && rel !== 0))) type = 'powder';
   else if (windy && rel === 2) type = 'wind_crust';
   else if (windSlabBulletin || (windy && rel === 0)) type = 'wind_slab';
   else if (windy && alpine) type = 'wind_affected';
@@ -1043,8 +1054,8 @@ function drawStations() {
  for (const o of SNOW?.c2c || []) {
   if (ageDays(o.date) > S.fieldDays + 1) continue; // date sans heure : la journée entière compte
   const col = C2C_COL[o.cond] || '#666';
-  L.marker([o.lat, o.lon], {keyboard: false, title: o.title, opacity: Math.max(.45, Math.exp(-ageDays(o.date) / 4)), icon: L.divIcon({className: '', iconSize: [20, 20], iconAnchor: [10, 10], html: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1 L19 18 H1 Z" fill="${col}" stroke="#fff" stroke-width="1.5"/></svg>`})})
-   .bindPopup(`<b>${esc(o.title)}</b><br><span class="small">Sortie Camptocamp du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? `, versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}</span><br>
+  L.marker([o.lat, o.lon], {keyboard: false, title: o.title, opacity: Math.max(.45, Math.exp(-ageDays(o.date) / 4)), icon: L.divIcon({className: '', iconSize: [20, 20], iconAnchor: [10, 10], html: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1 L19 18 H1 Z" fill="${col}" stroke="${o.src === 'perso' ? '#e600ac' : '#fff'}" stroke-width="${o.src === 'perso' ? 2.5 : 1.5}"/></svg>`})})
+   .bindPopup(o.src === 'perso' ? `<b>${esc(o.title)}</b><br><span class="small">Retour de terrain du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}</span><br>Conditions : ${esc(C2C_FR[o.cond] || '–')} · neige : ${esc(C2C_FR[o.snowQ] || '–')}${o.upSnow ? `<br>Skis aux pieds dès ${o.upSnow} m` : ''}${o.note ? `<br>${esc(o.note)}` : ''}` : `<b>${esc(o.title)}</b><br><span class="small">Sortie Camptocamp du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? `, versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}</span><br>
    Conditions : ${esc(C2C_FR[o.cond] || '–')} · neige : ${esc(C2C_FR[o.snowQ] || '–')} · quantité : ${esc(C2C_FR[o.snowN] || '–')}${o.upSnow ? `<br>Skis aux pieds dès ${o.upSnow} m${o.downSnow ? `, déchaussé à ${o.downSnow} m` : ''}` : ''}${o.glacier ? `<br>Glacier : ${esc(GL_FR[o.glacier] || o.glacier)}` : ''}${o.aval?.length ? `<br><b style="color:var(--acc)">${esc(o.aval.map(a => AV_FR[a] || a).join(', '))}</b>` : ''}<br>
    <a href="https://www.camptocamp.org/outings/${o.id}" target="_blank" rel="noopener">Lire le compte rendu</a> <span class="small">(© les auteurs, CC BY-NC-ND)</span>`).addTo(fieldLayer);
  }
