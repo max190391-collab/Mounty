@@ -867,12 +867,12 @@ async function routeFor(r) {
  if (r.id != null) { const x = R.find(q => q.id === r.id); if (x) return x; }
  return R.find(q => q.name === r.name && Math.abs(q.bb[0] - r.bb[0]) < 1e-3 && Math.abs(q.bb[1] - r.bb[1]) < 1e-3) || null;
 }
-// trait noir cerné de blanc : distinct de toutes les couleurs de la carte
+// tirets violets cernés de blanc (le noir se confondait avec le fond de carte) : distinct de toutes les couleurs de la carte
 function drawRouteLine(r, pop) {
  for (const l of r.lines) {
   const pts = []; for (let k = 0; k < l.length; k += 2) pts.push([l[k], l[k + 1]]);
   L.polyline(pts, {renderer: routeRenderer, color: '#fff', weight: 6, opacity: .9, interactive: false}).addTo(routeLayer);
-  L.polyline(pts, {renderer: routeRenderer, color: '#000', weight: 2.5, opacity: 1}).bindPopup(() => pop(r)).addTo(routeLayer);
+  L.polyline(pts, {renderer: routeRenderer, color: '#7b2cbf', weight: 3, opacity: 1, dashArray: '9 5'}).bindPopup(() => pop(r)).addTo(routeLayer);
  }
 }
 async function drawRoutes() {
@@ -930,7 +930,7 @@ function legend() {
   <div><span class="sw" style="background:#0b4f8a;border-radius:3px"></span><span>Caméra bleue : webcam panoramique Roundshot (aperçu au clic).</span></div>
   <div><span class="sw" style="background:#3b9ee6;clip-path:polygon(50% 0,100% 100%,0 100%)"></span><span>Triangle : sortie Camptocamp, couleur selon les conditions (bleu foncé excellentes, bleu bonnes, beige moyennes, brun mauvaises, bordeaux exécrables) ; plus pâle si ancienne.</span></div>
   <div><span class="sw" style="background:#2e9e4f;border-radius:2px"></span><span>Carré : profil de neige SLF, stabilité bonne (vert), moyenne (jaune), faible (rouge), non évaluée (gris).</span></div>
-  <div><span class="sw" style="background:#000;height:4px;margin-top:8px;box-shadow:0 0 0 2px #fff"></span><span>Trait noir : itinéraire de ski swisstopo / CAS (bouton « Itinéraires »).</span></div>
+  <div><span class="sw" style="background:repeating-linear-gradient(90deg,#7b2cbf 0 9px,#fff 9px 14px);height:4px;margin-top:8px;box-shadow:0 0 0 2px #fff"></span><span>Tirets violets : itinéraire de ski swisstopo / CAS (bouton « Itinéraires »).</span></div>
   <div><span class="sw" style="background:#ff8c00;height:5px;margin-top:8px"></span><span>Orange : passage sous une pente raide (≥ 30°) au-dessus de votre limite qui peut partir sans vous : sous-couche fragile (déclenchement à distance) ou départ spontané (neige fraîche au double de la hauteur critique, réchauffement l'après-midi, danger 4).</span></div>
   <div><span class="sw" style="background:#e600ac;height:5px;margin-top:7px;box-shadow:0 0 0 2px #fff"></span><span>Magenta clignotant : itinéraire ou secteur choisi avec « Voir ». Un clic sur la carte l'efface.</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #111;border-radius:50%"></span><span>Point blanc : le point cliqué, détaillé dans ce panneau.</span></div>
