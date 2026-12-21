@@ -596,8 +596,9 @@ function pixelColor(r, slope, i, j) {
  if (m === 'risk') return slope >= 10 ? [RISK_COL[r.risk], soft ? 90 : 150] : null;
  // où skier
  if (slope < 5 || slope > 50) return null;
- if (soft) return r.mu.rr > RR_MAX[S.tol] ? [[200, 30, 30], 40] : [QCOL(r.q), r.q >= 2 ? 110 : 80];
- if (r.mu.rr > RR_MAX[S.tol]) return ((i + j) % 6 < 2) ? [[200, 30, 30], 170] : [[200, 30, 30], 40];
+ if (soft) return r.mu.rr > RR_MAX[S.tol] ? [[220, 20, 20], 80] : [QCOL(r.q), r.q >= 2 ? 110 : 80];
+ // risque au-dessus de la limite : hachures rouges franches sur un voile rouge (à éviter, doit sauter aux yeux)
+ if (r.mu.rr > RR_MAX[S.tol]) return ((i + j) % 8 < 3) ? [[215, 0, 0], 245] : [[230, 40, 40], 95];
  return [QCOL(r.q), r.q >= 2 ? 170 : 120];
 }
 const SkiLayer = L.GridLayer.extend({
@@ -883,7 +884,7 @@ function legend() {
  const m = S.mode; let h;
  if (m === 'ski') h = `<h2>Où skier</h2><p class="small">Pentes de 20° à 50° avec assez de neige, colorées selon la qualité de neige attendue, si le risque résiduel reste sous votre limite.</p>
   ${[[3, 'Excellente (poudreuse, moquette)'], [2, 'Bonne'], [1.5, 'Moyenne'], [.5, 'Médiocre (croûte, mouillée, mince)']].map(([q, t]) => `<div><span class="sw" style="background:${rgb(QCOL(q))}"></span><span>${t}</span></div>`).join('')}
-  <div><span class="sw" style="background:repeating-linear-gradient(45deg,#c81e1e 0 3px,transparent 3px 8px)"></span><span>Risque résiduel au-dessus de votre limite</span></div>`;
+  <div><span class="sw" style="background:repeating-linear-gradient(45deg,#d70000 0 3px,rgba(230,40,40,.37) 3px 8px)"></span><span>Risque résiduel au-dessus de votre limite</span></div>`;
  else if (m === 'snow') h = `<h2>Type de neige attendu</h2>${Object.values(FAM).map(F => `<div><span class="sw" style="background:${rgb(F.c)}"></span><span><b>${F.t}</b><br><span class="small">${F.d}</span></span></div>`).join('')}<p class="small">Cliquez sur un point pour le type précis.</p>`;
  else if (m === 'risk') h = `<h2>Risque résiduel (méthode de réduction)</h2>${RISK_TXT.map((t, k) => `<div><span class="sw" style="background:${rgb(RISK_COL[k])}"></span><span>${t}</span></div>`).join('')}<p class="small">RR = potentiel de danger du bulletin (2, 4, 8 ou 16 selon le niveau) divisé par les facteurs de réduction : pente (moins de 30° ×6, 30 à 34° ×4, 35 à 39° ×2), exposition (hors zones critiques du bulletin ×4, versants sud ×3, est ou ouest ×2), groupe (à deux espacés ×3). RR ≤ 1 est le seuil standard de Munter. Pentes de 25° et plus. Les pentes douces restent exposées aux pentes raides qui les dominent.</p>`;
  else h = `<h2>Hauteur de neige estimée</h2>${[['≥ 150 cm', [30, 64, 175]], ['80 à 150 cm', [59, 130, 246]], ['40 à 80 cm', [147, 197, 253]], ['15 à 40 cm', [219, 234, 254]]].map(([t, c]) => `<div><span class="sw" style="background:${rgb(c)}"></span><span>${t}</span></div>`).join('')}<p class="small">Corrigée selon l'exposition et le vent. Les cercles sur la carte indiquent les hauteurs mesurées aux stations.</p>`;
