@@ -176,11 +176,12 @@ function judge(c, off) {
         if (!r.km || r.km < 2 || r.rrMax > 1 || r.good < .3 || tooHard(r.diff || '') || !r.url || /Keine Routeninfo/i.test(r.name) || !r.tgt) continue; // itinéraires complets du portail CAS seulement
         const ctr = { lat: (r.bb[0] + r.bb[2]) / 2, lon: (r.bb[1] + r.bb[3]) / 2 };
         const sd = seeds.slice().sort((a, b) => km(a, ctr) - km(b, ctr))[0];
-        cand.push({ ...r, ctr, total: r.score + .6 * sd.score - 1.5 * r.rrMax, seed: sd }); // marge de risque sur les passages raides
+        if ((r.expoMax || 0) > 2) continue; // terrain au-dessus trop chargé
+        cand.push({ ...r, ctr, total: r.score + .6 * sd.score - 1.5 * r.rrMax - 1.5 * Math.max(0, (r.expoMax || 0) - 1) - Math.min(1.5, (r.expo || 0) * 3), seed: sd }); // marge de risque sur les passages raides
       }
       cand.sort((a, b) => b.total - a.total);
       for (const gap of [20, 10]) for (const r of cand) { if (routes.length >= 3) break; if (routes.includes(r) || routes.some(x => km(x.ctr, r.ctr) < gap)) continue; routes.push(r); }
-      console.error(`jour +${off} itinéraires : ${st.length} notés, ${cand.length} retenus ; ${routes.map(r => r.name + ' (' + r.total.toFixed(2) + ')').join(' | ')}`);
+      console.error(`jour +${off} itinéraires : ${st.length} notés, ${cand.length} retenus ; ${routes.map(r => r.name + ' (' + r.total.toFixed(2) + (r.expo > 0 ? ', expo ' + Math.round(r.expo * 1000) + ' m' : '') + ')').join(' | ')}`);
     }
     const meta = await p.evaluate(() => ({ day: window.__sk.S.day.toISOString(), valid: window.__sk.S.valid?.endTime || null }));
     const lbl = new Date(meta.day).toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich' });
@@ -188,7 +189,7 @@ function judge(c, off) {
     days.push({ date: meta.day.slice(0, 10), label: (off ? 'Demain, ' : '') + lbl,
       note: off ? 'Projection : météo et neige prévues, danger du bulletin en cours relevé si de fortes chutes sont attendues. À revoir après le bulletin de 17 h.' : `Bulletin valable jusqu'au ${new Date(meta.valid).toLocaleString('fr-CH', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' })}.`,
       elsewhere: dl.length ? `Sur ${tot} secteurs examinés, écartés surtout pour : ${dl.join(', ')}.` : '',
-      routes: routes.map(r => ({ id: r.id, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, region: r.seed.am.region, timing: r.seed.timing, warn: r.seed.warn.slice(0, 2) })),
+      routes: routes.map(r => ({ id: r.id, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, expo: Math.round((r.expo || 0) * 1000), expoMax: +(r.expoMax || 0).toFixed(2), expoAt: r.expoAt || null, region: r.seed.am.region, timing: r.seed.timing, warn: [...(r.expo > 0 ? [`passage exposé au terrain au-dessus sur ${Math.round(r.expo * 1000)} m (pente de ${r.expoAt.sl}° vers ${r.expoAt.z} m, RR ${r.expoMax.toFixed(1)}) : s'espacer, ne pas stationner dessous`] : []), ...r.seed.warn].slice(0, 2) })),
       picks: picks.map(c => ({ region: c.am.region, asp: c.asp, aspFr: ASP_FR[c.asp], z0: c.z0, lat: +c.lat.toFixed(4), lon: +c.lon.toFixed(4), type: c.am.type, score: +c.score.toFixed(2), why: c.why, warn: c.warn, timing: c.timing, cam: c.cam, pts: c.pts })) });
     console.error(`jour +${off} : ${tot} secteurs, ${ok.length} retenus ; ${picks.map(c => `${c.am.region} ${c.asp} ${c.z0} (${c.score.toFixed(2)}${c.glacier >= .3 ? ', glacier' : ''}${c.cov != null ? ', couv ' + Math.round(c.cov * 100) + '%' : ''})`).join(' | ')} ; écartés : ${JSON.stringify(drops)}`);
   }

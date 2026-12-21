@@ -150,6 +150,7 @@ summary{cursor:pointer;font-weight:600}
   <p><b>Hauteur de neige.</b> Mesures des stations SLF (réseau IMIS et sites d'observation manuels) de toute la Suisse, intégrées au moment où le fichier a été généré. Pour chaque endroit, une régression locale de la hauteur de neige selon l'altitude est calculée avec les stations voisines (pondérées par la distance). Elle est ensuite corrigée selon l'exposition (en plein hiver, environ −35 % en sud raide et +10 % en nord), et selon le vent (+15 % sous le vent, −25 % au vent). Moins de 15 cm : non skiable. Entre 15 et 40 cm : neige mince.</p>
   <p><b>Type de neige.</b> Il est déduit pour chaque tranche de 100 m d'altitude à partir de la météo ICON-CH2 des 72 dernières heures : la limite pluie-neige suit l'isotherme 0 °C moins 300 m. On en tire la neige fraîche, la pluie, le soleil et le réchauffement (fonte), le regel nocturne et le vent (mesuré aux stations IMIS, sinon modélisé). Les plaques signalées par le bulletin sont aussi reprises.</p>
   <p><b>Risque.</b> Méthode de réduction de Munter, version élémentaire, appliquée à chaque pente. Le potentiel de danger vaut 2, 4, 8 ou 16 selon le niveau du bulletin (×1,4 pour un sous-niveau +, ×0,75 pour un −, ×1,5 si la météo ajoute une surcharge que le bulletin ne signale pas). On le divise par les facteurs de réduction : pente, exposition (hors zones critiques du bulletin ×4, sinon sud ×3, est ou ouest ×2) et groupe. RR ≤ 1 est le risque résiduel jugé acceptable par Munter. La méthode ne couvre pas la neige mouillée.</p>
+  <p><b>Terrain au-dessus de la trace.</b> Le long de chaque itinéraire, l'outil cherche à 70, 140 et 210 m, dans 8 directions, les pentes de 30° et plus qui dominent la trace d'au moins 15 m et qui sont orientées vers elle. Il calcule leur RR (×1,3 si le bulletin signale des sous-couches fragiles persistantes). Si ce RR dépasse votre limite, le passage est tracé en orange et l'itinéraire est pénalisé ; au-delà de RR 2, il n'est pas proposé dans « Où aller ». C'est une approximation des cartes de terrain avalancheux (CAT/ATH) de White Risk, sans les zones de dépôt calculées : relief à 30 m environ, pentes et longueurs de pente lissées.</p>
   <p><b>Où skier.</b> On colore les pentes de 20° et plus où il y a assez de neige, selon la qualité de neige attendue, si le risque résiduel reste sous votre limite. Les autres sont hachurées en rouge.</p>
   <p><b>Limites.</b> Il s'agit d'estimations, à 30 m de résolution pour le relief et à 2 km pour la météo. Les corniches, les couloirs étroits et les variations locales du vent ne sont pas visibles. La carte aide à choisir où aller voir. Elle ne remplace ni la lecture complète du bulletin, ni l'observation sur place, ni la méthode de réduction.</p>
  </details>
@@ -766,9 +767,29 @@ async function demAt(la, lo) {
  const [s, a] = slopeAspect(e, i, j, cell);
  return [e[j * 256 + i], s, a];
 }
+// terrain au-dessus de la trace : pentes de 30° et plus plus hautes que le passage, à 70-210 m,
+// qu'on peut déclencher à distance ou dont une coulée peut descendre sur la trace (équivalent simplifié du CAT)
+const DIRS8 = [0, 45, 90, 135, 180, 225, 270, 315];
+async function terrainAbove(la, lo, z, f) {
+ let worst = null;
+ for (const dist of [70, 140, 210]) for (const az of DIRS8) {
+  const dla = dist * Math.cos(az * Math.PI / 180) / 111000, dlo = dist * Math.sin(az * Math.PI / 180) / (111000 * Math.cos(la * Math.PI / 180));
+  const [zz, sl, as] = await demAt(la + dla, lo + dlo);
+  if (sl < 30 || zz < z + 15) continue;
+  // la pente doit descendre vers la trace : son orientation regarde à peu près vers le passage
+  const back = (az + 180) % 360, diff = Math.abs(((as - back + 540) % 360) - 180);
+  if (diff > 60) continue;
+  const res = evaluate(la + dla, lo + dlo, zz, sl, as, f);
+  if (res.type === 'none' || res.type === 'thin') continue;
+  let rr = res.mu.rr;
+  if (res.d.probs.some(a => a.problemType === 'persistent_weak_layers')) rr *= 1.3; // couches fragiles : déclenchement à distance typique
+  if (!worst || rr > worst.rr) worst = {rr, sl: Math.round(sl), z: Math.round(zz), dist};
+ }
+ return worst;
+}
 async function scoreRoute(r) {
  if (r.key === S.renderKey) return r.segs;
- const segs = []; let good = 0, mid = 0, bad = 0, total = 0, rrMax = 0, zMax = 0, worst = null;
+ const segs = [], expoSegs = []; let good = 0, mid = 0, bad = 0, total = 0, rrMax = 0, zMax = 0, worst = null, expo = 0, expoMax = 0, expoAt = null;
  const cands = S.features.filter(f => !(f.bb[2] < r.bb[1] || f.bb[0] > r.bb[3] || f.bb[3] < r.bb[0] || f.bb[1] > r.bb[2]));
  for (const l of r.lines) {
   let prev = null;
@@ -789,6 +810,7 @@ async function scoreRoute(r) {
       else { col = rgb(QCOL(res.q)); if (res.q >= 2) good += len; else if (res.q >= 1.25) mid += len; else bad += len; }
       if (sl >= 25) rrMax = Math.max(rrMax, res.mu.rr);
       if (!worst || res.q < worst.q) worst = res;
+      if (zz >= 1200) { const ta = await terrainAbove(m[0], m[1], zz, findRegion(m[1], m[0], cands)); if (ta && ta.rr > RR_MAX[S.tol]) { expo += len; expoSegs.push([a, b]); if (ta.rr > expoMax) { expoMax = ta.rr; expoAt = {...ta, zt: Math.round(zz)}; } } }
      } catch (e) {}
      total += len;
      const last = segs[segs.length - 1];
@@ -799,8 +821,9 @@ async function scoreRoute(r) {
    prev = p;
   }
  }
- r.stats = {good: total ? good / total : 0, mid: total ? mid / total : 0, bad: total ? bad / total : 0, rrMax, zMax: Math.round(zMax), km: total, worst: worst ? ST[worst.type].t : ''};
- r.score = r.stats.good * 3 + r.stats.mid - r.stats.bad * 2 - Math.max(0, rrMax - RR_MAX[S.tol]) * 2;
+ r.expoSegs = expoSegs;
+ r.stats = {expo, expoMax, expoAt, good: total ? good / total : 0, mid: total ? mid / total : 0, bad: total ? bad / total : 0, rrMax, zMax: Math.round(zMax), km: total, worst: worst ? ST[worst.type].t : ''};
+ r.score = r.stats.good * 3 + r.stats.mid - r.stats.bad * 2 - Math.max(0, rrMax - RR_MAX[S.tol]) * 2 - Math.min(2, expo * 3);
  r.key = S.renderKey; r.segs = segs; return segs;
 }
 // mise en évidence après « Voir » : magenta, absent du reste de la carte ; un clic sur la carte l'efface
@@ -851,7 +874,7 @@ async function drawRoutes() {
   let R; try { R = await loadRoutes(); } catch (e) { $('routelist').innerHTML = '<p class="warn">Itinéraires indisponibles (fichier routes.json absent : ouvrez la version en ligne).</p>'; return; }
   const vis = R.filter(r => !(r.bb[2] < b.getSouth() || r.bb[0] > b.getNorth() || r.bb[3] < b.getWest() || r.bb[1] > b.getEast())).slice(0, 600);
   S.renderKey = [S.mode, S.tol, S.period, S.group, S.dayOff, S.obsN, S.obsS, S.pub].join('|');
-  const pop = r => `<b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}${r.talt ? ` (${r.talt} m)` : ''}` : ''}<br><span class="small">Difficulté ${esc(r.diff || '–')}</span>${r.stats ? `<br>Le long du tracé : ${Math.round(r.stats.good * 100)} % bonne neige, ${Math.round(r.stats.mid * 100)} % moyenne, ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée<br>Risque max sur les passages ≥ 25° : RR ${fmtRR(r.stats.rrMax)}` : ''}${r.url ? `<br><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche sur le portail des courses du CAS</a>` : ''}<br><span class="small">Tracé © swisstopo / CAS</span>`;
+  const pop = r => `<b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}${r.talt ? ` (${r.talt} m)` : ''}` : ''}<br><span class="small">Difficulté ${esc(r.diff || '–')}</span>${r.stats ? `<br>Le long du tracé : ${Math.round(r.stats.good * 100)} % bonne neige, ${Math.round(r.stats.mid * 100)} % moyenne, ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée<br>Risque max sur les passages ≥ 25° : RR ${fmtRR(r.stats.rrMax)}${r.stats.expo > 0 ? `<br><b style="color:#c25e00">Exposé au terrain au-dessus sur ${Math.round(r.stats.expo * 1000)} m</b> : pente de ${r.stats.expoAt.sl}° à ${r.stats.expoAt.dist} m au-dessus (vers ${r.stats.expoAt.z} m), RR ${fmtRR(r.stats.expoMax)}. Déclenchement à distance ou coulée sur la trace possible.` : ''}` : ''}${r.url ? `<br><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche sur le portail des courses du CAS</a>` : ''}<br><span class="small">Tracé © swisstopo / CAS</span>`;
   if (z < 11) {
    for (const r of vis) drawRouteLine(r, pop);
    $('routelist').innerHTML = '<p class="small">Zoomez au niveau 11 pour classer les itinéraires selon les conditions.</p>';
@@ -860,9 +883,10 @@ async function drawRoutes() {
   $('routelist').innerHTML = `<p class="small">Analyse de ${vis.length} itinéraires…</p>`;
   for (const r of vis) drawRouteLine(r, pop);
   for (const r of vis) await scoreRoute(r);
+  for (const r of vis) for (const [a, b] of r.expoSegs || []) L.polyline([a, b], {renderer: routeRenderer, color: '#ff8c00', weight: 5, opacity: 1, interactive: false}).addTo(routeLayer);
   const top = vis.filter(r => r.stats && r.stats.km > .5 && r.url && !/Keine Routeninfo/i.test(r.name || '')).sort((a, c) => c.score - a.score).slice(0, 10);
   S.topRoutes = top;
-  $('routelist').innerHTML = top.length ? top.map((r, n) => `<div class="top"><span><b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}` : ''} · ${esc(r.diff || '–')}<br><span class="small">${Math.round(r.stats.good * 100)} % bonne neige · ${Math.round(r.stats.mid * 100)} % moyenne · ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée · RR max ${fmtRR(r.stats.rrMax)}</span></span><button type="button" data-r="${n}">Voir</button></div>`).join('') : '<p class="small">Aucun itinéraire dans cette zone.</p>';
+  $('routelist').innerHTML = top.length ? top.map((r, n) => `<div class="top"><span><b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}` : ''} · ${esc(r.diff || '–')}<br><span class="small">${Math.round(r.stats.good * 100)} % bonne neige · ${Math.round(r.stats.mid * 100)} % moyenne · ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée · RR max ${fmtRR(r.stats.rrMax)}${r.stats.expo > 0 ? ` · <b style="color:#c25e00">terrain au-dessus sur ${Math.round(r.stats.expo * 1000)} m</b>` : ''}</span></span><button type="button" data-r="${n}">Voir</button></div>`).join('') : '<p class="small">Aucun itinéraire dans cette zone.</p>';
  }, 250);
 }
 $('routelist').addEventListener('click', ev => { const b = ev.target.closest('button[data-r]'); if (!b) return; const r = S.topRoutes[+b.dataset.r]; hlRoute(r); });
@@ -896,6 +920,7 @@ function legend() {
   <div><span class="sw" style="background:#3b9ee6;clip-path:polygon(50% 0,100% 100%,0 100%)"></span><span>Triangle : sortie Camptocamp, couleur selon les conditions (bleu foncé excellentes, bleu bonnes, beige moyennes, brun mauvaises, bordeaux exécrables) ; plus pâle si ancienne.</span></div>
   <div><span class="sw" style="background:#2e9e4f;border-radius:2px"></span><span>Carré : profil de neige SLF, stabilité bonne (vert), moyenne (jaune), faible (rouge), non évaluée (gris).</span></div>
   <div><span class="sw" style="background:#000;height:4px;margin-top:8px;box-shadow:0 0 0 2px #fff"></span><span>Trait noir : itinéraire de ski swisstopo / CAS (bouton « Itinéraires »).</span></div>
+  <div><span class="sw" style="background:#ff8c00;height:5px;margin-top:8px"></span><span>Orange : passage de l'itinéraire sous une pente raide (≥ 30°) dont le risque dépasse votre limite. Déclenchement à distance ou coulée possible.</span></div>
   <div><span class="sw" style="background:#e600ac;height:5px;margin-top:7px;box-shadow:0 0 0 2px #fff"></span><span>Magenta clignotant : itinéraire ou secteur choisi avec « Voir ». Un clic sur la carte l'efface.</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #111;border-radius:50%"></span><span>Point blanc : le point cliqué, détaillé dans ce panneau.</span></div>
   <p class="small">Les couleurs de fond changent avec le menu « Carte » : où skier, type de neige, risque, hauteur de neige (légende ci-dessus). En vue d'ensemble (zoom 8 à 10), elles sont approximatives.</p></details>`;
@@ -987,7 +1012,7 @@ function goHtml() {
   ${o.warn.length ? `<p class="small" style="margin:2px 0 0;color:var(--acc)"><b>Attention :</b> ${esc(o.warn.join(' · '))}</p>` : ''}</div>`).join('') : '<p>Aucun secteur ne réunit assez de neige, un risque acceptable et une météo correcte. Journée à éviter ou à garder pour une sortie très douce.</p>'}
  ${(d.routes || []).length ? `<h4 style="margin:10px 0 2px">Itinéraires suggérés</h4>${d.routes.map((r, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b>${n + 1}. ${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}</b><button type="button" data-d="${k}" data-rt="${n}">Voir</button></div>
   <span class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')} · ${esc(r.region)}</span>
-  <p class="small" style="margin:4px 0 0"><b>Le long du tracé :</b> ${r.good} % bonne neige, ${r.mid} % moyenne, ${r.bad} % médiocre ou sans neige · risque max RR ${fmtRR(r.rrMax)} sur les passages raides</p>
+  <p class="small" style="margin:4px 0 0"><b>Le long du tracé :</b> ${r.good} % bonne neige, ${r.mid} % moyenne, ${r.bad} % médiocre ou sans neige · risque max RR ${fmtRR(r.rrMax)} sur les passages raides${r.expo > 0 ? ` · <b style="color:#c25e00">exposé au terrain au-dessus sur ${r.expo} m</b> (RR ${fmtRR(r.expoMax)})` : ''}</p>
   ${r.timing ? `<p class="small" style="margin:2px 0 0"><b>Horaire :</b> ${esc(r.timing)}</p>` : ''}
   ${r.warn.length ? `<p class="small" style="margin:2px 0 0;color:var(--acc)"><b>Attention :</b> ${esc(r.warn.join(' · '))}</p>` : ''}
   ${r.url ? `<p class="small" style="margin:2px 0 0"><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche du CAS</a></p>` : ''}</div>`).join('')}` : ''}
