@@ -63,6 +63,10 @@ summary{cursor:pointer;font-weight:600}
 .tabs button{border:0;border-radius:8px 8px 0 0;background:none;min-height:40px;padding:4px 10px;color:var(--mute);font-weight:600}
 .tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
 .pane[hidden],.tabs button[hidden]{display:none}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.seg button{min-height:30px;font-size:12.5px;padding:3px 9px;border-radius:14px}.seg button[aria-pressed="true"]{background:var(--ink,#2B2420);color:#fff;border-color:var(--ink,#2B2420)}
+.plg{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12px;margin:2px 0 4px}.plg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(0,0,0,.15)}
+table.trc{width:100%;border-collapse:collapse;font-size:12px}table.trc td,table.trc th{padding:3px 4px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}table.trc i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.gpxdrop{display:block;border:2px dashed var(--line,#bbb);border-radius:10px;padding:14px;text-align:center;cursor:pointer;margin:8px 0;font-weight:600}.gpxdrop.over{background:#f4ecdc}.gpxdrop input{display:block;margin:8px auto 0;max-width:100%}
 .closetab{float:right;min-height:30px;font-size:13px;padding:2px 8px;margin-left:8px}
 .rf{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:14px;margin:6px 0 10px;padding:8px;border:1px solid var(--line);border-radius:8px}
 .rf input{width:76px}
@@ -78,7 +82,7 @@ summary{cursor:pointer;font-weight:600}
 <body>
 <header>
  <h1><a href="index.html" style="display:contents"><img src="brand/mounty-badge.svg" alt="Accueil Mounty"></a><span class="wm">Moun<b>ty</b></span><small>Trouve la bonne neige, choisis ton risque</small></h1>
- <nav class="site" aria-label="Pages"><a href="index.html">Accueil</a><a href="carte.html" aria-current="page">Carte</a><a href="aide.html">Aide</a><a href="methode.html">Méthode</a></nav>
+ <nav class="site" aria-label="Pages"><a href="index.html">Accueil</a><a href="carte.html" aria-current="page">Carte</a><a href="carte.html#gpx">GPX</a><a href="aide.html">Aide</a><a href="methode.html">Méthode</a></nav>
  <div class="ctl">
   <label for="mode">Carte</label>
   <select id="mode"><option value="ski">Où skier (neige × risque)</option><option value="snow">Type de neige</option><option value="risk">Risque avalanche</option><option value="hs">Hauteur de neige</option></select>
@@ -102,6 +106,7 @@ summary{cursor:pointer;font-weight:600}
   <button type="button" role="tab" data-tab="route" aria-selected="false" hidden>Sortie</button>
   <button type="button" role="tab" data-tab="best" aria-selected="false">Secteurs</button>
   <button type="button" role="tab" data-tab="routes" aria-selected="false">Itinéraires</button>
+  <button type="button" role="tab" data-tab="gpx" aria-selected="false">GPX</button>
   <button type="button" role="tab" data-tab="cond" aria-selected="false">Observations</button>
   <button type="button" role="tab" data-tab="legend" aria-selected="false">Légende</button>
  </div>
@@ -121,6 +126,13 @@ summary{cursor:pointer;font-weight:600}
   <p class="small">Itinéraires de ski swisstopo / CAS visibles (zoom 11 et plus), classés selon la neige et le risque le long du tracé, selon tes critères. Clique sur un tracé ou sur « Voir » pour l'aperçu de la sortie.</p>
   <div id="rfbox"></div>
   <div id="routelist"><p class="small">Zoome sur un massif (niveau 11 et plus).</p></div>
+ </div>
+ <div class="pane" data-pane="gpx" hidden>
+  <h2>Analyser une trace GPX</h2>
+  <p class="small">Charge une trace tracée par toi ou récupérée ailleurs : Mounty l'analyse avec les conditions du jour choisi (neige, risque, pentes, terrain au-dessus, danger et météo en haut, retours de terrain). Le fichier reste dans ton navigateur : il n'est envoyé nulle part.</p>
+  <label class="gpxdrop" id="gpxdrop">Choisis ou dépose un fichier .gpx<input type="file" id="gpxfile" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
+  <div id="gpxday" class="small"></div>
+  <div id="gpxinfo"></div>
  </div>
  <div class="pane" data-pane="cond" hidden>
  <div id="obsview"></div>
@@ -797,12 +809,12 @@ async function scoreRoute(r) {
      try {
       const [zz, sl, as] = await demAt(m[0], m[1]);
       const res = evaluate(m[0], m[1], zz, Math.max(sl, 5), as, findRegion(m[1], m[0], cands));
-      zMax = Math.max(zMax, zz); zMin = Math.min(zMin, zz); pl.push([cum + len / 2, Math.round(zz), col, 0]);
+      zMax = Math.max(zMax, zz); zMin = Math.min(zMin, zz); pl.push([cum + len / 2, Math.round(zz), col, 0, null, null, null, Math.round(sl), as, null, null, m[0], m[1]]);
       if (res.type === 'none' || res.type === 'thin') { col = '#8d8f94'; bad += len; }
       else if (res.mu.rr > RR_MAX[S.tol]) { col = '#c8371e'; bad += len; }
       else { col = rgb(QCOL(res.q)); if (res.q >= 2) good += len; else if (res.q >= 1.25) mid += len; else bad += len; }
       if (sl >= 25) rrMax = Math.max(rrMax, res.mu.rr);
-      pl[pl.length - 1][2] = col;
+      { const q = pl[pl.length - 1]; q[2] = col; q[4] = res.type === 'none' ? 'rgb(141,143,148)' : rgb(FAM[FAM_OF[res.type]].c); q[5] = rgb(RISK_COL[res.risk]); q[6] = hsCol(res); q[9] = res.type; q[10] = res.mu.rr; }
       if (!worst || res.q < worst.q) worst = res;
       if (zz >= 1200) { const ta = await terrainAbove(m[0], m[1], zz, findRegion(m[1], m[0], cands)); if (ta && ta.rr > RR_MAX[S.tol]) { expo += len; expoSegs.push([a, b]); pl[pl.length - 1][3] = 1; if (ta.rr > expoMax) { expoMax = ta.rr; expoAt = {...ta, zt: Math.round(zz)}; } } }
      } catch (e) {}
@@ -990,11 +1002,14 @@ function showTab(t) {
  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
  document.querySelectorAll('.pane').forEach(p => { p.hidden = p.dataset.pane !== t; });
  if (t === 'cond') drawWxTable();
+ if (t === 'gpx') { gpxDay(); if (S.gpx && S.features.length && !$('gpxinfo').innerHTML.trim()) openRoute(S.gpx, true, 'gpxinfo'); else if (S.gpx) hlRoute(S.gpx, true); }
  if (t === 'best' && !S.hist) runBest();
  if (t === 'routes') { $('rfbox').innerHTML = rfHtml(); if (!showRoutes) { showRoutes = true; try { localStorage.setItem('skicondis-routes', '1'); } catch (e) {} routeLabel(); } drawRoutes(); }
 }
 function revealTab(t, on) { const b = document.querySelector(`.tabs button[data-tab="${t}"]`); if (b) b.hidden = !on; }
-function closeTab(t) { revealTab(t, false); if (t === 'point' && marker) { marker.remove(); marker = null; } if (t === 'route') clearHL(); showTab('go'); }
+function closeTab(t) {
+ if (t === 'gpx') { S.gpx = null; try { localStorage.removeItem('mounty-gpx'); } catch (e) {} $('gpxinfo').innerHTML = ''; clearHL(); return; }
+ revealTab(t, false); if (t === 'point' && marker) { marker.remove(); marker = null; } if (t === 'route') clearHL(); showTab('go'); }
 // ================= Onglet Itinéraire : conditions et aperçu de la sortie =================
 const DIFF_ORD = ['F', 'F+', 'PD-', 'PD', 'PD+', 'AD-', 'AD', 'AD+', 'D-', 'D', 'D+', 'TD-', 'TD'];
 let RF = {dmin: null, dmax: null, diff: 'AD+'};
@@ -1009,23 +1024,117 @@ function rfOk(diff, dplus, name) {
 }
 const rfHtml = () => `<div class="rf"><b>Mes critères</b><label>D+ de <input class="rfi" data-k="dmin" type="number" step="100" min="0" placeholder="min" value="${RF.dmin ?? ''}"></label><label>à <input class="rfi" data-k="dmax" type="number" step="100" min="0" placeholder="max" value="${RF.dmax ?? ''}"> m</label><label>difficulté max <select class="rfi" data-k="diff">${['F', 'F+', 'PD-', 'PD', 'PD+', 'AD-', 'AD', 'AD+'].map(d => `<option${d === RF.diff ? ' selected' : ''}>${d}</option>`).join('')}</select></label></div>`;
 document.addEventListener('change', ev => { const i = ev.target.closest('.rfi'); if (!i) return; const v = i.value; RF[i.dataset.k] = i.dataset.k === 'diff' ? v : (v === '' ? null : +v); try { localStorage.setItem('skicondis-rf', JSON.stringify(RF)); } catch (e) {} goHtml(); $('rfbox').innerHTML = rfHtml(); drawRoutes(); });
-function profSvg(r) {
+// profil : couleurs au choix (skiabilité, types de neige, risque, hauteur, pente) ; une ligne du profil =
+// [distance, altitude, couleur skiabilité, terrain au-dessus, couleur neige, couleur risque, couleur hauteur, pente z12, orientation, type, RR, lat, lon, pente fine]
+const PROF_MODES = [['ski', 'Skiabilité'], ['snow', 'Types de neige'], ['risk', 'Risque'], ['hs', 'Hauteur'], ['slope', 'Pente']];
+S.profMode = (() => { try { return localStorage.getItem('mounty-prof') || 'ski'; } catch (e) { return 'ski'; } })();
+const hsCol = res => res.type === 'none' || res.hs == null ? '#d1d5db' : rgb(res.hs >= 150 ? [30, 64, 175] : res.hs >= 80 ? [59, 130, 246] : res.hs >= 40 ? [147, 197, 253] : [219, 234, 254]);
+const slopeCol = v => v == null ? '#bbb' : v >= 40 ? '#d32f2f' : v >= 35 ? '#ee7a1d' : v >= 30 ? '#f2c230' : '#dfe3e8';
+const profCol = (p, m) => (m === 'snow' ? p[4] : m === 'risk' ? p[5] : m === 'hs' ? p[6] : m === 'slope' ? slopeCol(p[13] ?? p[7]) : p[2]) || '#555';
+function profMain(r) {
  const main = (r.prof || []).reduce((m, x) => x.length > m.length ? x : m, []);
- if (main.length < 2) return '';
- // sens montée : du point bas vers le sommet
- let P = main; if (P[0][1] > P[P.length - 1][1]) { const L0 = P[P.length - 1][0]; P = P.slice().reverse().map(([d, z, c, e]) => [L0 - d, z, c, e]); }
+ if (main.length < 2) return null;
+ // itinéraire : sens montée, du point bas vers le sommet ; trace GPX : dans l'ordre du fichier
+ let P = main; if (!r.gpx && P[0][1] > P[P.length - 1][1]) { const L0 = P[P.length - 1][0]; P = P.slice().reverse().map(p => [L0 - p[0], ...p.slice(1)]); }
+ return P;
+}
+function profSvg(r, m = 'ski') {
+ const P = profMain(r); if (!P) return '';
  const W = 320, H = 120, x0 = 34, y1 = 104, D = P[P.length - 1][0] || 1, zs = P.map(p => p[1]), lo = Math.floor(Math.min(...zs) / 100) * 100, hi = Math.ceil(Math.max(...zs) / 100) * 100 || lo + 100;
  const X = d => x0 + d / D * (W - x0 - 6), Y = z => y1 - (z - lo) / (hi - lo || 1) * (y1 - 8);
  let seg = '';
- for (let i = 1; i < P.length; i++) { const [d0, z0] = P[i - 1], [d1, z1, c, e] = P[i]; seg += `<polygon points="${X(d0)},${y1} ${X(d0)},${Y(z0)} ${X(d1)},${Y(z1)} ${X(d1)},${y1}" fill="${c}" opacity=".85"/>`; if (e) seg += `<line x1="${X(d0)}" y1="${Y(z0) - 3}" x2="${X(d1)}" y2="${Y(z1) - 3}" stroke="#ff8c00" stroke-width="4"/>`; }
- return `<svg class="prof" viewBox="0 0 ${W} ${H}" role="img" aria-label="Profil de l'itinéraire, coloré selon la neige"><rect x="${x0}" y="8" width="${W - x0 - 6}" height="${y1 - 8}" fill="none" stroke="var(--line)"/>${seg}<polyline points="${P.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><text x="${x0 - 3}" y="12" font-size="10" text-anchor="end" fill="var(--mute)">${hi}</text><text x="${x0 - 3}" y="${y1}" font-size="10" text-anchor="end" fill="var(--mute)">${lo}</text><text x="${W - 6}" y="${H - 2}" font-size="10" text-anchor="end" fill="var(--mute)">${D.toFixed(1)} km</text><text x="${x0}" y="${H - 2}" font-size="10" fill="var(--mute)">départ</text></svg>`;
+ for (let i = 1; i < P.length; i++) { const [d0, z0] = P[i - 1], [d1, z1, , e] = P[i]; seg += `<polygon points="${X(d0)},${y1} ${X(d0)},${Y(z0)} ${X(d1)},${Y(z1)} ${X(d1)},${y1}" fill="${profCol(P[i], m)}" stroke="${profCol(P[i], m)}" stroke-width=".6" opacity=".9"/>`; if (e) seg += `<line x1="${X(d0)}" y1="${Y(z0) - 3}" x2="${X(d1)}" y2="${Y(z1) - 3}" stroke="#ff8c00" stroke-width="4"/>`; }
+ const lab = (PROF_MODES.find(x => x[0] === m) || PROF_MODES[0])[1];
+ return `<svg class="prof" viewBox="0 0 ${W} ${H}" role="img" aria-label="Profil de la sortie, coloré selon : ${lab}"><rect x="${x0}" y="8" width="${W - x0 - 6}" height="${y1 - 8}" fill="none" stroke="var(--line)"/>${seg}<polyline points="${P.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><text x="${x0 - 3}" y="12" font-size="10" text-anchor="end" fill="var(--mute)">${hi}</text><text x="${x0 - 3}" y="${y1}" font-size="10" text-anchor="end" fill="var(--mute)">${lo}</text><text x="${W - 6}" y="${H - 2}" font-size="10" text-anchor="end" fill="var(--mute)">${D.toFixed(1)} km</text><text x="${x0}" y="${H - 2}" font-size="10" fill="var(--mute)">départ</text></svg>`;
 }
-async function openRoute(r, noFit) {
- S.curRoute = r; hlRoute(r, noFit); revealTab('route', true); showTab('route');
- const el = $('routeinfo'); el.innerHTML = `<h2>${esc(r.tgt || r.name)}</h2><p class="small">Analyse du tracé…</p>`;
+function profLegend(m) {
+ const it = m === 'snow' ? Object.values(FAM).map(F => [rgb(F.c), F.t]).concat([['rgb(141,143,148)', 'Pas assez de neige']])
+  : m === 'risk' ? RISK_TXT.map((t, k) => [rgb(RISK_COL[k]), t])
+  : m === 'hs' ? [['rgb(30,64,175)', '150 cm et plus'], ['rgb(59,130,246)', '80 à 150 cm'], ['rgb(147,197,253)', '40 à 80 cm'], ['rgb(219,234,254)', 'moins de 40 cm'], ['#d1d5db', 'pas de neige ou inconnue']]
+  : m === 'slope' ? [['#dfe3e8', 'moins de 30°'], ['#f2c230', '30 à 35°'], ['#ee7a1d', '35 à 40°'], ['#d32f2f', '40° et plus']]
+  : [[rgb(QCOL(3)), 'Excellente'], [rgb(QCOL(2)), 'Bonne'], [rgb(QCOL(1.5)), 'Moyenne'], [rgb(QCOL(.5)), 'Médiocre'], ['#8d8f94', 'Sans neige'], ['#c8371e', 'Risque au-dessus de ta limite']];
+ return `<div class="plg">${it.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('')}<span><i style="background:#ff8c00"></i>terrain dangereux au-dessus</span></div>${m === 'slope' ? '<p class="small" style="margin:0">Pente la plus forte à moins de 10 m de la trace, relevée tous les 25 m sur un relief d\'environ 10 m.</p>' : ''}`;
+}
+const profToggle = () => `<div class="seg" role="group" aria-label="Couleurs du profil">${PROF_MODES.map(([k, t]) => `<button type="button" data-pm="${k}" aria-pressed="${k === S.profMode}">${t}</button>`).join('')}</div>`;
+document.addEventListener('click', ev => {
+ const b = ev.target.closest('button[data-pm]'); if (!b) return;
+ S.profMode = b.dataset.pm; try { localStorage.setItem('mounty-prof', S.profMode); } catch (e) {}
+ for (const [id, r] of [['routeinfo', S.curRoute], ['gpxinfo', S.gpx]]) {
+  const el = $(id), box = el && el.querySelector('.profbox'); if (!box || !r) continue;
+  box.innerHTML = profSvg(r, S.profMode) + profLegend(S.profMode);
+  el.querySelectorAll('button[data-pm]').forEach(x => x.setAttribute('aria-pressed', x.dataset.pm === S.profMode));
+ }
+});
+// relief fin (z14, ≈ 7 m le pixel) : pente la plus forte autour du point
+async function dem14(la, lo) {
+ const z = 14, fx = lon2tile(lo, z), fy = lat2tile(la, z), x = Math.floor(fx), y = Math.floor(fy);
+ const e = await loadDem(z, x, y), i = clamp(Math.floor((fx - x) * 256), 2, 253), j = clamp(Math.floor((fy - y) * 256), 2, 253);
+ const cell = 40075016.7 * Math.cos(la * Math.PI / 180) / (256 * 2 ** z);
+ let best = [0, 0];
+ for (const dj of [-1, 0, 1]) for (const di of [-1, 0, 1]) { const sa = slopeAspect(e, i + di, j + dj, cell); if (sa[0] > best[0]) best = sa; }
+ return [e[j * 256 + i], best[0], best[1]];
+}
+const lineKm = l => { let d = 0; for (let k = 2; k < l.length; k += 2) d += kmDist(l[k - 2], l[k - 1], l[k], l[k + 1]); return d; };
+// pentes tous les 25 m (indépendant des conditions, calculé une fois) ; dénivelé cumulé pour les traces GPX
+async function slopeWalk(r) {
+ if (r.s14) return r.s14;
+ const out = [], src = r.raw || r.lines; let up = 0, down = 0;
+ for (let li = 0; li < src.length; li++) {
+  const l = src[li], k0 = (lineKm(r.lines[li]) || 1) / (lineKm(l) || 1), smp = []; let cum = 0, ref = null;
+  for (let k = 2; k < l.length; k += 2) {
+   const a = [l[k - 2], l[k - 1]], b = [l[k], l[k + 1]], d = kmDist(a[0], a[1], b[0], b[1]), n = Math.max(1, Math.ceil(d / .025));
+   for (let t = 0; t < n; t++) {
+    const la = a[0] + (b[0] - a[0]) * (t + .5) / n, lo = a[1] + (b[1] - a[1]) * (t + .5) / n;
+    let v; try { v = await dem14(la, lo); } catch (e) { cum += d / n; continue; }
+    smp.push([(cum + d / n / 2) * k0, v[1], v[2], v[0], la, lo]); cum += d / n;
+    if (ref == null) ref = v[0]; else if (v[0] - ref >= 10) { up += v[0] - ref; ref = v[0]; } else if (ref - v[0] >= 10) { down += ref - v[0]; ref = v[0]; }
+   }
+  }
+  out.push(smp);
+ }
+ r.up = Math.round(up); r.down = Math.round(down); r.s14 = out;
+ return out;
+}
+// rattache les pentes fines au profil et repère les passages de 35° et plus
+function attachSlopes(r) {
+ const runs = [];
+ (r.s14 || []).forEach((smp, li) => {
+  const pl = (r.prof || [])[li] || []; let j = 0, cur = null;
+  for (const [d, sl, as, z, la, lo] of smp) {
+   while (j + 1 < pl.length && Math.abs(pl[j + 1][0] - d) <= Math.abs(pl[j][0] - d)) j++;
+   if (pl[j]) pl[j][13] = Math.max(pl[j][13] ?? 0, Math.round(sl));
+   if (sl >= 35) { if (cur && d - cur.d1 <= .05) { cur.d1 = d; if (sl > cur.smax) Object.assign(cur, {smax: sl, as, z, la, lo}); } else runs.push(cur = {d0: d, d1: d, smax: sl, as, z, la, lo}); }
+  }
+ });
+ for (const x of runs) {
+  x.len = Math.max(25, Math.round((x.d1 - x.d0) * 1000 / 25) * 25 + 25);
+  try { const res = evaluate(x.la, x.lo, x.z, x.smax, x.as, findRegion(x.lo, x.la, S.features)); x.rr = res.mu.rr; x.type = res.type; } catch (e) {}
+ }
+ r.steepRuns = runs.sort((a, b) => b.smax - a.smax);
+}
+// découpage en tronçons homogènes (famille de neige et classe de risque)
+function troncons(P) {
+ const rows = [];
+ for (let i = 0; i < P.length; i++) {
+  const p = P[i], t = p[9]; if (!t) continue;
+  const fam = t === 'none' ? 'none' : FAM_OF[t], rk = rrClass(p[10] ?? 0), d0 = i ? (P[i - 1][0] + p[0]) / 2 : 0;
+  const last = rows[rows.length - 1];
+  if (last && last.fam === fam && last.rk === rk) { last.d1 = p[0]; last.z0 = Math.min(last.z0, p[1]); last.z1 = Math.max(last.z1, p[1]); last.smax = Math.max(last.smax, p[13] ?? p[7] ?? 0); last.rr = Math.max(last.rr, p[10] ?? 0); last.types[t] = (last.types[t] || 0) + 1; last.asp[sector(p[8] ?? 0)] = (last.asp[sector(p[8] ?? 0)] || 0) + 1; }
+  else rows.push({fam, rk, d0, d1: p[0], z0: p[1], z1: p[1], smax: p[13] ?? p[7] ?? 0, rr: p[10] ?? 0, col: p[4], types: {[t]: 1}, asp: {[sector(p[8] ?? 0)]: 1}});
+ }
+ const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+ return rows.map(x => `<tr><td>${x.d0.toFixed(1)}–${x.d1.toFixed(1)} km</td><td>${x.z0}–${x.z1} m</td><td>${top(x.asp).map(a => ASP_FR[a]).join(', ')}</td><td>${Math.round(x.smax)}°</td><td><i style="background:${x.col || '#999'}"></i>${top(x.types).map(t => esc(ST[t].t)).join(' / ')}</td><td style="color:${x.rr > RR_MAX[S.tol] ? '#c8371e' : 'inherit'}">${fmtRR(x.rr)}</td></tr>`).join('');
+}
+async function openRoute(r, noFit, target) {
+ const gpx = target === 'gpxinfo', el = $(target || 'routeinfo');
+ if (gpx) S.gpx = r; else S.curRoute = r;
+ el.innerHTML = `<h2>${esc(r.tgt || r.name)}</h2><p class="small">Analyse ${gpx ? 'de la trace' : 'du tracé'}…</p>`;
+ hlRoute(r, noFit); if (gpx) showTab('gpx'); else { revealTab('route', true); showTab('route'); }
  S.renderKey = [S.mode, S.tol, S.period, S.group, S.dayOff, S.obsN, S.obsS, S.pub].join('|');
  try { await scoreRoute(r); } catch (e) {}
- if (S.curRoute !== r) return;
+ if ((gpx ? S.gpx : S.curRoute) !== r) return;
+ try { await slopeWalk(r); attachSlopes(r); } catch (e) {}
+ if ((gpx ? S.gpx : S.curRoute) !== r) return;
  const st = r.stats || {}, main = (r.prof || []).reduce((m, x) => x.length > m.length ? x : m, []);
  // point le plus haut du tracé (pour les conditions au sommet)
  let ptTop = null;
@@ -1034,18 +1143,24 @@ async function openRoute(r, noFit) {
  const f = ptTop ? findRegion(ptTop[1], ptTop[0], S.features) : null, dd = f ? dangerAt(f, ptTop[2], 'N') : null;
  const probs = f ? (f.properties.avalancheProblems || []).filter(a => !['favourable_situation', 'no_distinct_avalanche_problem'].includes(a.problemType)) : [];
  const h = x => x == null ? '–' : (Math.floor(x) + ' h ' + String(Math.round((x % 1) * 60)).padStart(2, '0'));
- const t4 = st.dplus != null ? st.dplus / 400 + (st.len || 0) / 2 / 4 : null, t6 = st.dplus != null ? st.dplus / 600 + (st.len || 0) / 2 / 6 : null;
+ const upM = gpx ? r.up : st.dplus, lenUp = gpx ? (r.up >= 200 && r.down >= .6 * r.up ? (st.len || 0) / 2 : (st.len || 0)) : (st.len || 0) / 2;
+ const t4 = upM != null ? upM / 400 + lenUp / 4 / 2 : null, t6 = upM != null ? upM / 600 + lenUp / 6 / 2 : null;
+ const P = profMain(r), runs = r.steepRuns || [];
  const cam = (SNOW?.cams || []).map(c => [kmDist(ptTop?.[0] ?? r.bb[0], ptTop?.[1] ?? r.bb[1], c[2], c[3]), c]).sort((a, b) => a[0] - b[0])[0];
  const ev = si?.evo, evTxt = o => o ? `vent ${o.w} km/h (rafales ${o.g}), 0 °C vers ${o.f} m, nuages ${o.c} %${o.p >= .5 ? `, précipitations ${o.p} mm${o.rain ? ' (pluie)' : ''}` : ''}` : '–';
- el.innerHTML = `<button type="button" class="closetab" data-close="route">Fermer</button><h2>${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}</h2>
-  <p class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">fiche du CAS</a>` : ''}</p>
-  <div class="kv"><b>Dénivelé</b><span>${st.dplus != null ? (isDesc(r.name) ? `≈ ${st.dplus} m de descente (tracé de descente seule, jusque vers ${st.zMin} m)` : `≈ ${st.dplus} m (départ du tracé vers ${st.zMin} m)`) : '–'}</span>
-  <b>Longueur</b><span>${st.len ? `≈ ${st.len} km (aller)` : '–'}</span>
-  <b>Montée</b><span>${isDesc(r.name) ? 'tracé de descente' : t4 != null ? `≈ ${h(t4)} à 400 m/h · ${h(t6)} à 600 m/h` : '–'}</span>
+ el.innerHTML = `<button type="button" class="closetab" data-close="${gpx ? 'gpx' : 'route'}">${gpx ? 'Retirer la trace' : 'Fermer'}</button><h2>${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}</h2>
+  ${gpx ? `<p class="small">Trace GPX importée · conditions ${S.dayOff ? 'prévues pour le' : 'du'} ${S.day ? esc(S.day.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich'})) : ''}, ${S.period === 'pm' ? 'après-midi' : 'matin'}</p>` : `<p class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">fiche du CAS</a>` : ''}</p>`}
+  <div class="kv">${gpx ? `<b>Dénivelé</b><span>${r.up != null ? `≈ ${r.up} m D+ · ${r.down} m D− (calculés sur le relief), de ${st.zMin} à ${st.zMax} m` : '–'}</span>
+  <b>Longueur</b><span>${st.km ? `≈ ${st.km.toFixed(1)} km` : '–'}</span>` : `<b>Dénivelé</b><span>${st.dplus != null ? (isDesc(r.name) ? `≈ ${st.dplus} m de descente (tracé de descente seule, jusque vers ${st.zMin} m)` : `≈ ${st.dplus} m (départ du tracé vers ${st.zMin} m)`) : '–'}</span>
+  <b>Longueur</b><span>${st.len ? `≈ ${st.len} km (aller)` : '–'}</span>`}
+  <b>Montée</b><span>${!gpx && isDesc(r.name) ? 'tracé de descente' : t4 != null ? `≈ ${h(t4)} à 400 m/h · ${h(t6)} à 600 m/h` : '–'}</span>
+  <b>Pente max</b><span>${runs.length ? `<b>${Math.round(runs[0].smax)}°</b> vers ${Math.round(runs[0].z)} m (${ASP_FR[sector(runs[0].as)]})` : (P ? `${Math.max(...P.map(p => p[13] ?? p[7] ?? 0))}°, aucun passage à 35° ou plus` : '–')}</span>
   <b>Neige</b><span>${st.km ? `${Math.round(st.good * 100)} % bonne · ${Math.round(st.mid * 100)} % moyenne · ${Math.round(st.bad * 100)} % médiocre, sans neige ou trop risquée` : '–'}</span>
   <b>Risque</b><span>${st.km ? `RR max ${fmtRR(st.rrMax)} sur les passages ≥ 25° (limite ${fmtRR(RR_MAX[S.tol])})` : '–'}</span>
   ${st.expo > 0 ? `<b>Au-dessus</b><span style="color:#c25e00"><b>${Math.round(st.expo * 1000)} m exposés</b> : pente de ${st.expoAt.sl}° vers ${st.expoAt.z} m, RR ${fmtRR(st.expoMax)}. ${esc(st.expoAt.why || '')}</span>` : ''}</div>
-  <h3 style="margin:12px 0 0">Profil</h3>${profSvg(r)}<p class="small" style="margin:0">Couleur = qualité de neige ou risque le long de la montée (comme sur la carte) ; trait orange = terrain dangereux au-dessus. Relief lissé à environ 30 m.</p>
+  <h3 style="margin:12px 0 0">Profil</h3>${profToggle()}<div class="profbox">${profSvg(r, S.profMode)}${profLegend(S.profMode)}</div><p class="small" style="margin:0">${gpx ? 'Dans le sens de la trace.' : 'Dans le sens de la montée.'} Neige et risque évalués tous les 150 m sur un relief lissé à environ 30 m.</p>
+  ${runs.length ? `<h3 style="margin:12px 0 2px">Passages à 35° et plus</h3><ul class="small">${runs.slice(0, 8).map(x => `<li><b>${Math.round(x.smax)}°</b> vers ${Math.round(x.z)} m, versant ${ASP_FR[sector(x.as)]}, sur ≈ ${x.len} m${x.rr != null ? ` · <span style="color:${x.rr > RR_MAX[S.tol] ? '#c8371e' : 'inherit'}">RR ${fmtRR(x.rr)}${x.rr > RR_MAX[S.tol] ? ', au-dessus de ta limite' : ''}</span>` : ''}${x.type && ST[x.type] ? ` · ${esc(ST[x.type].t.toLowerCase())}` : ''}</li>`).join('')}</ul><p class="small" style="margin:0">Relief d'environ 10 m : vérifie sur la carte des pentes swisstopo et sur le terrain.</p>` : ''}
+  ${P ? `<details style="margin-top:10px"><summary><b>Détail par tronçon</b></summary><table class="trc"><thead><tr><th>Distance</th><th>Altitude</th><th>Versant</th><th>Pente</th><th>Neige</th><th>RR</th></tr></thead><tbody>${troncons(P)}</tbody></table></details>` : ''}
   ${ptTop ? `<h3 style="margin:12px 0 2px">En haut (${Math.round(ptTop[2])} m)</h3><div class="kv"><b>Danger</b><span>${dd?.lvl ? `<span class="lvl" style="background:${LVL_COL[dd.lvl]}">${dd.lvl}${dd.sub === 'plus' ? '+' : dd.sub === 'minus' ? '−' : ''}</span> ${LVL_NAME[dd.lvl]}` : '–'}</span>
   <b>Problèmes</b><span>${probs.length ? probs.map(a => esc(PROB_FR[a.problemType] || a.problemType) + (a.aspects?.length ? ` (${a.aspects.map(x => ASP_FR[x] || x).join(' ')})` : '')).join(' · ') : '–'}</span>
   <b>Neige fraîche</b><span>${si ? `${si.fresh} cm en 72 h${si.fut ? `, ${si.fut} cm prévus` : ''} (hauteur critique ≈ ${si.crit.cm} cm)` : '–'}</span>
@@ -1053,8 +1168,60 @@ async function openRoute(r, noFit) {
   ${si?.c2c?.length ? `<h3 style="margin:12px 0 2px">Retours de terrain à moins de 15 km</h3><ul class="small">${si.c2c.map(o => `<li>${esc(o.title)} · ${esc(o.when)} · ${o.km} km${o.cond ? ` · conditions ${esc(C2C_FR[o.cond] || o.cond)}` : ''}${o.snowQ ? ` · neige ${esc(C2C_FR[o.snowQ] || o.snowQ)}` : ''}</li>`).join('')}</ul>` : ''}
   ${si?.obs ? `<p class="small"><b>Webcams du jour (${esc(si.obs.name)}) :</b> ${esc(si.obs.note)}</p>` : ''}
   ${cam && cam[0] <= 20 ? `<h3 style="margin:12px 0 2px">Webcam la plus proche</h3><a href="${esc(cam[1][5])}" target="_blank" rel="noopener"><img src="https://backend.roundshot.com/cams/${encodeURIComponent(cam[1][0])}/thumbnail" alt="Webcam ${esc(cam[1][1])}" style="width:100%;border-radius:6px" loading="lazy"></a><p class="small" style="margin:0">${esc(cam[1][1])} (${cam[1][4]} m, ${cam[0].toFixed(0)} km)</p>` : ''}
-  <p class="small">Tracé © swisstopo / CAS. Estimation automatique : vérifie le bulletin, la météo et le terrain.</p>`;
+  <p class="small">${gpx ? 'Trace analysée dans ton navigateur' : 'Tracé © swisstopo / CAS'}. Estimation automatique : vérifie le bulletin, la météo et le terrain.</p>`;
 }
+// ================= Trace GPX importée =================
+function resample(pts, step) { const o = [pts[0]]; let acc = 0; for (let i = 1; i < pts.length; i++) { acc += kmDist(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]); if (acc >= step || i === pts.length - 1) { o.push(pts[i]); acc = 0; } } return o; }
+function mkGpx(name, pts) {
+ const flat = q => q.flatMap(p => [+p[0].toFixed(5), +p[1].toFixed(5)]);
+ let a = 90, b = 180, c = -90, e = -180; for (const [la, lo] of pts) { a = Math.min(a, la); c = Math.max(c, la); b = Math.min(b, lo); e = Math.max(e, lo); }
+ return {id: 'gpx', gpx: true, name, tgt: name, diff: null, url: null, pts, lines: [flat(resample(pts, .12))], raw: [flat(resample(pts, .02))], bb: [a, b, c, e]};
+}
+function parseGpx(txt, fname) {
+ const doc = new DOMParser().parseFromString(txt, 'application/xml');
+ if (doc.getElementsByTagName('parsererror').length) throw new Error('Ce fichier n\'est pas un GPX lisible.');
+ let pts = [...doc.getElementsByTagName('trkpt')];
+ if (!pts.length) pts = [...doc.getElementsByTagName('rtept')];
+ pts = pts.map(p => [+p.getAttribute('lat'), +p.getAttribute('lon')]).filter(p => isFinite(p[0]) && isFinite(p[1]) && (p[0] || p[1]));
+ if (pts.length < 2) throw new Error('Aucune trace (trkpt ou rtept) dans ce fichier.');
+ if (pts.some(([la, lo]) => la < BOUNDS[0][0] || la > BOUNDS[1][0] || lo < BOUNDS[0][1] || lo > BOUNDS[1][1])) throw new Error('La trace sort de la zone couverte (Suisse) : Mounty ne peut l\'analyser.');
+ const km = pts.reduce((s, p, i) => i ? s + kmDist(pts[i - 1][0], pts[i - 1][1], p[0], p[1]) : 0, 0);
+ if (km > 45) throw new Error(`Trace de ${Math.round(km)} km : découpe-la en sorties de 45 km au plus.`);
+ const nm = doc.querySelector('trk > name, rte > name, metadata > name')?.textContent?.trim() || fname.replace(/\.gpx$/i, '');
+ return mkGpx(nm.slice(0, 80), pts);
+}
+try { const g = JSON.parse(localStorage.getItem('mounty-gpx') || 'null'); if (g && g.pts) S.gpx = mkGpx(g.name, g.pts); } catch (e) {}
+function gpxDay() {
+ const d = S.day ? S.day.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich'}) : '';
+ $('gpxday').innerHTML = `<div class="seg" role="group" aria-label="Jour analysé"><button type="button" data-gd="0" aria-pressed="${!S.dayOff}">Jour du bulletin</button><button type="button" data-gd="1" aria-pressed="${!!S.dayOff}">Lendemain</button><button type="button" data-gp="am" aria-pressed="${S.period !== 'pm'}">Matin</button><button type="button" data-gp="pm" aria-pressed="${S.period === 'pm'}">Après-midi</button></div>Conditions de <b>${esc(d)}</b>${S.dayOff ? ' (projection : météo prévue, danger du bulletin en cours)' : ''}. Au-delà du lendemain, il n'y a ni bulletin ni prévision assez fine : prépare la sortie, puis relance l'analyse la veille.`;
+}
+async function loadGpxFile(f) {
+ if (!f) return;
+ try {
+  const r = parseGpx(await f.text(), f.name);
+  try { localStorage.setItem('mounty-gpx', JSON.stringify({name: r.name, pts: resample(r.pts, .02)})); } catch (e) {}
+  S.gpx = r;
+  if (!S.features.length) { $('gpxinfo').innerHTML = '<p class="small">Trace chargée : l\'analyse démarre dès que le bulletin est chargé…</p>'; return; }
+  openRoute(r, false, 'gpxinfo');
+ } catch (e) { $('gpxinfo').innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
+}
+$('gpxfile').addEventListener('change', ev => { loadGpxFile(ev.target.files[0]); ev.target.value = ''; });
+const gdrop = $('gpxdrop');
+['dragenter', 'dragover'].forEach(t => gdrop.addEventListener(t, ev => { ev.preventDefault(); gdrop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => gdrop.addEventListener(t, ev => { ev.preventDefault(); gdrop.classList.remove('over'); }));
+gdrop.addEventListener('drop', ev => loadGpxFile(ev.dataTransfer.files[0]));
+$('gpxday').addEventListener('click', async ev => {
+ const b = ev.target.closest('button'); if (!b) return;
+ if (b.dataset.gd != null) await setDay(b.dataset.gd);
+ if (b.dataset.gp) { $('period').value = b.dataset.gp; $('period').dispatchEvent(new Event('change')); }
+});
+// rouvre l'analyse affichée quand le jour, le moment ou la tolérance changent
+function refreshOpen() {
+ const vis = t => !document.querySelector(`[data-pane="${t}"]`).hidden;
+ if (vis('gpx')) { gpxDay(); if (S.gpx && S.features.length) openRoute(S.gpx, true, 'gpxinfo'); }
+ if (vis('route') && S.curRoute) openRoute(S.curRoute, true);
+}
+window.addEventListener('hashchange', () => { if (/gpx/.test(location.hash)) showTab('gpx'); });
 // ================= Où aller : résumé calculé à chaque mise à jour du site =================
 // appréciation : Très bon, Bon, Moyen, Médiocre, Déconseillé (mêmes couleurs que la qualité de neige)
 const GRADES = [['Très bon', '#1d4ed8', '#fff'], ['Bon', '#3b9ee6', '#fff'], ['Moyen', '#c8b68c', '#111'], ['Médiocre', '#966e50', '#fff'], ['Déconseillé', '#c8371e', '#fff']];
@@ -1129,7 +1296,7 @@ function sectorInfo(lat, lon, z, asp) {
    return {am: seg(7, 12), pm: seg(12, 17), pStart: first(o => o.p >= .5), wStart: first(o => o.w * kz >= 40)}; })() : null, region: f ? f.properties.regions.map(x => x.name).join(', ') : '', north: lat > 46.45};
 }
 async function setPeriod(p) { $('period').value = p; S.period = p; if (S.wx.length) { await loadWeather(); } }
-window.__sk = {routeGlacierFrac: id => routeGlacierFrac(id), setGlaciers: d => setGlaciers(d), glacierFrac: p => glacierFrac(p), setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, findRegion, hsFlat};
+window.__sk = {scoreRoute: r => scoreRoute(r), loadRoutes: () => loadRoutes(), routeGlacierFrac: id => routeGlacierFrac(id), setGlaciers: d => setGlaciers(d), glacierFrac: p => glacierFrac(p), setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, findRegion, hsFlat};
 document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 
 // ================= Data loading =================
@@ -1162,7 +1329,7 @@ async function setDay(off) {
  if (!S.baseDay) return;
  S.day = new Date(S.baseDay.getTime() + S.dayOff * 864e5);
  if (S.wx.length) { try { await loadWeather(); drawWx(); } catch (e) {} }
- statusLine(); goHtml(); if (S.hist) bestSectors(); skiLayer.redraw(); overviewLayer.redraw(); drawRoutes();
+ statusLine(); goHtml(); if (S.hist) bestSectors(); skiLayer.redraw(); overviewLayer.redraw(); drawRoutes(); refreshOpen();
 }
 function drawStations() {
  stLayer.clearLayers();
@@ -1283,7 +1450,7 @@ $('dayoff').addEventListener('change', () => { try { const p = JSON.parse(localS
 ['mode', 'tol', 'period', 'group', 'obsN', 'obsS'].forEach(id => $(id).addEventListener('change', async () => {
  const prevPeriod = S.period; readCtl(); legend();
  if (S.period !== prevPeriod && S.wx.length) { try { await loadWeather(); drawWx(); } catch (e) {} }
- if (S.hist) bestSectors(); skiLayer.redraw(); overviewLayer.redraw(); drawRoutes();
+ if (S.hist) bestSectors(); skiLayer.redraw(); overviewLayer.redraw(); drawRoutes(); refreshOpen();
 }));
 $('reload').addEventListener('click', () => { S.rawWx = null; init(); });
 
@@ -1294,7 +1461,7 @@ function statusLine() {
 }
 async function init() {
  readCtl(); legend(); S.dayOff = +$('dayoff').value;
- S.grid = buildSnowGrid(); drawStations(); goHtml(); if (!S.started) { showTab(SUMMARY?.days?.length ? 'go' : 'legend'); const m = location.hash.match(/route=(\d+)/); if (m) routeFor({id: +m[1]}).then(x => { if (x) { if (!showRoutes) { showRoutes = true; routeLabel(); } openRoute(x); } }); } S.started = true;
+ S.grid = buildSnowGrid(); drawStations(); goHtml(); if (!S.started) { showTab(SUMMARY?.days?.length ? 'go' : 'legend'); const m = location.hash.match(/route=(\d+)/); if (m) routeFor({id: +m[1]}).then(x => { if (x) { if (!showRoutes) { showRoutes = true; routeLabel(); } openRoute(x); } }); if (/gpx/.test(location.hash)) showTab('gpx'); } S.started = true;
  $('obsview').innerHTML = obsHtml();
  setStatus('Chargement du bulletin SLF…');
  try { await loadBulletin(); } catch (e) { setStatus('Bulletin SLF indisponible (' + e.message + '). Réessaie avec Actualiser.'); return; }
@@ -1302,6 +1469,7 @@ async function init() {
  try { await loadWeather(); drawWx(); } catch (e) { S.wx = []; $('wx').innerHTML = '<p class="small">Météo indisponible : la carte n\'utilise que le bulletin et les stations.</p>'; }
  skiLayer.redraw(); overviewLayer.redraw(); drawRoutes(); onZoom();
  statusLine();
+ if (!document.querySelector('[data-pane="gpx"]').hidden) { gpxDay(); if (S.gpx) openRoute(S.gpx, false, 'gpxinfo'); }
  const age = SNOW ? (Date.now() - new Date(SNOW.built)) / 36e5 : null;
  if (!SNOW || age > 36) $('info').insertAdjacentHTML('beforebegin', `<div class="warn">${SNOW ? `Les mesures des stations datent de ${Math.round(age)} h.` : 'Aucune mesure de station intégrée.'} Régénère le fichier avec build_snow.py pour une hauteur de neige à jour.</div>`);
 }
