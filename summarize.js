@@ -104,6 +104,9 @@ function judge(c, off) {
   const rf = [path.join(path.dirname(file), 'routes.json'), path.join(process.cwd(), 'routes.json'), path.join(__dirname, 'routes.json')].find(f => fs.existsSync(f));
   if (rf) await p.evaluate(d => window.__sk.setRoutes(d), JSON.parse(fs.readFileSync(rf, 'utf8')));
   else console.error('routes.json absent : pas de suggestion d\'itinéraire');
+  const gf = [path.join(path.dirname(file), 'glaciers.json'), path.join(process.cwd(), 'glaciers.json'), path.join(__dirname, 'glaciers.json')].find(f => fs.existsSync(f));
+  if (gf) await p.evaluate(d => window.__sk.setGlaciers(d), JSON.parse(fs.readFileSync(gf, 'utf8')));
+  else console.error('glaciers.json absent : glaciers non pris en compte');
   await p.evaluate(() => window.__sk.setFieldDays(7)); // l'analyse lit 7 jours, chaque retour pondéré par son âge
   await p.evaluate(() => { const o = document.getElementById('overviewLayer'); window.__sk.map.eachLayer(l => { if (l.createTile && l.options.minZoom === 8) window.__sk.map.removeLayer(l); }); });
   const days = [];
@@ -126,6 +129,36 @@ function judge(c, off) {
     await p.evaluate(() => window.__sk.setPeriod('am'));
     const drops = {}, ok = [];
     L.forEach((c, k) => { c.am = amI[k]; c.pm = pmI[k]; const j = judge(c, off); if (j.drop) j.drop.forEach(d => drops[d] = (drops[d] || 0) + 1); else ok.push({ ...c, ...j }); });
+    ok.sort((a, b) => b.score - a.score);
+    // glaciers et part de bonne neige sur les itinéraires complets (retour de Max, 21/12) : on affine les 40 premiers
+    const early = [10, 11, 0].includes(new Date(Date.now() + off * 864e5).getMonth());
+    for (const c of ok.slice(0, 40)) {
+      const g = await p.evaluate(pts => window.__sk.glacierFrac(pts), c.pts || [[c.lat, c.lon]]);
+      if (g != null && g >= .3) {
+        c.score -= early ? 1.2 : .3;
+        c.warn.push(early ? 'sur glacier en début d\'hiver : ponts de neige encore minces, crevasses mal bouchées (encordement, matériel de sauvetage)' : 'sur glacier : crevasses, s\'encorder');
+      }
+      c.glacier = g;
+      if (rf) {
+        const ids = (await p.evaluate(([a, b]) => window.__sk.routesNear(a, b, 6), [c.lat, c.lon])).slice(0, 25);
+        const all = ids.length ? await p.evaluate(l => window.__sk.routeStats(l), ids) : [];
+        // course à la journée : on écarte les itinéraires qui partent d'une cabane ou d'un bivouac
+        const HUT = /h(ü|ue)tte|cabane|capanna|rifugio|biwak|bivacco|bivouac|refuge/i;
+        const st = all.filter(r => !HUT.test((r.name || '') + ' ' + (r.tgt || '')));
+        if (!all.length) { c.score -= .4; c.warn.push('aucun itinéraire référencé à moins de 6 km'); }
+        else if (!st.length) { c.score -= 1; c.warn.push('itinéraires proches seulement au départ d\'une cabane : course de plusieurs jours, longue approche'); }
+        else {
+          const best = st.reduce((a, r) => (r.good + .5 * r.mid) > (a.good + .5 * a.mid) ? r : a);
+          const cov = best.good + .5 * best.mid;
+          c.score += 1.2 * (cov - .5);
+          c.cov = cov;
+          const rg = await p.evaluate(id => window.__sk.routeGlacierFrac(id), best.id);
+          if (rg != null && rg >= .25 && !(c.glacier >= .3)) { c.score -= early ? 1.2 : .3; c.glacier = rg; c.warn.push(early ? `l'itinéraire passe à ${Math.round(rg * 100)} % sur glacier : en début d'hiver, ponts de neige encore minces` : 'itinéraire glaciaire : s\'encorder'); }
+          if (cov < .4) c.warn.push(`la bonne neige ne couvre qu'une petite partie des itinéraires (au mieux ${Math.round(best.good * 100)} % du tracé « ${best.tgt || best.name} »)`);
+          else c.why.push(`itinéraire « ${best.tgt || best.name} » : ${Math.round(best.good * 100)} % du tracé en bonne neige`);
+        }
+      }
+    }
     ok.sort((a, b) => b.score - a.score);
     const picks = [];
     for (const c of ok) { if (picks.some(x => km(x, c) < 35)) continue; picks.push(c); if (picks.length >= 3) break; }
@@ -157,7 +190,7 @@ function judge(c, off) {
       elsewhere: dl.length ? `Sur ${tot} secteurs examinés, écartés surtout pour : ${dl.join(', ')}.` : '',
       routes: routes.map(r => ({ id: r.id, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, region: r.seed.am.region, timing: r.seed.timing, warn: r.seed.warn.slice(0, 2) })),
       picks: picks.map(c => ({ region: c.am.region, asp: c.asp, aspFr: ASP_FR[c.asp], z0: c.z0, lat: +c.lat.toFixed(4), lon: +c.lon.toFixed(4), type: c.am.type, score: +c.score.toFixed(2), why: c.why, warn: c.warn, timing: c.timing, cam: c.cam, pts: c.pts })) });
-    console.error(`jour +${off} : ${tot} secteurs, ${ok.length} retenus ; ${picks.map(c => `${c.am.region} ${c.asp} ${c.z0} (${c.score.toFixed(2)})`).join(' | ')} ; écartés : ${JSON.stringify(drops)}`);
+    console.error(`jour +${off} : ${tot} secteurs, ${ok.length} retenus ; ${picks.map(c => `${c.am.region} ${c.asp} ${c.z0} (${c.score.toFixed(2)}${c.glacier >= .3 ? ', glacier' : ''}${c.cov != null ? ', couv ' + Math.round(c.cov * 100) + '%' : ''})`).join(' | ')} ; écartés : ${JSON.stringify(drops)}`);
   }
   await b.close();
   const summary = { built: new Date().toISOString(), settings: 'à deux espacés, RR ≤ 1 à 30°', days };

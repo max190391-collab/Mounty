@@ -727,6 +727,22 @@ map.on('zoomend', onZoom);
 // ================= Itinéraires de ski (swisstopo / CAS), colorés selon les conditions =================
 const routeLayer = L.layerGroup(), routeRenderer = L.canvas({padding: .3});
 let ROUTES = null, routesLoading = null, showRoutes = false, routeTimer = null;
+// contours des glaciers (swissTLMRegio) : glaciers.json à côté de la page
+let GLAC = null;
+function setGlaciers(d) { GLAC = d.map(f => { let a = 90, b = 180, c = -90, e = -180; for (let k = 0; k < f.length; k += 2) { a = Math.min(a, f[k]); c = Math.max(c, f[k]); b = Math.min(b, f[k + 1]); e = Math.max(e, f[k + 1]); } return {f, bb: [a, b, c, e]}; }); }
+function onGlacier(la, lo) {
+ if (!GLAC) return false;
+ for (const g of GLAC) {
+  if (la < g.bb[0] || la > g.bb[2] || lo < g.bb[1] || lo > g.bb[3]) continue;
+  const f = g.f; let inside = false;
+  for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if ((f[i] > la) !== (f[j] > la) && lo < (f[j + 1] - f[i + 1]) * (la - f[i]) / (f[j] - f[i]) + f[i + 1]) inside = !inside;
+  if (inside) return true;
+ }
+ return false;
+}
+function routeGlacierFrac(id) { const r = (ROUTES || []).find(x => x.id === id); if (!r || !GLAC) return null; const pts = []; for (const l of r.lines) for (let k = 0; k < l.length; k += 2) pts.push([l[k], l[k + 1]]); return glacierFrac(pts); }
+function glacierFrac(pts) { if (!GLAC || !pts?.length) return null; return pts.filter(p => onGlacier(p[0], p[1])).length / pts.length; }
+fetch('glaciers.json').then(r => r.ok ? r.json() : null).then(d => { if (d) setGlaciers(d); }).catch(() => {});
 try { showRoutes = localStorage.getItem('skicondis-routes') === '1'; } catch (e) {}
 function setRoutes(d) { ROUTES = d.map(([id, name, diff, tgt, talt, url, lines]) => { let a = 90, b = 180, c = -90, e = -180; for (const l of lines) for (let k = 0; k < l.length; k += 2) { a = Math.min(a, l[k]); c = Math.max(c, l[k]); b = Math.min(b, l[k + 1]); e = Math.max(e, l[k + 1]); } return {id, name, diff, tgt, talt, url, lines, bb: [a, b, c, e]}; }); routesLoading = Promise.resolve(ROUTES); }
 async function routeStats(ids) {
@@ -998,7 +1014,7 @@ function sectorInfo(lat, lon, z, asp) {
    return {am: seg(7, 12), pm: seg(12, 17), pStart: first(o => o.p >= .5), wStart: first(o => o.w * kz >= 40)}; })() : null, region: f ? f.properties.regions.map(x => x.name).join(', ') : '', north: lat > 46.45};
 }
 async function setPeriod(p) { $('period').value = p; S.period = p; if (S.wx.length) { await loadWeather(); } }
-window.__sk = {setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, findRegion, hsFlat};
+window.__sk = {routeGlacierFrac: id => routeGlacierFrac(id), setGlaciers: d => setGlaciers(d), glacierFrac: p => glacierFrac(p), setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, findRegion, hsFlat};
 document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 
 // ================= Data loading =================
