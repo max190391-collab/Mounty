@@ -1,105 +1,24 @@
-{
- "date": "2026-12-20T10:10:08Z",
- "zones": [
-  {
-   "name": "Jura vaudois et neuchâtelois",
-   "lat": 46.95,
-   "lon": 6.75,
-   "r_km": 30,
-   "snowN": 1000,
-   "snowS": 1100,
-   "note": "Tout blanc dès 1000-1100 m, soleil au-dessus d'une mer de brouillard ; fond mince."
-  },
-  {
-   "name": "Chablais et Portes du Soleil",
-   "lat": 46.18,
-   "lon": 6.82,
-   "r_km": 20,
-   "snowN": 1200,
-   "snowS": 1400,
-   "note": "Neige fraîche, soleil, traces sur les pistes."
-  },
-  {
-   "name": "Riviera et Rochers de Naye",
-   "lat": 46.43,
-   "lon": 6.98,
-   "r_km": 15,
-   "snowN": 1200,
-   "snowS": 1500,
-   "note": "Neige fraîche, versants sud encore tachés de brun sous 1500 m."
-  },
-  {
-   "name": "Préalpes fribourgeoises (La Berra)",
-   "lat": 46.68,
-   "lon": 7.18,
-   "r_km": 20,
-   "snowN": 1000,
-   "snowS": 1100,
-   "note": "Tout blanc, soleil voilé, mer de brouillard en plaine."
-  },
-  {
-   "name": "Saanenland et Glacier 3000",
-   "lat": 46.4,
-   "lon": 7.25,
-   "r_km": 20,
-   "snowN": 1000,
-   "snowS": 1100,
-   "note": "Arbres chargés de neige fraîche à Gstaad, soleil et nuages ; rochers nus sur les arêtes de Glacier 3000."
-  },
-  {
-   "name": "Emmental et Hohgant (Marbachegg)",
-   "lat": 46.84,
-   "lon": 7.91,
-   "r_km": 20,
-   "snowN": 1000,
-   "snowS": 1200,
-   "note": "Neige fraîche partout, Hohgant blanc, versants sud plus minces."
-  },
-  {
-   "name": "Kandertal (Oeschinensee)",
-   "lat": 46.5,
-   "lon": 7.7,
-   "r_km": 15,
-   "snowN": 1200,
-   "snowS": 1300,
-   "note": "Neige fraîche sur les sapins, ciel couvert."
-  },
-  {
-   "name": "Haut-Valais (Turtmanntal, Saastal)",
-   "lat": 46.15,
-   "lon": 7.85,
-   "r_km": 25,
-   "snowN": 1400,
-   "snowS": 1600,
-   "note": "Neige fraîche, éclaircies à Hohsaas, brouillard par endroits."
-  },
-  {
-   "name": "Suisse centrale (Rigi, Wildspitz)",
-   "lat": 47.07,
-   "lon": 8.53,
-   "r_km": 20,
-   "snowN": 900,
-   "snowS": 1000,
-   "note": "Blanc dès 900 m environ, plaine verte sous la mer de brouillard."
-  },
-  {
-   "name": "Appenzell (Kronberg)",
-   "lat": 47.29,
-   "lon": 9.33,
-   "r_km": 15,
-   "snowN": 900,
-   "snowS": 1000,
-   "note": "Neige fraîche, plafond bas."
-  },
-  {
-   "name": "Engadin et Albula",
-   "lat": 46.7,
-   "lon": 9.9,
-   "r_km": 25,
-   "snowN": 1300,
-   "snowS": 1400,
-   "note": "Villages blancs, brouillard sur les hauteurs."
-  }
- ],
- "summary": "Après les chutes de la nuit, la neige est descendue vers 900-1200 m au nord des Alpes. Soleil dans l'ouest (Jura, Préalpes, Saanenland) ; brouillard et chutes encore sur l'Oberland central, le Valais, le Tessin et les Grisons."
-}
+{"date": "2026-12-21T10:20:00Z", "zones": [
+ {"name": "Saanenland (Gstaad)", "lat": 46.51, "lon": 7.32, "r_km": 20, "snowN": 1000, "snowS": 1100, "note": "Tout blanc dès le fond de vallée, forêts chargées, ciel en partie dégagé à 11 h."},
+ {"name": "Emmental-Entlebuch (Marbachegg)", "lat": 46.84, "lon": 7.91, "r_km": 20, "snowN": 900, "snowS": 1000, "note": "Enneigement continu jusqu'en vallée, bancs de nuages, pas de traces de vent marquées."},
+ {"name": "Kandersteg (Oeschinensee)", "lat": 46.5, "lon": 7.7, "r_km": 15, "snowN": 1300, "snowS": 1500, "note": "Couche encore mince vers 1700 m, herbe et rochers qui percent en versant sud ; éclaircies."},
+ {"name": "Gemmi", "lat": 46.4, "lon": 7.62, "r_km": 15, "note": "Beaucoup de neige fraîche, visibilité réduite, ciel blanc."},
+ {"name": "Crans-Montana", "lat": 46.34, "lon": 7.48, "r_km": 20, "snowS": 1500, "note": "Grand soleil au-dessus de la mer de brouillard, poudreuse non tracée hors pistes."},
+ {"name": "Verbier", "lat": 46.12, "lon": 7.25, "r_km": 20, "snowS": 1500, "note": "Bien enneigé, nuages accrochés, éclaircies côté Savoleyres."},
+ {"name": "Turtmanntal", "lat": 46.17, "lon": 7.69, "r_km": 20, "snowN": 1300, "snowS": 1600, "note": "Épaisse couche fraîche, soleil, lac gelé enneigé."},
+ {"name": "Saas (Hohsaas)", "lat": 46.14, "lon": 7.99, "r_km": 20, "windAbove": 3000, "note": "Soleil ; crêtes au-dessus de 3000 m soufflées, rochers à nu sur les arêtes."},
+ {"name": "Zermatt (Gornergrat)", "lat": 45.98, "lon": 7.78, "r_km": 20, "note": "Bien blanc, voile nuageux, neige fraîche sur les faces."},
+ {"name": "Aletsch / Belalp", "lat": 46.4, "lon": 8.0, "r_km": 20, "note": "Brouillard et éclaircies, beaucoup de neige fraîche."},
+ {"name": "Simplon", "lat": 46.25, "lon": 8.03, "r_km": 15, "snowN": 1500, "snowS": 1700, "note": "Arbres chargés, neige fraîche épaisse, nuages bas."},
+ {"name": "Grimsel / Oberaar", "lat": 46.55, "lon": 8.28, "r_km": 15, "note": "Neige fraîche abondante, nuages bas, visibilité moyenne."},
+ {"name": "Glaris (Braunwald)", "lat": 46.96, "lon": 8.99, "r_km": 20, "note": "Neige fraîche épaisse, éclaircies, pas de traces de vent marquées."},
+ {"name": "San Bernardino", "lat": 46.46, "lon": 9.16, "r_km": 20, "note": "Soleil, poudreuse tracée à la station, rochers secs sur les arêtes raides seulement."},
+ {"name": "Tessin du nord (Pizzo Matro)", "lat": 46.41, "lon": 8.92, "r_km": 25, "snowN": 1100, "snowS": 1400, "note": "Grand beau, fond des vallées sans neige, beaucoup de neige au-dessus de 1500 m."},
+ {"name": "Sottoceneri (Monte Tamaro)", "lat": 46.11, "lon": 8.88, "r_km": 20, "snowN": 1100, "snowS": 1400, "note": "Grand beau, givre, neige poudreuse sur les crêtes."},
+ {"name": "Flumserberg / Laax", "lat": 47.0, "lon": 9.24, "r_km": 20, "note": "Éclaircies entre les nuages, beaucoup de neige fraîche, visibilité changeante."},
+ {"name": "Splügen", "lat": 46.53, "lon": 9.31, "r_km": 15, "note": "Brumes et soleil voilé, neige fraîche abondante."},
+ {"name": "Liechtenstein (Malbun)", "lat": 47.1, "lon": 9.62, "r_km": 15, "snowN": 1000, "note": "Neige épaisse, arbres chargés, éclaircies."},
+ {"name": "Bregaglia (Albigna)", "lat": 46.34, "lon": 9.64, "r_km": 20, "note": "Soleil, très gros enneigement sur le barrage."},
+ {"name": "Albula / Haute-Engadine", "lat": 46.53, "lon": 9.8, "r_km": 20, "snowN": 1300, "snowS": 1500, "note": "Tout blanc, éclaircies, neige fraîche."},
+ {"name": "Basse-Engadine (Scuol)", "lat": 46.8, "lon": 10.29, "r_km": 20, "snowN": 1200, "snowS": 1300, "note": "Villages enneigés, nuages bas sur les sommets."}
+], "summary": "21/12, 11 h : beaucoup de neige fraîche partout, jusqu'en vallée au nord des Alpes. Brouillard sur le Jura, les Préalpes vaudoises et fribourgeoises, le Titlis, le Rigi et le Säntis. Soleil au Valais central, à Saas, à San Bernardino et au Tessin, où le fond des vallées est vert. Neige encore mince à Kandersteg vers 1700 m en versant sud. Crêtes soufflées seulement au-dessus de 3000 m à Saas. Aucune neige mouillée visible."}
