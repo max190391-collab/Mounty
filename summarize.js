@@ -162,25 +162,28 @@ function judge(c, off) {
     ok.sort((a, b) => b.score - a.score);
     const picks = [];
     for (const c of ok) { if (picks.some(x => km(x, c) < 35)) continue; picks.push(c); if (picks.length >= 3) break; }
-    // itinéraires : autour des 10 meilleurs secteurs distincts, notés le long du tracé, pondérés par la note du secteur (météo, engagement)
+    // itinéraires : autour des 20 meilleurs secteurs distincts, notés le long du tracé, pondérés par la note du secteur (météo, engagement)
     let routes = [], pool = [];
     if (rf) {
       const seeds = [];
-      for (const c of ok) { if (seeds.some(x => km(x, c) < 15)) continue; seeds.push(c); if (seeds.length >= 10) break; }
+      for (const c of ok) { if (seeds.some(x => km(x, c) < 15)) continue; seeds.push(c); if (seeds.length >= 20) break; }
       const ids = new Set();
-      for (const sd of seeds) for (const id of (await p.evaluate(([a, b]) => window.__sk.routesNear(a, b, 10), [sd.lat, sd.lon])).slice(0, 60)) ids.add(id);
-      const st = await p.evaluate(l => window.__sk.routeStats(l), [...ids].slice(0, 500));
+      for (const sd of seeds) for (const id of (await p.evaluate(([a, b]) => window.__sk.routesNear(a, b, 10), [sd.lat, sd.lon])).slice(0, 80)) ids.add(id);
+      const st = await p.evaluate(l => window.__sk.routeStats(l), [...ids].slice(0, 1200));
       const tooHard = d => /^(D|TD|ED)/.test(d) || /^(S|SS|AS|EX)/.test(d);
-      const cand = [];
+      const cand = [], all = [];
       for (const r of st) {
-        if (!r.km || r.km < 2 || r.rrMax > 1 || r.good < .3 || tooHard(r.diff || '') || !r.url || /Keine Routeninfo/i.test(r.name) || !r.tgt) continue; // itinéraires complets du portail CAS seulement
+        if (!r.km || r.km < 2 || tooHard(r.diff || '') || !r.url || /Keine Routeninfo/i.test(r.name) || !r.tgt) continue; // itinéraires complets du portail CAS seulement
         const ctr = { lat: (r.bb[0] + r.bb[2]) / 2, lon: (r.bb[1] + r.bb[3]) / 2 };
         const sd = seeds.slice().sort((a, b) => km(a, ctr) - km(b, ctr))[0];
-        if ((r.expoMax || 0) > 2) continue; // terrain au-dessus trop chargé
-        cand.push({ ...r, ctr, total: r.score + .6 * sd.score - 1.5 * r.rrMax - 1.5 * Math.max(0, (r.expoMax || 0) - 1) - Math.min(1.5, (r.expo || 0) * 3), seed: sd }); // marge de risque sur les passages raides
+        const x = { ...r, ctr, total: r.score + .6 * sd.score - 1.5 * r.rrMax - 1.5 * Math.max(0, (r.expoMax || 0) - 1) - Math.min(1.5, (r.expo || 0) * 3), seed: sd }; // marge de risque sur les passages raides
+        const ko = r.rrMax > 1 || r.good < .3 || (r.expoMax || 0) > 2; // trop risqué, trop peu de bonne neige ou terrain au-dessus trop chargé
+        if (ko) x.total -= 3; else cand.push(x);
+        all.push(x); // liste complète, pour 5 itinéraires selon les critères de chacun, même moins bons
       }
       cand.sort((a, b) => b.total - a.total);
-      pool = cand.slice(0, 40);
+      all.sort((a, b) => b.total - a.total);
+      pool = all.slice(0, 300);
       for (const gap of [20, 10]) for (const r of cand) { if (routes.length >= 3) break; if (routes.includes(r) || routes.some(x => km(x.ctr, r.ctr) < gap)) continue; routes.push(r); }
       console.error(`jour +${off} itinéraires : ${st.length} notés, ${cand.length} retenus ; ${routes.map(r => r.name + ' (' + r.total.toFixed(2) + (r.expo > 0 ? ', expo ' + Math.round(r.expo * 1000) + ' m' : '') + ')').join(' | ')}`);
     }
