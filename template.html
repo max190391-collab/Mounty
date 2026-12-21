@@ -52,7 +52,11 @@ summary{cursor:pointer;font-weight:600}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin:-4px 0 12px;border-bottom:1px solid var(--line);position:sticky;top:-14px;background:var(--panel);padding-top:6px;z-index:2}
 .tabs button{border:0;border-radius:8px 8px 0 0;background:none;min-height:40px;padding:4px 10px;color:var(--mute);font-weight:600}
 .tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
-.pane[hidden]{display:none}
+.pane[hidden],.tabs button[hidden]{display:none}
+.closetab{float:right;min-height:30px;font-size:13px;padding:2px 8px;margin-left:8px}
+.rf{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:14px;margin:6px 0 10px;padding:8px;border:1px solid var(--line);border-radius:8px}
+.rf input{width:76px}
+.prof{width:100%;height:auto;display:block;margin:6px 0}
 .warn{background:#fff3cd;color:#5c4400;border-radius:8px;padding:6px 10px;font-size:13px;margin:8px 0}
 @media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:auto 62vh auto}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}}
 .hl-pulse{animation:hlp 1.2s ease-in-out infinite}
@@ -82,16 +86,19 @@ summary{cursor:pointer;font-weight:600}
 <div id="map" role="application" aria-label="Carte de skiabilité"></div>
 <aside id="side">
  <div class="tabs" role="tablist">
-  <button type="button" role="tab" data-tab="go" aria-selected="false">Où aller</button>
-  <button type="button" role="tab" data-tab="point" aria-selected="true">Point</button>
+  <button type="button" role="tab" data-tab="go" aria-selected="true">Où aller</button>
+  <button type="button" role="tab" data-tab="point" aria-selected="false" hidden>Conditions</button>
+  <button type="button" role="tab" data-tab="route" aria-selected="false" hidden>Itinéraire</button>
   <button type="button" role="tab" data-tab="best" aria-selected="false">Meilleurs secteurs</button>
-  <button type="button" role="tab" data-tab="cond" aria-selected="false">Conditions</button>
+  <button type="button" role="tab" data-tab="cond" aria-selected="false">Observations</button>
+  <button type="button" role="tab" data-tab="legend" aria-selected="false">Légende</button>
   <button type="button" role="tab" data-tab="guide" aria-selected="false">Mode d'emploi</button>
   <button type="button" role="tab" data-tab="method" aria-selected="false">Méthode</button>
  </div>
- <div class="pane" data-pane="go" hidden><div id="go"></div></div>
- <div class="pane" data-pane="point">
- <div id="legend" class="legend"></div>
+ <div class="pane" data-pane="go"><div id="go"></div></div>
+ <div class="pane" data-pane="legend" hidden><div id="legend" class="legend"></div></div>
+ <div class="pane" data-pane="route" hidden><div id="routeinfo"></div></div>
+ <div class="pane" data-pane="point" hidden>
  <div id="info"><h2>Cliquez sur la carte</h2><p class="small">Le détail d'un point s'affiche ici : neige attendue, hauteur estimée, danger, problèmes avalancheux, stations proches.</p></div>
  </div>
  <div class="pane" data-pane="best" hidden>
@@ -128,7 +135,8 @@ summary{cursor:pointer;font-weight:600}
    <li><b>Zoomez sur un massif.</b> À petite échelle, la carte montre le niveau de danger par région. L'analyse pente par pente apparaît à partir d'environ 1:50 000.</li>
    <li><b>Lisez la carte « Où skier ».</b> Le bleu foncé indique une excellente neige à risque accepté, le bleu clair une bonne neige, le beige une neige moyenne et le brun une neige médiocre. Les hachures rouges signalent un risque au-dessus de votre limite. Passez à « Type de neige » pour comprendre pourquoi.</li>
    <li><b>Ouvrez l'onglet « Meilleurs secteurs ».</b> Il classe les combinaisons région × exposition × altitude de la zone affichée. « Voir » centre la carte sur l'une d'elles.</li>
-   <li><b>Cliquez sur votre itinéraire</b>, pente par pente : la neige attendue, la hauteur estimée, le danger, les problèmes avalancheux et le calcul du risque. Puis vérifiez avec le bulletin complet et les webcams (onglet « Conditions »), et saisissez ce que vous observez.</li>
+   <li><b>Cliquez sur un itinéraire</b> (tirets violets) : l'onglet « Itinéraire » s'ouvre avec le dénivelé, le temps de montée, le profil coloré selon la neige, le danger et la météo en haut, les retours de terrain et la webcam la plus proche. Vos critères (D+, difficulté) filtrent les suggestions de « Où aller » et la liste de la zone.</li>
+   <li><b>Cliquez sur la carte</b>, pente par pente : l'onglet « Conditions » s'ouvre avec la neige attendue, la hauteur estimée, le danger, les problèmes avalancheux et le calcul du risque. Puis vérifiez avec le bulletin complet et les webcams (onglet « Observations »), et saisissez ce que vous observez.</li>
   </ol>
   <h2>Lire le risque résiduel (méthode de réduction de Munter)</h2>
   <p><b>RR = potentiel de danger ÷ (pente × exposition × groupe).</b> Un RR de 1 ou moins est le risque jugé acceptable par Munter. Plus le chiffre est bas, plus la marge est grande.</p>
@@ -179,6 +187,7 @@ const LVL_NAME = ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'];
 const LVL_COL = ['', '#ccff66', '#ffff00', '#ff9900', '#ff0000', '#9e0000'];
 const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const ASP_FR = {N: 'N', NE: 'NE', E: 'E', SE: 'SE', S: 'S', SW: 'SO', W: 'O', NW: 'NO'};
+const C2C_FR = {excellent: 'excellentes', good: 'bonnes', average: 'moyennes', poor: 'mauvaises', awful: 'exécrables'};
 const PROB_FR = {new_snow: 'Neige fraîche', wind_slab: 'Neige soufflée', persistent_weak_layers: 'Neige ancienne', wet_snow: 'Neige mouillée', gliding_snow: 'Avalanches de glissement', favourable_situation: 'Situation favorable', no_distinct_avalanche_problem: 'Pas de problème marqué', cornices: 'Corniches'};
 const RISK_COL = [[46, 158, 79], [242, 194, 48], [238, 122, 29], [211, 47, 47]];
 const RISK_TXT = ['Très faible (RR ≤ 0,5)', 'Acceptable (RR ≤ 1)', 'Limite (RR ≤ 1,5)', 'Trop élevé (RR > 1,5)'];
@@ -800,10 +809,10 @@ async function terrainAbove(la, lo, z, f) {
 }
 async function scoreRoute(r) {
  if (r.key === S.renderKey) return r.segs;
- const segs = [], expoSegs = []; let good = 0, mid = 0, bad = 0, total = 0, rrMax = 0, zMax = 0, worst = null, expo = 0, expoMax = 0, expoAt = null;
+ const segs = [], expoSegs = []; let good = 0, mid = 0, bad = 0, total = 0, rrMax = 0, zMax = 0, worst = null, expo = 0, expoMax = 0, expoAt = null, zMin = 1e9; const prof = [];
  const cands = S.features.filter(f => !(f.bb[2] < r.bb[1] || f.bb[0] > r.bb[3] || f.bb[3] < r.bb[0] || f.bb[1] > r.bb[2]));
  for (const l of r.lines) {
-  let prev = null;
+  let prev = null, cum = 0; const pl = []; prof.push(pl);
   for (let k = 0; k + 2 < l.length + 1 && k < l.length; k += 2) {
    const p = [l[k], l[k + 1]];
    if (prev) {
@@ -815,15 +824,16 @@ async function scoreRoute(r) {
      try {
       const [zz, sl, as] = await demAt(m[0], m[1]);
       const res = evaluate(m[0], m[1], zz, Math.max(sl, 5), as, findRegion(m[1], m[0], cands));
-      zMax = Math.max(zMax, zz);
+      zMax = Math.max(zMax, zz); zMin = Math.min(zMin, zz); pl.push([cum + len / 2, Math.round(zz), col, 0]);
       if (res.type === 'none' || res.type === 'thin') { col = '#8d8f94'; bad += len; }
       else if (res.mu.rr > RR_MAX[S.tol]) { col = '#c8371e'; bad += len; }
       else { col = rgb(QCOL(res.q)); if (res.q >= 2) good += len; else if (res.q >= 1.25) mid += len; else bad += len; }
       if (sl >= 25) rrMax = Math.max(rrMax, res.mu.rr);
+      pl[pl.length - 1][2] = col;
       if (!worst || res.q < worst.q) worst = res;
-      if (zz >= 1200) { const ta = await terrainAbove(m[0], m[1], zz, findRegion(m[1], m[0], cands)); if (ta && ta.rr > RR_MAX[S.tol]) { expo += len; expoSegs.push([a, b]); if (ta.rr > expoMax) { expoMax = ta.rr; expoAt = {...ta, zt: Math.round(zz)}; } } }
+      if (zz >= 1200) { const ta = await terrainAbove(m[0], m[1], zz, findRegion(m[1], m[0], cands)); if (ta && ta.rr > RR_MAX[S.tol]) { expo += len; expoSegs.push([a, b]); pl[pl.length - 1][3] = 1; if (ta.rr > expoMax) { expoMax = ta.rr; expoAt = {...ta, zt: Math.round(zz)}; } } }
      } catch (e) {}
-     total += len;
+     total += len; cum += len;
      const last = segs[segs.length - 1];
      const lp = last && last.pts[last.pts.length - 1];
      if (last && last.col === col && lp[0] === a[0] && lp[1] === a[1]) last.pts.push(b); else segs.push({col, pts: [a, b]});
@@ -832,8 +842,9 @@ async function scoreRoute(r) {
    prev = p;
   }
  }
- r.expoSegs = expoSegs;
- r.stats = {expo, expoMax, expoAt, good: total ? good / total : 0, mid: total ? mid / total : 0, bad: total ? bad / total : 0, rrMax, zMax: Math.round(zMax), km: total, worst: worst ? ST[worst.type].t : ''};
+ r.expoSegs = expoSegs; r.prof = prof;
+ const topZ = Math.max(zMax, r.talt || 0), main = prof.reduce((m, x) => x.length > m.length ? x : m, []);
+ r.stats = {zMin: zMin < 1e9 ? Math.round(zMin) : null, dplus: zMin < 1e9 ? Math.round(topZ - zMin) : null, len: main.length ? +main[main.length - 1][0].toFixed(1) : 0, expo, expoMax, expoAt, good: total ? good / total : 0, mid: total ? mid / total : 0, bad: total ? bad / total : 0, rrMax, zMax: Math.round(zMax), km: total, worst: worst ? ST[worst.type].t : ''};
  r.score = r.stats.good * 3 + r.stats.mid - r.stats.bad * 2 - Math.max(0, rrMax - RR_MAX[S.tol]) * 2 - Math.min(2, expo * 3);
  r.key = S.renderKey; r.segs = segs; return segs;
 }
@@ -842,7 +853,7 @@ map.createPane('hl'); map.getPane('hl').style.zIndex = 640; map.getPane('hl').st
 const hlLayer = L.layerGroup().addTo(map);
 function clearHL() { hlLayer.clearLayers(); }
 map.on('popupopen', clearHL);
-function hlRoute(r) {
+function hlRoute(r, noFit) {
  clearHL();
  for (const l of r.lines) {
   const pts = []; for (let k = 0; k < l.length; k += 2) pts.push([l[k], l[k + 1]]);
@@ -851,7 +862,7 @@ function hlRoute(r) {
  }
  const l0 = r.lines[0];
  if (l0) L.circleMarker([l0[0], l0[1]], {pane: 'hl', radius: 7, color: '#fff', weight: 3, fillColor: '#e600ac', fillOpacity: 1, interactive: false}).bindTooltip(`${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}`, {permanent: true, direction: 'top', offset: [0, -8], className: 'hl-tip'}).addTo(hlLayer);
- map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14, padding: [30, 30]});
+ if (!noFit) map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14, padding: [30, 30]});
 }
 function hlSector(lat, lon, label, pts) {
  clearHL();
@@ -872,7 +883,7 @@ function drawRouteLine(r, pop) {
  for (const l of r.lines) {
   const pts = []; for (let k = 0; k < l.length; k += 2) pts.push([l[k], l[k + 1]]);
   L.polyline(pts, {renderer: routeRenderer, color: '#fff', weight: 6, opacity: .9, interactive: false}).addTo(routeLayer);
-  L.polyline(pts, {renderer: routeRenderer, color: '#7b2cbf', weight: 3, opacity: 1, dashArray: '9 5'}).bindPopup(() => pop(r)).addTo(routeLayer);
+  L.polyline(pts, {renderer: routeRenderer, color: '#7b2cbf', weight: 3, opacity: 1, dashArray: '9 5', bubblingMouseEvents: false}).on('click', () => openRoute(r, true)).addTo(routeLayer);
  }
 }
 async function drawRoutes() {
@@ -895,12 +906,12 @@ async function drawRoutes() {
   for (const r of vis) drawRouteLine(r, pop);
   for (const r of vis) await scoreRoute(r);
   for (const r of vis) for (const [a, b] of r.expoSegs || []) L.polyline([a, b], {renderer: routeRenderer, color: '#ff8c00', weight: 5, opacity: 1, interactive: false}).addTo(routeLayer);
-  const top = vis.filter(r => r.stats && r.stats.km > .5 && r.url && !/Keine Routeninfo/i.test(r.name || '')).sort((a, c) => c.score - a.score).slice(0, 10);
+  const top = vis.filter(r => r.stats && r.stats.km > .5 && r.url && !/Keine Routeninfo/i.test(r.name || '') && rfOk(r.diff, r.stats.dplus, r.name)).sort((a, c) => c.score - a.score).slice(0, 10);
   S.topRoutes = top;
-  $('routelist').innerHTML = top.length ? top.map((r, n) => `<div class="top"><span><b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}` : ''} · ${esc(r.diff || '–')}<br><span class="small">${Math.round(r.stats.good * 100)} % bonne neige · ${Math.round(r.stats.mid * 100)} % moyenne · ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée · RR max ${fmtRR(r.stats.rrMax)}${r.stats.expo > 0 ? ` · <b style="color:#c25e00">terrain au-dessus sur ${Math.round(r.stats.expo * 1000)} m</b>` : ''}</span></span><button type="button" data-r="${n}">Voir</button></div>`).join('') : '<p class="small">Aucun itinéraire dans cette zone.</p>';
+  $('routelist').innerHTML = top.length ? top.map((r, n) => `<div class="top"><span><b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}` : ''} · ${esc(r.diff || '–')}${r.stats.dplus != null ? ` · ≈ ${r.stats.dplus} m ${isDesc(r.name) ? 'de descente' : 'D+'}` : ''}<br><span class="small">${Math.round(r.stats.good * 100)} % bonne neige · ${Math.round(r.stats.mid * 100)} % moyenne · ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée · RR max ${fmtRR(r.stats.rrMax)}${r.stats.expo > 0 ? ` · <b style="color:#c25e00">terrain au-dessus sur ${Math.round(r.stats.expo * 1000)} m</b>` : ''}</span></span><button type="button" data-r="${n}">Voir</button></div>`).join('') : '<p class="small">Aucun itinéraire dans cette zone.</p>';
  }, 250);
 }
-$('routelist').addEventListener('click', ev => { const b = ev.target.closest('button[data-r]'); if (!b) return; const r = S.topRoutes[+b.dataset.r]; hlRoute(r); });
+$('routelist').addEventListener('click', ev => { const b = ev.target.closest('button[data-r]'); if (!b) return; const r = S.topRoutes[+b.dataset.r]; openRoute(r); });
 const routeBtn = L.control({position: 'topleft'});
 routeBtn.onAdd = () => {
  const b = L.DomUtil.create('button'); b.type = 'button'; b.id = 'routebtn';
@@ -1008,29 +1019,98 @@ function showTab(t) {
  if (t === 'cond') drawWxTable();
  if (t === 'best' && !S.hist) runBest();
 }
+function revealTab(t, on) { const b = document.querySelector(`.tabs button[data-tab="${t}"]`); if (b) b.hidden = !on; }
+function closeTab(t) { revealTab(t, false); if (t === 'point' && marker) { marker.remove(); marker = null; } if (t === 'route') clearHL(); showTab('go'); }
+// ================= Onglet Itinéraire : conditions et aperçu de la sortie =================
+const DIFF_ORD = ['F', 'F+', 'PD-', 'PD', 'PD+', 'AD-', 'AD', 'AD+', 'D-', 'D', 'D+', 'TD-', 'TD'];
+let RF = {dmin: null, dmax: null, diff: 'AD+'};
+try { RF = {...RF, ...JSON.parse(localStorage.getItem('skicondis-rf') || '{}')}; } catch (e) {}
+const isDesc = n => /^Abfahrt/i.test(n || ''); // tracé de descente seule (depuis un sommet ou une remontée)
+function rfOk(diff, dplus, name) {
+ if ((RF.dmin != null || RF.dmax != null) && isDesc(name)) return false;
+ if (diff && DIFF_ORD.indexOf(diff) > DIFF_ORD.indexOf(RF.diff)) return false;
+ if (dplus != null && RF.dmin != null && dplus < RF.dmin) return false;
+ if (dplus != null && RF.dmax != null && dplus > RF.dmax) return false;
+ return true;
+}
+const rfHtml = () => `<div class="rf"><b>Mes critères</b><label>D+ de <input class="rfi" data-k="dmin" type="number" step="100" min="0" placeholder="min" value="${RF.dmin ?? ''}"></label><label>à <input class="rfi" data-k="dmax" type="number" step="100" min="0" placeholder="max" value="${RF.dmax ?? ''}"> m</label><label>difficulté max <select class="rfi" data-k="diff">${['F', 'F+', 'PD-', 'PD', 'PD+', 'AD-', 'AD', 'AD+'].map(d => `<option${d === RF.diff ? ' selected' : ''}>${d}</option>`).join('')}</select></label></div>`;
+document.addEventListener('change', ev => { const i = ev.target.closest('.rfi'); if (!i) return; const v = i.value; RF[i.dataset.k] = i.dataset.k === 'diff' ? v : (v === '' ? null : +v); try { localStorage.setItem('skicondis-rf', JSON.stringify(RF)); } catch (e) {} goHtml(); drawRoutes(); });
+function profSvg(r) {
+ const main = (r.prof || []).reduce((m, x) => x.length > m.length ? x : m, []);
+ if (main.length < 2) return '';
+ // sens montée : du point bas vers le sommet
+ let P = main; if (P[0][1] > P[P.length - 1][1]) { const L0 = P[P.length - 1][0]; P = P.slice().reverse().map(([d, z, c, e]) => [L0 - d, z, c, e]); }
+ const W = 320, H = 120, x0 = 34, y1 = 104, D = P[P.length - 1][0] || 1, zs = P.map(p => p[1]), lo = Math.floor(Math.min(...zs) / 100) * 100, hi = Math.ceil(Math.max(...zs) / 100) * 100 || lo + 100;
+ const X = d => x0 + d / D * (W - x0 - 6), Y = z => y1 - (z - lo) / (hi - lo || 1) * (y1 - 8);
+ let seg = '';
+ for (let i = 1; i < P.length; i++) { const [d0, z0] = P[i - 1], [d1, z1, c, e] = P[i]; seg += `<polygon points="${X(d0)},${y1} ${X(d0)},${Y(z0)} ${X(d1)},${Y(z1)} ${X(d1)},${y1}" fill="${c}" opacity=".85"/>`; if (e) seg += `<line x1="${X(d0)}" y1="${Y(z0) - 3}" x2="${X(d1)}" y2="${Y(z1) - 3}" stroke="#ff8c00" stroke-width="4"/>`; }
+ return `<svg class="prof" viewBox="0 0 ${W} ${H}" role="img" aria-label="Profil de l'itinéraire, coloré selon la neige"><rect x="${x0}" y="8" width="${W - x0 - 6}" height="${y1 - 8}" fill="none" stroke="var(--line)"/>${seg}<polyline points="${P.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><text x="${x0 - 3}" y="12" font-size="10" text-anchor="end" fill="var(--mute)">${hi}</text><text x="${x0 - 3}" y="${y1}" font-size="10" text-anchor="end" fill="var(--mute)">${lo}</text><text x="${W - 6}" y="${H - 2}" font-size="10" text-anchor="end" fill="var(--mute)">${D.toFixed(1)} km</text><text x="${x0}" y="${H - 2}" font-size="10" fill="var(--mute)">départ</text></svg>`;
+}
+async function openRoute(r, noFit) {
+ S.curRoute = r; hlRoute(r, noFit); revealTab('route', true); showTab('route');
+ const el = $('routeinfo'); el.innerHTML = `<h2>${esc(r.tgt || r.name)}</h2><p class="small">Analyse du tracé…</p>`;
+ S.renderKey = [S.mode, S.tol, S.period, S.group, S.dayOff, S.obsN, S.obsS, S.pub].join('|');
+ try { await scoreRoute(r); } catch (e) {}
+ if (S.curRoute !== r) return;
+ const st = r.stats || {}, main = (r.prof || []).reduce((m, x) => x.length > m.length ? x : m, []);
+ // point le plus haut du tracé (pour les conditions au sommet)
+ let ptTop = null;
+ for (const l of r.lines) for (let k = 0; k < l.length; k += 2) { const z = (await demAt(l[k], l[k + 1]).catch(() => [0]))[0]; if (!ptTop || z > ptTop[2]) ptTop = [l[k], l[k + 1], z]; }
+ const si = ptTop ? sectorInfo(ptTop[0], ptTop[1], Math.round(ptTop[2]), 'N') : null;
+ const f = ptTop ? findRegion(ptTop[1], ptTop[0], S.features) : null, dd = f ? dangerAt(f, ptTop[2], 'N') : null;
+ const probs = f ? (f.properties.avalancheProblems || []).filter(a => !['favourable_situation', 'no_distinct_avalanche_problem'].includes(a.problemType)) : [];
+ const h = x => x == null ? '–' : (Math.floor(x) + ' h ' + String(Math.round((x % 1) * 60)).padStart(2, '0'));
+ const t4 = st.dplus != null ? st.dplus / 400 + (st.len || 0) / 2 / 4 : null, t6 = st.dplus != null ? st.dplus / 600 + (st.len || 0) / 2 / 6 : null;
+ const cam = (SNOW?.cams || []).map(c => [kmDist(ptTop?.[0] ?? r.bb[0], ptTop?.[1] ?? r.bb[1], c[2], c[3]), c]).sort((a, b) => a[0] - b[0])[0];
+ const ev = si?.evo, evTxt = o => o ? `vent ${o.w} km/h (rafales ${o.g}), 0 °C vers ${o.f} m, nuages ${o.c} %${o.p >= .5 ? `, précipitations ${o.p} mm${o.rain ? ' (pluie)' : ''}` : ''}` : '–';
+ el.innerHTML = `<button type="button" class="closetab" data-close="route">Fermer</button><h2>${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}</h2>
+  <p class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">fiche du CAS</a>` : ''}</p>
+  <div class="kv"><b>Dénivelé</b><span>${st.dplus != null ? (isDesc(r.name) ? `≈ ${st.dplus} m de descente (tracé de descente seule, jusque vers ${st.zMin} m)` : `≈ ${st.dplus} m (départ du tracé vers ${st.zMin} m)`) : '–'}</span>
+  <b>Longueur</b><span>${st.len ? `≈ ${st.len} km (aller)` : '–'}</span>
+  <b>Montée</b><span>${isDesc(r.name) ? 'tracé de descente' : t4 != null ? `≈ ${h(t4)} à 400 m/h · ${h(t6)} à 600 m/h` : '–'}</span>
+  <b>Neige</b><span>${st.km ? `${Math.round(st.good * 100)} % bonne · ${Math.round(st.mid * 100)} % moyenne · ${Math.round(st.bad * 100)} % médiocre, sans neige ou trop risquée` : '–'}</span>
+  <b>Risque</b><span>${st.km ? `RR max ${fmtRR(st.rrMax)} sur les passages ≥ 25° (limite ${fmtRR(RR_MAX[S.tol])})` : '–'}</span>
+  ${st.expo > 0 ? `<b>Au-dessus</b><span style="color:#c25e00"><b>${Math.round(st.expo * 1000)} m exposés</b> : pente de ${st.expoAt.sl}° vers ${st.expoAt.z} m, RR ${fmtRR(st.expoMax)}. ${esc(st.expoAt.why || '')}</span>` : ''}</div>
+  <h3 style="margin:12px 0 0">Profil</h3>${profSvg(r)}<p class="small" style="margin:0">Couleur = qualité de neige ou risque le long de la montée (comme sur la carte) ; trait orange = terrain dangereux au-dessus. Relief lissé à environ 30 m.</p>
+  ${ptTop ? `<h3 style="margin:12px 0 2px">En haut (${Math.round(ptTop[2])} m)</h3><div class="kv"><b>Danger</b><span>${dd?.lvl ? `<span class="lvl" style="background:${LVL_COL[dd.lvl]}">${dd.lvl}${dd.sub === 'plus' ? '+' : dd.sub === 'minus' ? '−' : ''}</span> ${LVL_NAME[dd.lvl]}` : '–'}</span>
+  <b>Problèmes</b><span>${probs.length ? probs.map(a => esc(PROB_FR[a.problemType] || a.problemType) + (a.aspects?.length ? ` (${a.aspects.map(x => ASP_FR[x] || x).join(' ')})` : '')).join(' · ') : '–'}</span>
+  <b>Neige fraîche</b><span>${si ? `${si.fresh} cm en 72 h${si.fut ? `, ${si.fut} cm prévus` : ''} (hauteur critique ≈ ${si.crit.cm} cm)` : '–'}</span>
+  <b>Matin</b><span>${evTxt(ev?.am)}</span><b>Après-midi</b><span>${evTxt(ev?.pm)}</span></div>` : ''}
+  ${si?.c2c?.length ? `<h3 style="margin:12px 0 2px">Retours de terrain à moins de 15 km</h3><ul class="small">${si.c2c.map(o => `<li>${esc(o.title)} · ${esc(o.when)} · ${o.km} km${o.cond ? ` · conditions ${esc(C2C_FR[o.cond] || o.cond)}` : ''}${o.snowQ ? ` · neige ${esc(C2C_FR[o.snowQ] || o.snowQ)}` : ''}</li>`).join('')}</ul>` : ''}
+  ${si?.obs ? `<p class="small"><b>Webcams du jour (${esc(si.obs.name)}) :</b> ${esc(si.obs.note)}</p>` : ''}
+  ${cam && cam[0] <= 20 ? `<h3 style="margin:12px 0 2px">Webcam la plus proche</h3><a href="${esc(cam[1][5])}" target="_blank" rel="noopener"><img src="https://backend.roundshot.com/cams/${encodeURIComponent(cam[1][0])}/thumbnail" alt="Webcam ${esc(cam[1][1])}" style="width:100%;border-radius:6px" loading="lazy"></a><p class="small" style="margin:0">${esc(cam[1][1])} (${cam[1][4]} m, ${cam[0].toFixed(0)} km)</p>` : ''}
+  <p class="small">Tracé © swisstopo / CAS. Estimation automatique : vérifiez le bulletin, la météo et le terrain.</p>`;
+}
 // ================= Où aller : résumé calculé à chaque mise à jour du site =================
+// 3 itinéraires selon vos critères, pris dans la liste calculée (à 20 km au moins les uns des autres, ou 10 km faute de mieux)
+function pickRoutes(d) {
+ if (!d.pool) return d.routes || [];
+ const ok = d.pool.filter(r => rfOk(r.diff, r.dplus, r.name)), out = [], ctr = r => [(r.bb[0] + r.bb[2]) / 2, (r.bb[1] + r.bb[3]) / 2];
+ for (const gap of [20, 10]) for (const r of ok) { if (out.length >= 3) break; if (out.includes(r) || out.some(x => kmDist(...ctr(x), ...ctr(r)) < gap)) continue; out.push(r); }
+ return out;
+}
 function goHtml() {
- const el = $('go');
+ const el = $('go'); S.goRoutes = [];
  if (!SUMMARY?.days?.length) { el.innerHTML = '<h2>Où aller</h2><p class="small">Le résumé est calculé à chaque mise à jour du site en ligne. Ici, utilisez l\'onglet « Meilleurs secteurs » sur la zone affichée.</p>'; return; }
  const age = (Date.now() - new Date(SUMMARY.built)) / 36e5;
  const famCol = t => rgb(FAM[FAM_OF[t]]?.c || [200, 200, 200]);
- el.innerHTML = `<h2>Où aller</h2><p class="small">Mis à jour le ${esc(fmtT(SUMMARY.built))}${age > 30 ? ` <b style="color:var(--acc)">(il y a ${Math.round(age)} h)</b>` : ''}. Trois secteurs distincts pour toute la Suisse (${esc(SUMMARY.settings)}), choisis selon la neige de base mesurée, l'engagement, la météo de la journée et l'évolution matin / après-midi. Ce sont des pistes de réflexion : vérifiez le bulletin, la météo et le terrain.</p>
+ el.innerHTML = `<h2>Où aller</h2><p class="small">Mis à jour le ${esc(fmtT(SUMMARY.built))}${age > 30 ? ` <b style="color:var(--acc)">(il y a ${Math.round(age)} h)</b>` : ''}. Trois secteurs distincts pour toute la Suisse (${esc(SUMMARY.settings)}), choisis selon la neige de base mesurée, l'engagement, la météo de la journée et l'évolution matin / après-midi. Ce sont des pistes de réflexion : vérifiez le bulletin, la météo et le terrain.</p>${rfHtml()}
  ${SUMMARY.days.map((d, k) => `<h3 style="margin:16px 0 2px">${esc(d.label)}</h3><p class="small" style="margin:0 0 6px">${esc(d.note)}</p>${(d.picks || []).length ? d.picks.map((o, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b><span class="q" style="background:${famCol(o.type)}"></span>${n + 1}. ${esc(o.region)}</b><button type="button" data-d="${k}" data-n="${n}">Voir</button></div>
   <span class="small">Versants ${esc(o.aspFr)}, ${o.z0}–${o.z0 + 300} m</span>
   <p class="small" style="margin:4px 0 0"><b>Pourquoi :</b> ${esc(o.why.join(' · '))}</p>
   ${o.cam ? `<p class="small" style="margin:2px 0 0"><b>Webcam :</b> ${esc(o.cam)}</p>` : ''}
   ${o.timing ? `<p class="small" style="margin:2px 0 0"><b>Horaire :</b> ${esc(o.timing)}</p>` : ''}
   ${o.warn.length ? `<p class="small" style="margin:2px 0 0;color:var(--acc)"><b>Attention :</b> ${esc(o.warn.join(' · '))}</p>` : ''}</div>`).join('') : '<p>Aucun secteur ne réunit assez de neige, un risque acceptable et une météo correcte. Journée à éviter ou à garder pour une sortie très douce.</p>'}
- ${(d.routes || []).length ? `<h4 style="margin:10px 0 2px">Itinéraires suggérés</h4>${d.routes.map((r, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b>${n + 1}. ${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}</b><button type="button" data-d="${k}" data-rt="${n}">Voir</button></div>
-  <span class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')} · ${esc(r.region)}</span>
+ ${(S.goRoutes[k] = pickRoutes(d)).length ? `<h4 style="margin:10px 0 2px">Itinéraires suggérés</h4>${S.goRoutes[k].map((r, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b>${n + 1}. ${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}</b><button type="button" data-d="${k}" data-rt="${n}">Voir</button></div>
+  <span class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')}${r.dplus != null ? ` · ≈ ${r.dplus} m ${isDesc(r.name) ? 'de descente' : 'D+'}` : ''} · ${esc(r.region)}</span>
   <p class="small" style="margin:4px 0 0"><b>Le long du tracé :</b> ${r.good} % bonne neige, ${r.mid} % moyenne, ${r.bad} % médiocre ou sans neige · risque max RR ${fmtRR(r.rrMax)} sur les passages raides${r.expo > 0 ? ` · <b style="color:#c25e00">exposé au terrain au-dessus sur ${r.expo} m</b> (RR ${fmtRR(r.expoMax)})` : ''}</p>
   ${r.timing ? `<p class="small" style="margin:2px 0 0"><b>Horaire :</b> ${esc(r.timing)}</p>` : ''}
   ${r.warn.length ? `<p class="small" style="margin:2px 0 0;color:var(--acc)"><b>Attention :</b> ${esc(r.warn.join(' · '))}</p>` : ''}
-  ${r.url ? `<p class="small" style="margin:2px 0 0"><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche du CAS</a></p>` : ''}</div>`).join('')}` : ''}
+  ${r.url ? `<p class="small" style="margin:2px 0 0"><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche du CAS</a></p>` : ''}</div>`).join('')}` : (d.pool ? '<p class="small">Aucun itinéraire suggéré ne correspond à vos critères ce jour-là.</p>' : '')}
  ${d.elsewhere ? `<p class="small">${esc(d.elsewhere)}</p>` : ''}`).join('')}
  ${SNOW?.obs?.summary ? `<h3 style="margin:16px 0 2px">Webcams</h3><p class="small">${esc(SNOW.obs.summary)}</p>` : ''}`;
 }
-$('go').addEventListener('click', ev => { const br = ev.target.closest('button[data-rt]'); if (br) { const d = +br.dataset.d, r = SUMMARY.days[d].routes[+br.dataset.rt]; if (S.dayOff !== d) setDay(d); if (!showRoutes) { showRoutes = true; try { localStorage.setItem('skicondis-routes', '1'); } catch (e) {} routeLabel(); } routeFor(r).then(x => x ? hlRoute(x) : map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14})); return; }
+$('go').addEventListener('click', ev => { const br = ev.target.closest('button[data-rt]'); if (br) { const d = +br.dataset.d, r = S.goRoutes[d][+br.dataset.rt]; if (S.dayOff !== d) setDay(d); if (!showRoutes) { showRoutes = true; try { localStorage.setItem('skicondis-routes', '1'); } catch (e) {} routeLabel(); } routeFor(r).then(x => x ? openRoute(x) : map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14})); return; }
  const b = ev.target.closest('button[data-n]'); if (!b) return; const d = +b.dataset.d, o = SUMMARY.days[d].picks[+b.dataset.n]; if (S.dayOff !== d) setDay(d); hlSector(o.lat, o.lon, sectorLabel(o), o.pts); });
 // Détail d'un secteur pour le résumé : neige de base mesurée, neige à venir, météo du jour
 function sectorInfo(lat, lon, z, asp) {
@@ -1104,7 +1184,6 @@ function drawStations() {
  camLayer.clearLayers();
  const camIcon = col => L.divIcon({className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="1" y="5" width="16" height="14" rx="3" fill="${col}" fill-opacity=".9" stroke="#fff" stroke-width="1"/><path d="M17 10 L23 6 V18 L17 14Z" fill="${col}" fill-opacity=".9"/><circle cx="9" cy="12" r="3.5" fill="#fff"/></svg>`});
  fieldLayer.clearLayers();
- const C2C_FR = {excellent: 'excellentes', good: 'bonnes', average: 'moyennes', poor: 'mauvaises', awful: 'exécrables'};
  const C2C_COL = {excellent: '#1d4ed8', good: '#3b9ee6', average: '#c8b68c', poor: '#a0522d', awful: '#7f1d1d'};
  const GL_FR = {good: 'bien bouché', possible: 'passable', difficult: 'difficile', impossible: 'impraticable'};
  const AV_FR = {danger_sign: 'signes d\'instabilité', recent_avalanche: 'avalanches récentes', natural_avalanche: 'avalanche spontanée', accidental_avalanche: 'avalanche déclenchée'};
@@ -1156,7 +1235,7 @@ function drawWxTable() {
 async function pointInfo(ll) {
  const z = 13, n = 2 ** z, fx = lon2tile(ll.lng, z), fy = lat2tile(ll.lat, z);
  const x = Math.floor(fx), y = Math.floor(fy), i = Math.floor((fx - x) * 256), j = Math.floor((fy - y) * 256);
- let e; try { e = await loadDem(z, x, y); } catch (err) { $('info').innerHTML = '<h2>Point</h2><p>Relief indisponible ici.</p>'; return; }
+ let e; try { e = await loadDem(z, x, y); } catch (err) { $('info').innerHTML = '<button type="button" class="closetab" data-close="point">Fermer</button><h2>Conditions</h2><p>Relief indisponible ici.</p>'; return; }
  const cell = 40075016.7 * Math.cos(ll.lat * Math.PI / 180) / (256 * n);
  const [s, a] = slopeAspect(e, i, j, cell), elev = Math.round(e[j * 256 + i]);
  const f = findRegion(ll.lng, ll.lat, S.features);
@@ -1169,7 +1248,7 @@ async function pointInfo(ll) {
  if (s < 25) reasons.push('Pente douce : vérifiez les pentes raides au-dessus (zone de dépôt).');
  const near = (SNOW?.stations || []).filter(x => x.hs != null).map(x => [kmDist(ll.lat, ll.lng, x.lat, x.lon), x]).sort((a, b) => a[0] - b[0]).slice(0, 3);
  const inMargin = r.mu.rr <= RR_MAX[S.tol];
- $('info').innerHTML = `<h2>Point ${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}</h2>
+ $('info').innerHTML = `<button type="button" class="closetab" data-close="point">Fermer</button><h2>Conditions au point ${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}</h2>
   <div class="verdict" style="background:${rgb(FAM[FAM_OF[r.type]].c)};color:${['thin', 'spring'].includes(FAM_OF[r.type]) ? '#111' : '#fff'}">${esc(FAM[FAM_OF[r.type]].t)} : ${esc(st.t.toLowerCase())}</div>
   <p class="small">${esc(st.d)}</p>
   <div class="verdict" style="background:${rgb(RISK_COL[r.risk])};color:${r.risk === 1 ? '#111' : '#fff'}">Risque résiduel ${fmtRR(r.mu.rr)} : ${esc(RISK_TXT[r.risk].split(' (')[0].toLowerCase())} ${inMargin ? '· sous votre limite' : '· au-dessus de votre limite'}</div>
@@ -1192,7 +1271,8 @@ async function pointInfo(ll) {
  if (window.innerWidth <= 900) $('info').scrollIntoView({behavior: 'smooth'});
 }
 let marker = null;
-map.on('click', ev => { clearHL(); if (marker) marker.remove(); marker = L.circleMarker(ev.latlng, {radius: 6, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(map); pointInfo(ev.latlng); });
+map.on('click', ev => { clearHL(); revealTab('route', false); if (marker) marker.remove(); marker = L.circleMarker(ev.latlng, {radius: 6, color: '#111', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(map); revealTab('point', true); showTab('point'); pointInfo(ev.latlng); });
+document.querySelector('aside').addEventListener('click', ev => { const b = ev.target.closest('button[data-close]'); if (b) closeTab(b.dataset.close); });
 
 // ================= Controls =================
 function readCtl() {
@@ -1216,7 +1296,7 @@ function statusLine() {
 }
 async function init() {
  readCtl(); legend(); S.dayOff = +$('dayoff').value;
- S.grid = buildSnowGrid(); drawStations(); goHtml(); if (SUMMARY?.days?.length && !S.started) showTab('go'); S.started = true;
+ S.grid = buildSnowGrid(); drawStations(); goHtml(); if (!S.started) showTab(SUMMARY?.days?.length ? 'go' : 'legend'); S.started = true;
  $('obsview').innerHTML = obsHtml();
  setStatus('Chargement du bulletin SLF…');
  try { await loadBulletin(); } catch (e) { setStatus('Bulletin SLF indisponible (' + e.message + '). Réessayez avec Actualiser.'); return; }
