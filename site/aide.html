@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mounty · Aide</title><meta name="description" content="Mode d’emploi de Mounty, la carte de la bonne neige et du risque d’avalanche en Suisse.">
+<link rel="icon" href="brand/mounty-badge.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css"></head>
+<body><div class="topbar"><a class="brand" href="index.html"><img src="brand/mounty-badge.svg" alt=""><span>Moun<b>ty</b></span></a><nav class="site" aria-label="Pages"><a href="index.html">Accueil</a><a href="carte.html" class="cta">Carte</a><a href="aide.html" aria-current="page">Aide</a><a href="methode.html">Méthode</a></nav></div>
+<main><h1>Aide</h1>
+  <img style="float:right;width:130px;margin:0 0 10px 16px" src="brand/mounty.svg" alt="Mounty, le chamois skieur"><h2>Utiliser Mounty en 5 étapes</h2>
+  <ol>
+   <li><b>Règle tes paramètres</b> en haut : le risque accepté (RR ≤ 1 est le standard de Munter), ton groupe, et le moment (matin ou après-midi, qui change la neige de printemps et le réchauffement).</li>
+   <li><b>Zoome sur un massif.</b> À petite échelle, la carte montre le niveau de danger par région. L'analyse pente par pente apparaît à partir d'environ 1:50 000.</li>
+   <li><b>Lis la carte « Où skier ».</b> Le bleu foncé indique une excellente neige à risque accepté, le bleu clair une bonne neige, le beige une neige moyenne et le brun une neige médiocre. Les hachures rouges signalent un risque au-dessus de ta limite. Passez à « Type de neige » pour comprendre pourquoi.</li>
+   <li><b>Ouvre l'onglet « Secteurs ».</b> Il classe les combinaisons région × exposition × altitude de la zone affichée. « Voir » centre la carte sur l'une d'elles.</li>
+   <li><b>Clique sur un itinéraire</b> (tirets violets) : l'onglet « Sortie » s'ouvre avec le dénivelé, le temps de montée, le profil coloré selon la neige, le danger et la météo en haut, les retours de terrain et la webcam la plus proche. Tes critères (D+, difficulté) filtrent les suggestions de « Où aller » et l'onglet « Itinéraires ».</li>
+   <li><b>Clique sur la carte</b>, pente par pente : l'onglet « Conditions » s'ouvre avec la neige attendue, la hauteur estimée, le danger, les problèmes avalancheux et le calcul du risque. Puis vérifie avec le bulletin complet et les webcams (onglet « Observations »), et saisis ce que tu observes.</li>
+  </ol>
+  <h2>Lire le risque résiduel (méthode de réduction de Munter)</h2>
+  <p><b>RR = potentiel de danger ÷ (pente × exposition × groupe).</b> Un RR de 1 ou moins est le risque jugé acceptable par Munter. Plus le chiffre est bas, plus la marge est grande.</p>
+  <div class="scroll"><table>
+   <thead><tr><th>Élément</th><th>Valeur</th></tr></thead>
+   <tbody>
+    <tr><td>Potentiel de danger</td><td>Niveau 1 : 2 · niveau 2 : 4 · niveau 3 : 8 · niveau 4 : 16. Sous-niveau + : ×1,4, sous-niveau − : ×0,75. +50 % si la météo ajoute une surcharge que le bulletin ne mentionne pas (vent, neige fraîche, réchauffement).</td></tr>
+    <tr><td>Pente (partie la plus raide)</td><td>Moins de 30° : 6 · 30 à 34° : 4 · 35 à 39° : 2 · 40° et plus : 1</td></tr>
+    <tr><td>Exposition</td><td>Hors des zones critiques du bulletin (expositions et altitudes) : 4. Sinon : versant sud 3, est ou ouest 2, nord 1.</td></tr>
+    <tr><td>Groupe</td><td>À deux espacés : 3 · à deux : 2 · groupe de 5 et plus espacé : 2 · seul ou grand groupe : 1</td></tr>
+   </tbody></table></div>
+  <p><b>Exemple.</b> Pente de 28°, exposée sud-ouest, à 2258 m, bulletin 2+ avec des plaques au-dessus de 2000 m au sud-ouest, réchauffement sans regel. Potentiel : 4 × 1,4 × 1,5 = 8,4. Facteurs : 6 (moins de 30°) × 3 (versant sud dans la zone critique) × 3 (à deux, espacés) = 54. RR = 8,4 ÷ 54 = 0,16 : acceptable.</p>
+  <p>Au même endroit, une pente de 38° donne 8,4 ÷ (2 × 3 × 3) = 0,47, encore acceptable. Une pente de 38° orientée nord donne 8,4 ÷ (2 × 1 × 3) = 1,4, à la limite.</p>
+  <p class="small">La méthode ne couvre pas la neige mouillée : quand la carte annonce de la neige humide ou de la moquette l'après-midi, c'est l'horaire qui protège (partir tôt, être sorti des pentes raides avant le ramollissement). Les zones de dépôt sous des pentes raides ne sont pas comptées : regarde toujours ce qui te domine.</p>
+ <p><a class="btn" href="carte.html">Ouvrir la carte</a></p></main>
+<footer>Mounty croise le bulletin d'avalanches et les stations du SLF, la météo de MétéoSuisse, le relief et les itinéraires de swisstopo et du CAS. Ce sont des estimations : elles ne remplacent ni le bulletin complet, ni l'observation sur le terrain.</footer>
+</body></html>

@@ -18,6 +18,10 @@ header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:cen
 h1{font:600 26px/1 "Fredoka",system-ui,sans-serif;margin:0;display:flex;align-items:center;gap:8px;color:light-dark(var(--night),#eceae6);letter-spacing:.3px}
 h1 img{width:40px;height:40px}
 h1 .wm b{color:var(--acc);font-weight:600}
+nav.site{display:flex;gap:4px;margin-left:auto;flex:0 0 auto}
+header h1{flex:1 1 auto}
+nav.site a{font:600 15px "Fredoka",sans-serif;text-decoration:none;color:var(--mute);padding:5px 11px;border-radius:999px}
+nav.site a[aria-current=page]{background:var(--night);color:#fff}
 h1 small{font:600 12px/1.2 "Nunito",sans-serif;color:var(--mute);letter-spacing:0;max-width:150px}
 h2,h3,h4{font-family:"Fredoka",system-ui,sans-serif;font-weight:600}
 .mascot{float:right;width:84px;margin:-6px 0 4px 10px}
@@ -73,7 +77,8 @@ summary{cursor:pointer;font-weight:600}
 </head>
 <body>
 <header>
- <h1><img src="brand/mounty-badge.svg" alt=""><span class="wm">Moun<b>ty</b></span><small>Trouve la bonne neige, choisis ton risque</small></h1>
+ <h1><a href="index.html" style="display:contents"><img src="brand/mounty-badge.svg" alt="Accueil Mounty"></a><span class="wm">Moun<b>ty</b></span><small>Trouve la bonne neige, choisis ton risque</small></h1>
+ <nav class="site" aria-label="Pages"><a href="index.html">Accueil</a><a href="carte.html" aria-current="page">Carte</a><a href="aide.html">Aide</a><a href="methode.html">Méthode</a></nav>
  <div class="ctl">
   <label for="mode">Carte</label>
   <select id="mode"><option value="ski">Où skier (neige × risque)</option><option value="snow">Type de neige</option><option value="risk">Risque avalanche</option><option value="hs">Hauteur de neige</option></select>
@@ -98,31 +103,30 @@ summary{cursor:pointer;font-weight:600}
   <button type="button" role="tab" data-tab="best" aria-selected="false">Secteurs</button>
   <button type="button" role="tab" data-tab="routes" aria-selected="false">Itinéraires</button>
   <button type="button" role="tab" data-tab="cond" aria-selected="false">Observations</button>
-  <button type="button" role="tab" data-tab="legend" aria-selected="false">Légende et aide</button>
-  <button type="button" role="tab" data-tab="method" aria-selected="false">Méthode</button>
+  <button type="button" role="tab" data-tab="legend" aria-selected="false">Légende</button>
  </div>
  <div class="pane" data-pane="go"><div id="go"></div></div>
  <div class="pane" data-pane="route" hidden><div id="routeinfo"></div></div>
  <div class="pane" data-pane="point" hidden>
- <div id="info"><h2>Cliquez sur la carte</h2><p class="small">Le détail d'un point s'affiche ici : neige attendue, hauteur estimée, danger, problèmes avalancheux, stations proches.</p></div>
+ <div id="info"><h2>Clique sur la carte</h2><p class="small">Le détail d'un point s'affiche ici : neige attendue, hauteur estimée, danger, problèmes avalancheux, stations proches.</p></div>
  </div>
  <div class="pane" data-pane="best" hidden>
   <h2>Meilleurs secteurs dans la zone affichée</h2>
-  <p class="small">Combinaisons région × exposition × altitude qui existent dans le relief de la zone visible, classées par qualité de neige, avec un risque résiduel sous votre limite (évalué pour une pente de 30°). Déplacez ou zoomez la carte puis relancez.</p>
+  <p class="small">Combinaisons région × exposition × altitude qui existent dans le relief de la zone visible, classées par qualité de neige, avec un risque résiduel sous ta limite (évalué pour une pente de 30°). Déplace ou zoome la carte puis relance.</p>
   <button type="button" id="bestgo">Chercher dans la zone affichée</button>
   <div id="best"></div>
  </div>
  <div class="pane" data-pane="routes" hidden>
   <h2>Itinéraires de la zone affichée</h2>
-  <p class="small">Itinéraires de ski swisstopo / CAS visibles (zoom 11 et plus), classés selon la neige et le risque le long du tracé, selon vos critères. Cliquez sur un tracé ou sur « Voir » pour l'aperçu de la sortie.</p>
+  <p class="small">Itinéraires de ski swisstopo / CAS visibles (zoom 11 et plus), classés selon la neige et le risque le long du tracé, selon tes critères. Clique sur un tracé ou sur « Voir » pour l'aperçu de la sortie.</p>
   <div id="rfbox"></div>
-  <div id="routelist"><p class="small">Zoomez sur un massif (niveau 11 et plus).</p></div>
+  <div id="routelist"><p class="small">Zoome sur un massif (niveau 11 et plus).</p></div>
  </div>
  <div class="pane" data-pane="cond" hidden>
  <div id="obsview"></div>
  <details id="obsbox">
   <summary>Mes observations (webcams, terrain)</summary>
-  <p class="small">Si une webcam ou une sortie montre une autre limite de neige skiable que l'estimation, saisissez-la ici : elle remplace l'estimation sur toute la carte. Laissez vide pour l'estimation automatique.</p>
+  <p class="small">Si une webcam ou une sortie montre une autre limite de neige skiable que l'estimation, saisis-la ici : elle remplace l'estimation sur toute la carte. Laisse vide pour l'estimation automatique.</p>
   <div class="ctl"><label for="obsN">Limite skiable, versants nord (m)</label><input id="obsN" type="number" min="0" max="3500" step="50"></div>
   <div class="ctl" style="margin-top:6px"><label for="obsS">Limite skiable, versants sud (m)</label><input id="obsS" type="number" min="0" max="3500" step="50"></div>
  </details>
@@ -138,47 +142,7 @@ summary{cursor:pointer;font-weight:600}
  </div>
  <div class="pane" data-pane="legend" hidden>
   <div id="legend" class="legend"></div>
-  <img class="mascot" src="brand/mounty.svg" alt="Mounty, le chamois skieur"><h2 style="margin-top:18px">Utiliser Mounty en 5 étapes</h2>
-  <ol>
-   <li><b>Réglez vos paramètres</b> en haut : le risque accepté (RR ≤ 1 est le standard de Munter), votre groupe, et le moment (matin ou après-midi, qui change la neige de printemps et le réchauffement).</li>
-   <li><b>Zoomez sur un massif.</b> À petite échelle, la carte montre le niveau de danger par région. L'analyse pente par pente apparaît à partir d'environ 1:50 000.</li>
-   <li><b>Lisez la carte « Où skier ».</b> Le bleu foncé indique une excellente neige à risque accepté, le bleu clair une bonne neige, le beige une neige moyenne et le brun une neige médiocre. Les hachures rouges signalent un risque au-dessus de votre limite. Passez à « Type de neige » pour comprendre pourquoi.</li>
-   <li><b>Ouvrez l'onglet « Secteurs ».</b> Il classe les combinaisons région × exposition × altitude de la zone affichée. « Voir » centre la carte sur l'une d'elles.</li>
-   <li><b>Cliquez sur un itinéraire</b> (tirets violets) : l'onglet « Sortie » s'ouvre avec le dénivelé, le temps de montée, le profil coloré selon la neige, le danger et la météo en haut, les retours de terrain et la webcam la plus proche. Vos critères (D+, difficulté) filtrent les suggestions de « Où aller » et l'onglet « Itinéraires ».</li>
-   <li><b>Cliquez sur la carte</b>, pente par pente : l'onglet « Conditions » s'ouvre avec la neige attendue, la hauteur estimée, le danger, les problèmes avalancheux et le calcul du risque. Puis vérifiez avec le bulletin complet et les webcams (onglet « Observations »), et saisissez ce que vous observez.</li>
-  </ol>
-  <h2>Lire le risque résiduel (méthode de réduction de Munter)</h2>
-  <p><b>RR = potentiel de danger ÷ (pente × exposition × groupe).</b> Un RR de 1 ou moins est le risque jugé acceptable par Munter. Plus le chiffre est bas, plus la marge est grande.</p>
-  <div class="scroll"><table>
-   <thead><tr><th>Élément</th><th>Valeur</th></tr></thead>
-   <tbody>
-    <tr><td>Potentiel de danger</td><td>Niveau 1 : 2 · niveau 2 : 4 · niveau 3 : 8 · niveau 4 : 16. Sous-niveau + : ×1,4, sous-niveau − : ×0,75. +50 % si la météo ajoute une surcharge que le bulletin ne mentionne pas (vent, neige fraîche, réchauffement).</td></tr>
-    <tr><td>Pente (partie la plus raide)</td><td>Moins de 30° : 6 · 30 à 34° : 4 · 35 à 39° : 2 · 40° et plus : 1</td></tr>
-    <tr><td>Exposition</td><td>Hors des zones critiques du bulletin (expositions et altitudes) : 4. Sinon : versant sud 3, est ou ouest 2, nord 1.</td></tr>
-    <tr><td>Groupe</td><td>À deux espacés : 3 · à deux : 2 · groupe de 5 et plus espacé : 2 · seul ou grand groupe : 1</td></tr>
-   </tbody></table></div>
-  <p><b>Exemple.</b> Pente de 28°, exposée sud-ouest, à 2258 m, bulletin 2+ avec des plaques au-dessus de 2000 m au sud-ouest, réchauffement sans regel. Potentiel : 4 × 1,4 × 1,5 = 8,4. Facteurs : 6 (moins de 30°) × 3 (versant sud dans la zone critique) × 3 (à deux, espacés) = 54. RR = 8,4 ÷ 54 = 0,16 : acceptable.</p>
-  <p>Au même endroit, une pente de 38° donne 8,4 ÷ (2 × 3 × 3) = 0,47, encore acceptable. Une pente de 38° orientée nord donne 8,4 ÷ (2 × 1 × 3) = 1,4, à la limite.</p>
-  <p class="small">La méthode ne couvre pas la neige mouillée : quand la carte annonce de la neige humide ou de la moquette l'après-midi, c'est l'horaire qui protège (partir tôt, être sorti des pentes raides avant le ramollissement). Les zones de dépôt sous des pentes raides ne sont pas comptées : regardez toujours ce qui vous domine.</p>
- </div>
- <div class="pane" data-pane="method" hidden>
- <details open>
-  <summary>Méthode et limites</summary>
-  <p><b>Hauteur de neige.</b> Mesures des stations SLF (réseau IMIS et sites d'observation manuels) de toute la Suisse, intégrées au moment où le fichier a été généré. Pour chaque endroit, une régression locale de la hauteur de neige selon l'altitude est calculée avec les stations voisines (pondérées par la distance). Elle est ensuite corrigée selon l'exposition (en plein hiver, environ −35 % en sud raide et +10 % en nord), et selon le vent (+15 % sous le vent, −25 % au vent). Moins de 15 cm : non skiable. Entre 15 et 40 cm : neige mince.</p>
-  <p><b>Type de neige.</b> Il est déduit pour chaque tranche de 100 m d'altitude à partir de la météo ICON-CH2 des 72 dernières heures : la limite pluie-neige suit l'isotherme 0 °C moins 300 m. On en tire la neige fraîche, la pluie, le soleil et le réchauffement (fonte), le regel nocturne et le vent (mesuré aux stations IMIS, sinon modélisé). Les plaques signalées par le bulletin sont aussi reprises.</p>
-  <p><b>Risque.</b> Méthode de réduction de Munter, version élémentaire, appliquée à chaque pente. Le potentiel de danger vaut 2, 4, 8 ou 16 selon le niveau du bulletin (×1,4 pour un sous-niveau +, ×0,75 pour un −, ×1,5 si la météo ajoute une surcharge que le bulletin ne signale pas). On le divise par les facteurs de réduction : pente, exposition (hors zones critiques du bulletin ×4, sinon sud ×3, est ou ouest ×2) et groupe. RR ≤ 1 est le risque résiduel jugé acceptable par Munter. La méthode ne couvre pas la neige mouillée.</p>
-  <p><b>Terrain au-dessus de la trace.</b> Le long de chaque itinéraire, l'outil cherche à 70, 140 et 210 m, dans 8 directions, les pentes de 30° et plus qui dominent la trace d'au moins 15 m et qui sont orientées vers elle. Il ne les retient que si elles peuvent partir sans qu'on y mette les skis : sous-couche fragile persistante dans le bulletin pour cette exposition et cette altitude (déclenchement à distance, RR ×1,3), ou départ spontané : danger 4, neige fraîche au double de la hauteur critique (et au moins 20 cm), réchauffement l'après-midi (neige mouillée au bulletin ou humidification prévue) ou nuit sans regel. Les plaques à vent et la neige fraîche sous ce seuil se déclenchent surtout au passage : elles comptent pour la pente qu'on parcourt, pas pour celles du dessus. Une simple plaque à vent au-dessus ne compte pas : il faut aller dessus pour la déclencher. Les avalanches de glissement ne comptent pas non plus : le bulletin les signale pour toute une région, il faut repérer les fissures de glissement sur place et ne pas stationner dessous. Si le RR de ces pentes dépasse votre limite, le passage est tracé en orange et l'itinéraire est pénalisé ; au-delà de RR 2, il n'est pas proposé dans « Où aller ». C'est une approximation des cartes de terrain avalancheux (CAT/ATH) de White Risk, sans les zones de dépôt calculées : relief à 30 m environ, pentes et longueurs de pente lissées.</p>
-  <p><b>Où skier.</b> On colore les pentes de 20° et plus où il y a assez de neige, selon la qualité de neige attendue, si le risque résiduel reste sous votre limite. Les autres sont hachurées en rouge.</p>
-  <p><b>Limites.</b> Il s'agit d'estimations, à 30 m de résolution pour le relief et à 2 km pour la météo. Les corniches, les couloirs étroits et les variations locales du vent ne sont pas visibles. La carte aide à choisir où aller voir. Elle ne remplace ni la lecture complète du bulletin, ni l'observation sur place, ni la méthode de réduction.</p>
- </details>
- <p class="small" style="margin-top:14px">Données : <a href="https://www.slf.ch/fr/bulletin-davalanches-et-situation-nivologique/">bulletin et stations SLF</a>, <a href="https://www.meteosuisse.admin.ch">MeteoSuisse ICON-CH2</a> via <a href="https://open-meteo.com">Open-Meteo</a>, fond <a href="https://www.swisstopo.admin.ch">swisstopo</a>, relief <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>. Voir aussi la <a href="https://www.slf.ch/fr/bulletin-davalanches-et-situation-nivologique/situation-nivologique/hauteur-de-neige-et-neige-fraiche/">carte de hauteur de neige du SLF</a>.</p>
- 
-  <h2>Retours de terrain</h2>
-  <p class="small"><b>Sorties Camptocamp</b> (triangles, 10 derniers jours) : la note des conditions et de la neige des sorties à moins de 15 km et de moins de 6 jours ajuste le classement des suggestions, les signes d'instabilité et l'état des glaciers sont signalés, et l'altitude « skis aux pieds » des sorties de moins de 5 jours à moins de 8 km sert de limite de neige skiable quand aucune webcam ne la donne. <b>Profils de neige du SLF</b> (carrés, 7 derniers jours) : un test de stabilité faible à moins de 15 km pénalise un secteur, une bonne stabilité est mentionnée. Le bouton « Sorties et profils » les affiche ou les masque. Skitour.ch n'offre pas d'accès ouvert à ses comptes rendus : il n'est pas utilisé.</p>
-  <h2>Type de chute et évolution de la journée</h2>
-  <p class="small"><b>Hauteur critique de neige fraîche.</b> Pour chaque tranche de 100 m, le vent moyen pendant la chute (pondéré par l'intensité, ajusté à l'altitude) fixe la hauteur au-delà de laquelle le danger augmente nettement : environ 40 cm sans vent, 25 cm avec un vent modéré (15 à 30 km/h), 15 cm avec un vent fort, et 5 cm de moins si la neige est très froide. Au-delà, le potentiel de danger est majoré de 50 % ; au double, il est doublé, et le secteur n'est plus proposé par danger 3.</p>
-  <p class="small"><b>Réchauffement pendant la chute.</b> Si au moins 5 mm sont tombés en neige froide et légère, puis 5 mm de plus en neige humide (0 °C à moins de 300 m au-dessus), une neige lourde repose sur une couche légère pas encore tassée : sous-couche fragile pour un à deux jours, potentiel majoré.</p>
-  <p class="small"><b>Évolution de la journée.</b> Pour les suggestions, la météo heure par heure (7 h à 17 h) est lue à l'altitude du secteur : précipitations qui arrivent ou cessent, vent qui forcit, isotherme 0 °C qui monte, ciel qui se couvre ou se dégage. Cela donne l'horaire conseillé (matin seulement, partir plus tard…) et les mises en garde.</p>
+  <p class="small" style="margin-top:14px">Comment lire la carte pas à pas : <a href="aide.html">mode d'emploi</a> · calculs et limites : <a href="methode.html">méthode</a>.</p>
  </div>
 </aside>
 
@@ -516,7 +480,7 @@ function c2cLine(lat, lon) {
 function obsHtml() {
  if (!OBS) return '';
  const d = new Date(OBS.date).toLocaleString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'});
- return `<h2>Webcams du ${esc(d)}</h2><p class="small">Limites de neige skiable observées, utilisées par la carte tant que vous n'en saisissez pas d'autres.</p>${OBS.zones.map(o => { return o ? `<div class="prob"><b>${esc(o.name)}</b><br>Nord ${o.snowN ?? '–'} m · Sud ${o.snowS ?? '–'} m${o.windAbove != null ? ` · soufflé au-dessus de ${o.windAbove} m` : ''}${o.wetBelow != null ? ` · mouillé sous ${o.wetBelow} m` : ''}${o.note ? `<br><span class="small">${esc(o.note)}</span>` : ''}</div>` : ''; }).join('')}${OBS.summary ? `<p class="small">${esc(OBS.summary)}</p>` : ''}`;
+ return `<h2>Webcams du ${esc(d)}</h2><p class="small">Limites de neige skiable observées, utilisées par la carte tant que tu n'en saisis pas d'autres.</p>${OBS.zones.map(o => { return o ? `<div class="prob"><b>${esc(o.name)}</b><br>Nord ${o.snowN ?? '–'} m · Sud ${o.snowS ?? '–'} m${o.windAbove != null ? ` · soufflé au-dessus de ${o.windAbove} m` : ''}${o.wetBelow != null ? ` · mouillé sous ${o.wetBelow} m` : ''}${o.note ? `<br><span class="small">${esc(o.note)}</span>` : ''}</div>` : ''; }).join('')}${OBS.summary ? `<p class="small">${esc(OBS.summary)}</p>` : ''}`;
 }
 
 // ================= Point evaluation =================
@@ -690,7 +654,7 @@ const skiLayer = new SkiLayer({minZoom: ANALYSIS_ZOOM, minNativeZoom: 12, maxNat
 L.control.layers({'Carte nationale': swiss, 'Carte grise': swissGrey}, {'Analyse détaillée': skiLayer, 'Vue d\'ensemble': overviewLayer, 'Itinéraires ski (swisstopo)': ski, 'Pentes > 30° (swisstopo)': slope30, 'Stations SLF (mesures)': stLayer, 'Météo modèle (régions)': wxLayer, 'Webcams': camLayer, 'Sorties Camptocamp et profils SLF': fieldLayer}, {collapsed: true}).addTo(map);
 L.control.scale({imperial: false}).addTo(map);
 const zoomHint = L.control({position: 'bottomleft'});
-zoomHint.onAdd = () => { const d = L.DomUtil.create('div'); d.id = 'zoomhint'; d.style.cssText = 'background:rgba(255,255,255,.92);color:#111;padding:6px 10px;border-radius:8px;font-size:13px'; d.textContent = 'Vue d\'ensemble approximative (relief à 110 m). Zoomez pour l\'analyse pente par pente.'; return d; };
+zoomHint.onAdd = () => { const d = L.DomUtil.create('div'); d.id = 'zoomhint'; d.style.cssText = 'background:rgba(255,255,255,.92);color:#111;padding:6px 10px;border-radius:8px;font-size:13px'; d.textContent = 'Vue d\'ensemble approximative (relief à 110 m). Zoome pour l\'analyse pente par pente.'; return d; };
 zoomHint.addTo(map);
 // Niveaux de danger : aplats en vue d'ensemble ; en zoomant, simples contours + pastille du niveau, pour ne pas masquer l'analyse
 let showDanger = false; // true = aplats de couleur ; false = contours et niveau (toujours visibles)
@@ -901,14 +865,14 @@ async function drawRoutes() {
   routeLayer.clearLayers();
   if (!showRoutes) return;
   const z = map.getZoom(), b = map.getBounds();
-  if (z < 10) { $('routelist').innerHTML = '<p class="small">Zoomez (niveau 10 et plus) pour voir les itinéraires.</p>'; return; }
-  let R; try { R = await loadRoutes(); } catch (e) { $('routelist').innerHTML = '<p class="warn">Itinéraires indisponibles (fichier routes.json absent : ouvrez la version en ligne).</p>'; return; }
+  if (z < 10) { $('routelist').innerHTML = '<p class="small">Zoome (niveau 10 et plus) pour voir les itinéraires.</p>'; return; }
+  let R; try { R = await loadRoutes(); } catch (e) { $('routelist').innerHTML = '<p class="warn">Itinéraires indisponibles (fichier routes.json absent : ouvre la version en ligne).</p>'; return; }
   const vis = R.filter(r => !(r.bb[2] < b.getSouth() || r.bb[0] > b.getNorth() || r.bb[3] < b.getWest() || r.bb[1] > b.getEast())).slice(0, 600);
   S.renderKey = [S.mode, S.tol, S.period, S.group, S.dayOff, S.obsN, S.obsS, S.pub].join('|');
   const pop = r => `<b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}${r.talt ? ` (${r.talt} m)` : ''}` : ''}<br><span class="small">Difficulté ${esc(r.diff || '–')}</span>${r.stats ? `<br>Le long du tracé : ${Math.round(r.stats.good * 100)} % bonne neige, ${Math.round(r.stats.mid * 100)} % moyenne, ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée<br>Risque max sur les passages ≥ 25° : RR ${fmtRR(r.stats.rrMax)}${r.stats.expo > 0 ? `<br><b style="color:#c25e00">Exposé au terrain au-dessus sur ${Math.round(r.stats.expo * 1000)} m</b> : pente de ${r.stats.expoAt.sl}° à ${r.stats.expoAt.dist} m au-dessus (vers ${r.stats.expoAt.z} m), RR ${fmtRR(r.stats.expoMax)}. Cause : ${esc(r.stats.expoAt.why || '')}.` : ''}` : ''}${r.url ? `<br><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche sur le portail des courses du CAS</a>` : ''}<br><span class="small">Tracé © swisstopo / CAS</span>`;
   if (z < 11) {
    for (const r of vis) drawRouteLine(r, pop);
-   $('routelist').innerHTML = '<p class="small">Zoomez au niveau 11 pour classer les itinéraires selon les conditions.</p>';
+   $('routelist').innerHTML = '<p class="small">Zoome au niveau 11 pour classer les itinéraires selon les conditions.</p>';
    return;
   }
   $('routelist').innerHTML = `<p class="small">Analyse de ${vis.length} itinéraires…</p>`;
@@ -937,10 +901,10 @@ map.on('moveend', () => { if (!document.querySelector('[data-pane="cond"]').hidd
 
 function legend() {
  const m = S.mode; let h;
- if (m === 'ski') h = `<h2>Où skier</h2><p class="small">Pentes de 20° à 50° avec assez de neige, colorées selon la qualité de neige attendue, si le risque résiduel reste sous votre limite.</p>
+ if (m === 'ski') h = `<h2>Où skier</h2><p class="small">Pentes de 20° à 50° avec assez de neige, colorées selon la qualité de neige attendue, si le risque résiduel reste sous ta limite.</p>
   ${[[3, 'Excellente (poudreuse, moquette)'], [2, 'Bonne'], [1.5, 'Moyenne'], [.5, 'Médiocre (croûte, mouillée, mince)']].map(([q, t]) => `<div><span class="sw" style="background:${rgb(QCOL(q))}"></span><span>${t}</span></div>`).join('')}
-  <div><span class="sw" style="background:repeating-linear-gradient(45deg,#d70000 0 3px,rgba(230,40,40,.37) 3px 8px)"></span><span>Risque résiduel au-dessus de votre limite</span></div>`;
- else if (m === 'snow') h = `<h2>Type de neige attendu</h2>${Object.values(FAM).map(F => `<div><span class="sw" style="background:${rgb(F.c)}"></span><span><b>${F.t}</b><br><span class="small">${F.d}</span></span></div>`).join('')}<p class="small">Cliquez sur un point pour le type précis.</p>`;
+  <div><span class="sw" style="background:repeating-linear-gradient(45deg,#d70000 0 3px,rgba(230,40,40,.37) 3px 8px)"></span><span>Risque résiduel au-dessus de ta limite</span></div>`;
+ else if (m === 'snow') h = `<h2>Type de neige attendu</h2>${Object.values(FAM).map(F => `<div><span class="sw" style="background:${rgb(F.c)}"></span><span><b>${F.t}</b><br><span class="small">${F.d}</span></span></div>`).join('')}<p class="small">Clique sur un point pour le type précis.</p>`;
  else if (m === 'risk') h = `<h2>Risque résiduel (méthode de réduction)</h2>${RISK_TXT.map((t, k) => `<div><span class="sw" style="background:${rgb(RISK_COL[k])}"></span><span>${t}</span></div>`).join('')}<p class="small">RR = potentiel de danger du bulletin (2, 4, 8 ou 16 selon le niveau) divisé par les facteurs de réduction : pente (moins de 30° ×6, 30 à 34° ×4, 35 à 39° ×2), exposition (hors zones critiques du bulletin ×4, versants sud ×3, est ou ouest ×2), groupe (à deux espacés ×3). RR ≤ 1 est le seuil standard de Munter. Pentes de 25° et plus. Les pentes douces restent exposées aux pentes raides qui les dominent.</p>`;
  else h = `<h2>Hauteur de neige estimée</h2>${[['≥ 150 cm', [30, 64, 175]], ['80 à 150 cm', [59, 130, 246]], ['40 à 80 cm', [147, 197, 253]], ['15 à 40 cm', [219, 234, 254]]].map(([t, c]) => `<div><span class="sw" style="background:${rgb(c)}"></span><span>${t}</span></div>`).join('')}<p class="small">Corrigée selon l'exposition et le vent. Les cercles sur la carte indiquent les hauteurs mesurées aux stations.</p>`;
  $('legend').innerHTML = h + `<details class="small" style="margin-top:8px"><summary><b>Tous les symboles de la carte</b></summary>
@@ -951,7 +915,7 @@ function legend() {
   <div><span class="sw" style="background:#3b9ee6;clip-path:polygon(50% 0,100% 100%,0 100%)"></span><span>Triangle : sortie Camptocamp, couleur selon les conditions (bleu foncé excellentes, bleu bonnes, beige moyennes, brun mauvaises, bordeaux exécrables) ; plus pâle si ancienne.</span></div>
   <div><span class="sw" style="background:#2e9e4f;border-radius:2px"></span><span>Carré : profil de neige SLF, stabilité bonne (vert), moyenne (jaune), faible (rouge), non évaluée (gris).</span></div>
   <div><span class="sw" style="background:repeating-linear-gradient(90deg,#7b2cbf 0 9px,#fff 9px 14px);height:4px;margin-top:8px;box-shadow:0 0 0 2px #fff"></span><span>Tirets violets : itinéraire de ski swisstopo / CAS (bouton « Itinéraires »).</span></div>
-  <div><span class="sw" style="background:#ff8c00;height:5px;margin-top:8px"></span><span>Orange : passage sous une pente raide (≥ 30°) au-dessus de votre limite qui peut partir sans vous : sous-couche fragile (déclenchement à distance) ou départ spontané (neige fraîche au double de la hauteur critique, réchauffement l'après-midi, danger 4).</span></div>
+  <div><span class="sw" style="background:#ff8c00;height:5px;margin-top:8px"></span><span>Orange : passage sous une pente raide (≥ 30°) au-dessus de ta limite qui peut partir sans toi : sous-couche fragile (déclenchement à distance) ou départ spontané (neige fraîche au double de la hauteur critique, réchauffement l'après-midi, danger 4).</span></div>
   <div><span class="sw" style="background:#e600ac;height:5px;margin-top:7px;box-shadow:0 0 0 2px #fff"></span><span>Magenta clignotant : itinéraire ou secteur choisi avec « Voir ». Un clic sur la carte l'efface.</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #111;border-radius:50%"></span><span>Point blanc : le point cliqué, détaillé dans ce panneau.</span></div>
   <p class="small">Les couleurs de fond changent avec le menu « Carte » : où skier, type de neige, risque, hauteur de neige (légende ci-dessus). En vue d'ensemble (zoom 8 à 10), elles sont approximatives.</p></details>`;
@@ -961,7 +925,7 @@ function legend() {
 async function buildHist() {
  const b = map.getBounds(), z = 11;
  const x0 = Math.floor(lon2tile(Math.max(b.getWest(), BOUNDS[0][1]), z)), x1 = Math.floor(lon2tile(Math.min(b.getEast(), BOUNDS[1][1]), z)), y0 = Math.floor(lat2tile(Math.min(b.getNorth(), BOUNDS[1][0]), z)), y1 = Math.floor(lat2tile(Math.max(b.getSouth(), BOUNDS[0][0]), z));
- if ((x1 - x0 + 1) * (y1 - y0 + 1) > 70) { S.hist = null; $('best').innerHTML = '<p class="warn">Zone trop grande : zoomez sur un massif (environ 60 × 40 km au plus), puis relancez.</p>'; return false; }
+ if ((x1 - x0 + 1) * (y1 - y0 + 1) > 70) { S.hist = null; $('best').innerHTML = '<p class="warn">Zone trop grande : zoome sur un massif (environ 60 × 40 km au plus), puis relance.</p>'; return false; }
  const H = new Map();
  const jobs = [];
  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push([x, y]);
@@ -1011,12 +975,12 @@ function bestSectors() {
  S.top = top;
  $('best').innerHTML = `${top.length ? top.map((o, n) => `<div class="top"><span><span class="q" style="background:${rgb(QCOL(o.r.q))}"></span><b>${esc(o.f.properties.regions.map(r => r.name).join(', '))}</b> · ${esc(ASP_FR[o.asp])} · ${o.z0}–${o.z0 + 300} m ${gradeTag(sectorGrade(o.r.q, o.r.mu.rr))}<br>
   <span class="small">${esc(ST[o.r.type].t)}, ≈ ${o.r.hs ?? '?'} cm · RR ${fmtRR(o.r.mu.rr)} à 30°${o.steep ? ', 35° encore acceptable' : ', rester sous 30°'}</span></span>
-  <button type="button" data-n="${n}">Voir</button></div>`).join('') : '<p>Aucun secteur de cette zone ne combine assez de neige et un risque sous votre limite.</p>'}`;
+  <button type="button" data-n="${n}">Voir</button></div>`).join('') : '<p>Aucun secteur de cette zone ne combine assez de neige et un risque sous ta limite.</p>'}`;
 }
 $('best').addEventListener('click', ev => { const b = ev.target.closest('button[data-n]'); if (!b) return; const o = S.top[+b.dataset.n]; hlSector(o.lat, o.lon, sectorLabel(o), o.pts); });
 async function runBest() {
  if (!S.features.length) return;
- if (map.getZoom() < 9) { $('best').innerHTML = '<p class="warn">Zoomez sur un massif, puis relancez.</p>'; return; }
+ if (map.getZoom() < 9) { $('best').innerHTML = '<p class="warn">Zoome sur un massif, puis relance.</p>'; return; }
  $('bestgo').disabled = true;
  if (await buildHist()) bestSectors();
  $('bestgo').disabled = false; $('bestgo').textContent = 'Chercher dans la zone affichée';
@@ -1089,7 +1053,7 @@ async function openRoute(r, noFit) {
   ${si?.c2c?.length ? `<h3 style="margin:12px 0 2px">Retours de terrain à moins de 15 km</h3><ul class="small">${si.c2c.map(o => `<li>${esc(o.title)} · ${esc(o.when)} · ${o.km} km${o.cond ? ` · conditions ${esc(C2C_FR[o.cond] || o.cond)}` : ''}${o.snowQ ? ` · neige ${esc(C2C_FR[o.snowQ] || o.snowQ)}` : ''}</li>`).join('')}</ul>` : ''}
   ${si?.obs ? `<p class="small"><b>Webcams du jour (${esc(si.obs.name)}) :</b> ${esc(si.obs.note)}</p>` : ''}
   ${cam && cam[0] <= 20 ? `<h3 style="margin:12px 0 2px">Webcam la plus proche</h3><a href="${esc(cam[1][5])}" target="_blank" rel="noopener"><img src="https://backend.roundshot.com/cams/${encodeURIComponent(cam[1][0])}/thumbnail" alt="Webcam ${esc(cam[1][1])}" style="width:100%;border-radius:6px" loading="lazy"></a><p class="small" style="margin:0">${esc(cam[1][1])} (${cam[1][4]} m, ${cam[0].toFixed(0)} km)</p>` : ''}
-  <p class="small">Tracé © swisstopo / CAS. Estimation automatique : vérifiez le bulletin, la météo et le terrain.</p>`;
+  <p class="small">Tracé © swisstopo / CAS. Estimation automatique : vérifie le bulletin, la météo et le terrain.</p>`;
 }
 // ================= Où aller : résumé calculé à chaque mise à jour du site =================
 // appréciation : Très bon, Bon, Moyen, Médiocre, Déconseillé (mêmes couleurs que la qualité de neige)
@@ -1106,7 +1070,7 @@ function routeGrade(r) {
 }
 // secteur : qualité de la neige (seuils des couleurs de la carte), déconseillé au-dessus de la limite de risque
 function sectorGrade(q, rr) { if (rr != null && rr > RR_MAX[S.tol]) return GRADES[4]; return q >= 2.75 ? GRADES[0] : q >= 2 ? GRADES[1] : q >= 1.25 ? GRADES[2] : GRADES[3]; }
-// 5 itinéraires selon vos critères, pris dans la liste calculée (à 20 km au moins les uns des autres, ou 10 km faute de mieux)
+// 5 itinéraires selon tes critères, pris dans la liste calculée (à 20 km au moins les uns des autres, ou 10 km faute de mieux)
 function pickRoutes(d) {
  if (!d.pool) return d.routes || [];
  const hut = /\b(hütte|huette|cabane|capanna|rifugio|biwak|bivouac|bivacco)\b|hütte\b/i;
@@ -1118,11 +1082,11 @@ function pickRoutes(d) {
 }
 function goHtml() {
  const el = $('go'); S.goRoutes = []; S.goPicks = [];
- if (!SUMMARY?.days?.length) { el.innerHTML = '<h2>Où aller</h2><p class="small">Le résumé est calculé à chaque mise à jour du site en ligne. Ici, utilisez l\'onglet « Secteurs » sur la zone affichée.</p>'; return; }
+ if (!SUMMARY?.days?.length) { el.innerHTML = '<h2>Où aller</h2><p class="small">Le résumé est calculé à chaque mise à jour du site en ligne. Ici, utilise l\'onglet « Secteurs » sur la zone affichée.</p>'; return; }
  const age = (Date.now() - new Date(SUMMARY.built)) / 36e5;
  const famCol = t => rgb(FAM[FAM_OF[t]]?.c || [200, 200, 200]);
  const k = S.dayOff, d = SUMMARY.days[k];
- const head = `<img class="mascot" src="brand/mounty-hello.svg" alt="Mounty, le chamois skieur, salue"><h2>Où aller</h2><p class="small">Mis à jour le ${esc(fmtT(SUMMARY.built))}${age > 30 ? ` <b style="color:var(--acc)">(il y a ${Math.round(age)} h)</b>` : ''} pour toute la Suisse (${esc(SUMMARY.settings)}). Changez de jour avec le sélecteur « Jour » en haut. Ce sont des pistes de réflexion : vérifiez le bulletin, la météo et le terrain.</p>`;
+ const head = `<img class="mascot" src="brand/mounty-hello.svg" alt="Mounty, le chamois skieur, salue"><h2>Où aller</h2><p class="small">Mis à jour le ${esc(fmtT(SUMMARY.built))}${age > 30 ? ` <b style="color:var(--acc)">(il y a ${Math.round(age)} h)</b>` : ''} pour toute la Suisse (${esc(SUMMARY.settings)}). Change de jour avec le sélecteur « Jour » en haut. Ce sont des pistes de réflexion : vérifie le bulletin, la météo et le terrain.</p>`;
  if (!d) { el.innerHTML = head + '<p>Pas de résumé pour ce jour.</p>'; return; }
  const picks = S.goPicks = (d.picks || []).slice().sort((a, b) => gradeRank(sectorGrade(a.q ?? ST[a.type]?.q ?? 0)) - gradeRank(sectorGrade(b.q ?? ST[b.type]?.q ?? 0)) || b.score - a.score);
  const routes = S.goRoutes[k] = pickRoutes(d);
@@ -1136,12 +1100,12 @@ function goHtml() {
   ${o.warn.length ? `<p class="small" style="margin:2px 0 0;color:var(--acc)"><b>Attention :</b> ${esc(o.warn.join(' · '))}</p>` : ''}</div>`).join('') : '<p>Aucun secteur ne réunit assez de neige, un risque acceptable et une météo correcte. Journée à éviter ou à garder pour une sortie très douce.</p>'}
  ${d.elsewhere ? `<p class="small">${esc(d.elsewhere)}</p>` : ''}
  <h4 style="margin:14px 0 2px">Itinéraires recommandés</h4>${rfHtml()}
- ${routes.length ? `<p class="small" style="margin:0 0 4px">Les 5 meilleurs selon vos critères, même moins bons, classés par appréciation (part de bonne neige le long du tracé ; Déconseillé = passage au-dessus de votre limite ou terrain chargé au-dessus), puis par note (météo et engagement du secteur, marge de risque).</p>${routes.map((r, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b>${n + 1}. ${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''} ${gradeTag(routeGrade(r))}</b><button type="button" data-d="${k}" data-rt="${n}">Voir</button></div>
+ ${routes.length ? `<p class="small" style="margin:0 0 4px">Les 5 meilleurs selon tes critères, même moins bons, classés par appréciation (part de bonne neige le long du tracé ; Déconseillé = passage au-dessus de ta limite ou terrain chargé au-dessus), puis par note (météo et engagement du secteur, marge de risque).</p>${routes.map((r, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b>${n + 1}. ${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''} ${gradeTag(routeGrade(r))}</b><button type="button" data-d="${k}" data-rt="${n}">Voir</button></div>
   <span class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')}${r.dplus != null ? ` · ≈ ${r.dplus} m ${isDesc(r.name) ? 'de descente' : 'D+'}` : ''} · ${esc(findRegion((r.bb[1] + r.bb[3]) / 2, (r.bb[0] + r.bb[2]) / 2, S.features)?.properties.regions[0].name || r.region)}</span>
   <p class="small" style="margin:4px 0 0"><b>Le long du tracé :</b> ${r.good} % bonne neige, ${r.mid} % moyenne, ${r.bad} % médiocre ou sans neige · risque max RR ${fmtRR(r.rrMax)} sur les passages raides${r.expo > 0 ? ` · <b style="color:#c25e00">exposé au terrain au-dessus sur ${r.expo} m</b> (RR ${fmtRR(r.expoMax)})` : ''}</p>
   ${r.timing ? `<p class="small" style="margin:2px 0 0"><b>Horaire :</b> ${esc(r.timing)}</p>` : ''}
   ${r.warn.length ? `<p class="small" style="margin:2px 0 0;color:var(--acc)"><b>Attention :</b> ${esc(r.warn.join(' · '))}</p>` : ''}
-  ${r.url ? `<p class="small" style="margin:2px 0 0"><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche du CAS</a></p>` : ''}</div>`).join('')}` : '<p class="small">Aucun itinéraire ne correspond à vos critères ce jour-là.</p>'}
+  ${r.url ? `<p class="small" style="margin:2px 0 0"><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche du CAS</a></p>` : ''}</div>`).join('')}` : '<p class="small">Aucun itinéraire ne correspond à tes critères ce jour-là.</p>'}
  ${SNOW?.obs?.summary ? `<h3 style="margin:16px 0 2px">Webcams</h3><p class="small">${esc(SNOW.obs.summary)}</p>` : ''}`;
 }
 $('go').addEventListener('click', ev => { const br = ev.target.closest('button[data-rt]'); if (br) { const d = +br.dataset.d, r = S.goRoutes[d][+br.dataset.rt]; if (S.dayOff !== d) setDay(d); if (!showRoutes) { showRoutes = true; try { localStorage.setItem('skicondis-routes', '1'); } catch (e) {} routeLabel(); } routeFor(r).then(x => x ? openRoute(x) : map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14})); return; }
@@ -1278,14 +1242,14 @@ async function pointInfo(ll) {
  const mu = r.mu;
  if (d.lvl) reasons.push(`Risque résiduel = ${fmtRR(mu.dp)} ÷ (pente ${mu.f1} × exposition ${mu.f2} × groupe ${mu.f3}) = ${fmtRR(mu.rr)}. Niveau ${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}${r.wf.length ? ', potentiel majoré pour la météo (×1,5, ou ×2 au double de la hauteur critique)' : ''}, point ${d.core ? 'dans' : 'hors'} des zones critiques du bulletin.`);
  for (const w of r.wf) reasons.push('Météo : ' + w + '.');
- if (r.type === 'wet' || (r.type === 'spring' && S.period === 'pm')) reasons.push('La méthode de réduction ne couvre pas la neige mouillée : partez tôt et soyez hors des pentes raides avant le ramollissement.');
- if (s < 25) reasons.push('Pente douce : vérifiez les pentes raides au-dessus (zone de dépôt).');
+ if (r.type === 'wet' || (r.type === 'spring' && S.period === 'pm')) reasons.push('La méthode de réduction ne couvre pas la neige mouillée : pars tôt et sois hors des pentes raides avant le ramollissement.');
+ if (s < 25) reasons.push('Pente douce : vérifie les pentes raides au-dessus (zone de dépôt).');
  const near = (SNOW?.stations || []).filter(x => x.hs != null).map(x => [kmDist(ll.lat, ll.lng, x.lat, x.lon), x]).sort((a, b) => a[0] - b[0]).slice(0, 3);
  const inMargin = r.mu.rr <= RR_MAX[S.tol];
  $('info').innerHTML = `<button type="button" class="closetab" data-close="point">Fermer</button><h2>Conditions au point ${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}</h2>
   <div class="verdict" style="background:${rgb(FAM[FAM_OF[r.type]].c)};color:${['thin', 'spring'].includes(FAM_OF[r.type]) ? '#111' : '#fff'}">${esc(FAM[FAM_OF[r.type]].t)} : ${esc(st.t.toLowerCase())}</div>
   <p class="small">${esc(st.d)}</p>
-  <div class="verdict" style="background:${rgb(RISK_COL[r.risk])};color:${r.risk === 1 ? '#111' : '#fff'}">Risque résiduel ${fmtRR(r.mu.rr)} : ${esc(RISK_TXT[r.risk].split(' (')[0].toLowerCase())} ${inMargin ? '· sous votre limite' : '· au-dessus de votre limite'}</div>
+  <div class="verdict" style="background:${rgb(RISK_COL[r.risk])};color:${r.risk === 1 ? '#111' : '#fff'}">Risque résiduel ${fmtRR(r.mu.rr)} : ${esc(RISK_TXT[r.risk].split(' (')[0].toLowerCase())} ${inMargin ? '· sous ta limite' : '· au-dessus de ta limite'}</div>
   <div class="kv"><b>Altitude</b><span>${elev} m</span><b>Pente</b><span>${s.toFixed(0)}°</span><b>Exposition</b><span>${esc(ASP_FR[r.asp])}</span>
   <b>Neige estimée</b><span>${r.hs != null ? '≈ ' + r.hs + ' cm' : '–'}</span>
   <b>Neige fraîche 72 h</b><span>${Math.round(r.fresh)} cm (modèle à cette altitude)${r.rain >= 2 ? ` · pluie ${Math.round(r.rain)} mm` : ''}</span>
@@ -1330,16 +1294,16 @@ function statusLine() {
 }
 async function init() {
  readCtl(); legend(); S.dayOff = +$('dayoff').value;
- S.grid = buildSnowGrid(); drawStations(); goHtml(); if (!S.started) showTab(SUMMARY?.days?.length ? 'go' : 'legend'); S.started = true;
+ S.grid = buildSnowGrid(); drawStations(); goHtml(); if (!S.started) { showTab(SUMMARY?.days?.length ? 'go' : 'legend'); const m = location.hash.match(/route=(\d+)/); if (m) routeFor({id: +m[1]}).then(x => { if (x) { if (!showRoutes) { showRoutes = true; routeLabel(); } openRoute(x); } }); } S.started = true;
  $('obsview').innerHTML = obsHtml();
  setStatus('Chargement du bulletin SLF…');
- try { await loadBulletin(); } catch (e) { setStatus('Bulletin SLF indisponible (' + e.message + '). Réessayez avec Actualiser.'); return; }
+ try { await loadBulletin(); } catch (e) { setStatus('Bulletin SLF indisponible (' + e.message + '). Réessaie avec Actualiser.'); return; }
  setStatus('Chargement de la météo MeteoSuisse…');
  try { await loadWeather(); drawWx(); } catch (e) { S.wx = []; $('wx').innerHTML = '<p class="small">Météo indisponible : la carte n\'utilise que le bulletin et les stations.</p>'; }
  skiLayer.redraw(); overviewLayer.redraw(); drawRoutes(); onZoom();
  statusLine();
  const age = SNOW ? (Date.now() - new Date(SNOW.built)) / 36e5 : null;
- if (!SNOW || age > 36) $('info').insertAdjacentHTML('beforebegin', `<div class="warn">${SNOW ? `Les mesures des stations datent de ${Math.round(age)} h.` : 'Aucune mesure de station intégrée.'} Régénérez le fichier avec build_snow.py pour une hauteur de neige à jour.</div>`);
+ if (!SNOW || age > 36) $('info').insertAdjacentHTML('beforebegin', `<div class="warn">${SNOW ? `Les mesures des stations datent de ${Math.round(age)} h.` : 'Aucune mesure de station intégrée.'} Régénère le fichier avec build_snow.py pour une hauteur de neige à jour.</div>`);
 }
 init();
 }

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mounty · Trouve la bonne neige, choisis ton risque</title><meta name="description" content="Mounty : où trouver de la bonne neige en Suisse, et à quel risque d’avalanche. Bulletin SLF, mesures de neige, météo et relief.">
+<link rel="icon" href="brand/mounty-badge.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css"></head>
+<body><div class="topbar"><a class="brand" href="index.html"><img src="brand/mounty-badge.svg" alt=""><span>Moun<b>ty</b></span></a><nav class="site" aria-label="Pages"><a href="index.html" aria-current="page">Accueil</a><a href="carte.html" class="cta">Carte</a><a href="aide.html">Aide</a><a href="methode.html">Méthode</a></nav></div>
+<main>
+<section style="display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin:10px 0 30px">
+ <img src="brand/mounty-hello.svg" alt="Mounty, le chamois skieur, salue" style="width:190px">
+ <div style="flex:1 1 380px">
+  <h1 style="font-size:46px;margin:0 0 8px">Trouve la bonne neige,<br>choisis ton risque.</h1>
+  <p style="font-size:18px;margin:0 0 16px">Mounty croise le bulletin d'avalanches, les mesures de neige, la météo et le relief pour te dire où skier en Suisse, et à quel risque.</p>
+  <a class="btn" href="carte.html">Ouvrir la carte</a> <a class="btn alt" href="aide.html">Comment ça marche</a>
+ </div>
+</section>
+<section id="today"><p class="small">Chargement du résumé du jour…</p></section>
+<section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-top:34px">
+ <div class="card"><h3 style="margin-top:0">Où aller</h3><p>Chaque jour, les meilleurs secteurs et itinéraires de toute la Suisse, selon la neige, le danger et la météo.</p></div>
+ <div class="card"><h3 style="margin-top:0">Pente par pente</h3><p>Sur la carte, chaque pente est colorée selon la neige attendue et ton risque résiduel (méthode de Munter).</p></div>
+ <div class="card"><h3 style="margin-top:0">Tes itinéraires</h3><p>Fixe ton dénivelé et ta difficulté : Mounty classe les itinéraires du CAS et montre le profil de chaque sortie.</p></div>
+</section>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const Q = {powder: 3, cold_old: 2, spring: 3, spring_am: 1.5, wind_slab: 1.75, wind_affected: 1.25, wind_crust: 1, sun_crust: 1, wet: 1, rain_crust: .5, old: 1.5, thin: .5, none: 0};
+const T = {powder: 'poudreuse', cold_old: 'neige froide', spring: 'moquette', spring_am: 'regel dur', wind_slab: 'neige soufflée', wind_affected: 'neige ventée', wind_crust: 'croûte ventée', sun_crust: 'croûte de soleil', wet: 'neige mouillée', rain_crust: 'croûte de pluie', old: 'neige ancienne', thin: 'neige mince', none: 'pas de neige'};
+const G = [['Très bon', '#1d4ed8', '#fff'], ['Bon', '#3b9ee6', '#fff'], ['Moyen', '#c8b68c', '#111'], ['Médiocre', '#966e50', '#fff'], ['Déconseillé', '#c8371e', '#fff']];
+const tag = g => `<span class="tag" style="background:${g[1]};color:${g[2]}">${g[0]}</span>`;
+const sg = q => G[q >= 2.75 ? 0 : q >= 2 ? 1 : q >= 1.25 ? 2 : 3];
+const rg = r => r.rrMax > 1 || (r.expoMax || 0) > 2 ? G[4] : r.good >= 70 && !(r.expo > 0) ? G[0] : r.good >= 50 ? G[1] : r.good >= 30 ? G[2] : G[3];
+const km = (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 76);
+const hut = /(hütte|huette|cabane|capanna|rifugio|biwak|bivouac|bivacco)/i;
+fetch('summary.json').then(r => r.json()).then(S => {
+ const d = S.days[0]; if (!d) throw 0;
+ const ctr = r => [(r.bb[0] + r.bb[2]) / 2, (r.bb[1] + r.bb[3]) / 2];
+ const ok = (d.pool || []).filter(r => !hut.test(r.name) && !/^Abfahrt/i.test(r.name)).sort((a, b) => G.indexOf(rg(a)) - G.indexOf(rg(b)));
+ const out = []; for (const gap of [20, 10, 0]) for (const r of ok) { if (out.length >= 5) break; if (out.includes(r) || out.some(x => km(ctr(x), ctr(r)) < gap)) continue; out.push(r); }
+ const picks = d.picks.slice().sort((a, b) => G.indexOf(sg(Q[a.type] ?? 0)) - G.indexOf(sg(Q[b.type] ?? 0)) || b.score - a.score);
+ document.getElementById('today').innerHTML = `<h2 style="margin:0 0 4px">Aujourd'hui : ${esc(d.label)}</h2><p class="small" style="margin:0 0 14px">${esc(d.note)} Mis à jour le ${new Date(S.built).toLocaleString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'})}, pour deux personnes espacées, risque résiduel ≤ 1.</p>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px">
+ <div class="card"><h3 style="margin-top:0">Secteurs</h3>${picks.map((o, n) => `<p style="margin:0 0 10px"><b>${n + 1}. ${esc(o.region)}</b> ${tag(sg(Q[o.type] ?? 0))}<br><span class="small">Versants ${esc(o.aspFr)}, ${o.z0}–${o.z0 + 300} m · ${esc(T[o.type] || '')}${o.warn?.length ? ' · ⚠ ' + esc(o.warn[0]) : ''}</span></p>`).join('') || '<p>Aucun secteur recommandé.</p>'}</div>
+ <div class="card"><h3 style="margin-top:0">Itinéraires</h3>${out.map((r, n) => `<p style="margin:0 0 10px"><b>${n + 1}. <a href="carte.html#route=${r.id}">${esc(r.tgt || r.name)}</a></b> ${tag(rg(r))}<br><span class="small">${r.talt ? r.talt + ' m · ' : ''}${esc(r.diff || '')}${r.dplus ? ' · ≈ ' + r.dplus + ' m D+' : ''} · ${r.good} % de bonne neige</span></p>`).join('') || '<p>Aucun itinéraire.</p>'}
+ <p class="small" style="margin:0">Choisis ton D+ et ta difficulté dans <a href="carte.html">la carte</a>, onglet « Où aller ».</p></div></div>`;
+}).catch(() => { document.getElementById('today').innerHTML = '<p class="small">Le résumé du jour n\'est pas disponible. <a href="carte.html">Ouvre la carte</a>.</p>'; });
+</script>
+<footer>Mounty croise le bulletin d'avalanches et les stations du SLF, la météo de MétéoSuisse, le relief et les itinéraires de swisstopo et du CAS. Ce sont des estimations : elles ne remplacent ni le bulletin complet, ni l'observation sur le terrain.</footer>
+</body></html>

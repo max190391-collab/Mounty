@@ -200,6 +200,11 @@ function judge(c, off) {
   }
   await b.close();
   const summary = { built: new Date().toISOString(), settings: 'à deux espacés, RR ≤ 1 à 30°', days };
+  // version légère pour la page d'accueil (summary.json, à côté de la page)
+  try {
+    const lite = { ...summary, days: days.map(d => ({ ...d, picks: d.picks.map(({ pts, ...o }) => o), pool: (d.pool || []).slice(0, 60) })) };
+    fs.writeFileSync(path.join(path.dirname(file), 'summary.json'), JSON.stringify(lite));
+  } catch (e) { console.error('summary.json : ' + e.message); }
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('/*SUMMARY*/null')) throw new Error('emplacement du résumé absent');
   fs.writeFileSync(file, html.replace('/*SUMMARY*/null', JSON.stringify(summary).replace(/<\//g, '<\\/')));

@@ -1,0 +1,22 @@
+:root{--night:#1f3a5f;--rust:#b23a2a;--gold:#d9a23b;--cream:#f4ecdc;--paper:#fffaf0;--ink:#2b2420;--mute:#6b5f55;--line:#e2d8c4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.6 "Nunito",system-ui,sans-serif}
+a{color:var(--night)}
+h1,h2,h3,h4{font-family:"Fredoka",system-ui,sans-serif;font-weight:600;color:var(--night);line-height:1.2}
+.topbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--cream);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;font:600 26px/1 "Fredoka",sans-serif;color:var(--night)}
+.brand img{width:40px;height:40px}.brand b{color:var(--rust);font-weight:600}
+nav.site{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav.site a{font:600 16px "Fredoka",sans-serif;text-decoration:none;color:var(--mute);padding:6px 12px;border-radius:999px}
+nav.site a:hover{background:var(--paper);color:var(--night)}
+nav.site a[aria-current=page]{background:var(--night);color:#fff}
+nav.site a.cta{background:var(--rust);color:#fff}
+main{max-width:980px;margin:0 auto;padding:24px 20px 60px}
+.card{background:var(--paper);border:3px solid var(--ink);border-radius:18px;padding:16px 18px;box-shadow:5px 5px 0 var(--ink)}
+.btn{display:inline-block;background:var(--rust);color:#fff;text-decoration:none;font:600 18px "Fredoka",sans-serif;padding:10px 20px;border-radius:999px;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.btn.alt{background:var(--paper);color:var(--night)}
+.tag{display:inline-block;padding:1px 9px;border-radius:999px;font-weight:800;font-size:13px;vertical-align:middle}
+.small{font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+details summary{font:600 18px "Fredoka",sans-serif;color:var(--night);cursor:pointer}
+footer{max-width:980px;margin:0 auto;padding:0 20px 40px;font-size:13px;color:var(--mute)}
