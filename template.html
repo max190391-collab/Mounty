@@ -802,12 +802,13 @@ function hlRoute(r) {
  if (l0) L.circleMarker([l0[0], l0[1]], {pane: 'hl', radius: 7, color: '#fff', weight: 3, fillColor: '#e600ac', fillOpacity: 1, interactive: false}).bindTooltip(`${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}`, {permanent: true, direction: 'top', offset: [0, -8], className: 'hl-tip'}).addTo(hlLayer);
  map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14, padding: [30, 30]});
 }
-function hlSector(lat, lon, label) {
+function hlSector(lat, lon, label, pts) {
  clearHL();
- L.circle([lat, lon], {pane: 'hl', radius: 900, color: '#fff', weight: 7, fill: false, interactive: false}).addTo(hlLayer);
- L.circle([lat, lon], {pane: 'hl', radius: 900, color: '#e600ac', weight: 4, fillColor: '#e600ac', fillOpacity: .08, interactive: false, className: 'hl-pulse'}).addTo(hlLayer);
- L.circleMarker([lat, lon], {pane: 'hl', radius: 5, color: '#fff', weight: 2, fillColor: '#e600ac', fillOpacity: 1, interactive: false}).bindTooltip(esc(label), {permanent: true, direction: 'top', offset: [0, -6], className: 'hl-tip'}).addTo(hlLayer);
- map.setView([lat, lon], 13);
+ pts = (pts && pts.length ? pts : [[lat, lon]]).filter(p => kmDist(lat, lon, p[0], p[1]) < 12);
+ // toutes les pentes du secteur (exposition et tranche d'altitude) en points magenta, l'étiquette sur la plus représentative
+ for (const p of pts) L.circleMarker(p, {pane: 'hl', radius: 5, color: '#fff', weight: 1.5, fillColor: '#e600ac', fillOpacity: .85, interactive: false, className: 'hl-pulse'}).addTo(hlLayer);
+ L.circleMarker([lat, lon], {pane: 'hl', radius: 8, color: '#fff', weight: 3, fillColor: '#e600ac', fillOpacity: 1, interactive: false}).bindTooltip(esc(label), {permanent: true, direction: 'top', offset: [0, -8], className: 'hl-tip'}).addTo(hlLayer);
+ if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(.25), {maxZoom: 13}); else map.setView([lat, lon], 13);
 }
 function sectorLabel(o) { const reg = o.region || (o.f ? o.f.properties.regions[0].name : ''); const asp = o.aspFr || ASP_FR[o.asp] || o.asp || ''; return `${reg} · ${asp}${o.z0 != null ? ` · ${o.z0}–${o.z0 + 300} m` : ''}`; }
 async function routeFor(r) {
@@ -908,8 +909,8 @@ async function buildHist() {
     const key = f.properties.bulletinID + '|' + f.properties.regions[0].regionID;
     let h = H.get(key); if (!h) H.set(key, h = {f, cells: new Map()});
     const ck = sector(a) + '|' + Math.floor(zz / 300) * 300;
-    let cc = h.cells.get(ck); if (!cc) h.cells.set(ck, cc = {n: 0, lat: 0, lon: 0, z: 0, s: 0});
-    cc.n++; cc.lat += la; cc.lon += lo; cc.z += zz; cc.s += s;
+    let cc = h.cells.get(ck); if (!cc) h.cells.set(ck, cc = {n: 0, lat: 0, lon: 0, z: 0, s: 0, pts: []});
+    cc.n++; cc.lat += la; cc.lon += lo; cc.z += zz; cc.s += s; if (cc.pts.length < 400) cc.pts.push([+la.toFixed(4), +lo.toFixed(4)]);
    }
   }
   done++; $('bestgo').textContent = `Analyse du relief… ${done}/${jobs.length}`;
@@ -921,11 +922,14 @@ function bestSectors() {
  const out = [];
  for (const {f, cells} of S.hist.values()) for (const [k, c] of cells) {
   if (c.n < 12) continue;
-  const [asp, z0] = k.split('|'), lat = c.lat / c.n, lon = c.lon / c.n, zm = c.z / c.n;
+  // le centre de gravité de pentes éparses peut tomber hors du secteur (fond de vallée, autre région) :
+  // on garde la vraie pente échantillonnée la plus proche de ce centre, et toutes les pentes pour la mise en évidence
+  const [asp, z0] = k.split('|'), zm = c.z / c.n, cla = c.lat / c.n, clo = c.lon / c.n;
+  const [lat, lon] = (c.pts || []).reduce((a, p) => kmDist(cla, clo, p[0], p[1]) < kmDist(cla, clo, a[0], a[1]) ? p : a, c.pts?.[0] || [cla, clo]);
   const aspDeg = ASPECTS.indexOf(asp) * 45;
   const r30 = evaluate(lat, lon, zm, 30, aspDeg, f), r35 = evaluate(lat, lon, zm, 35, aspDeg, f);
   if (r30.type === 'none' || r30.type === 'thin' || r30.hs == null || r30.mu.rr > RR_MAX[S.tol]) continue; // sans station proche, hauteur inconnue : écarté
-  out.push({f, asp, z0: +z0, lat, lon, zm, n: c.n, r: r30, steep: r35.mu.rr <= RR_MAX[S.tol]});
+  out.push({f, asp, z0: +z0, lat, lon, zm, n: c.n, pts: c.pts, r: r30, steep: r35.mu.rr <= RR_MAX[S.tol]});
  }
  S.allOut = out;
  out.sort((a, b) => b.r.q - a.r.q || (b.steep - a.steep) || a.r.mu.rr - b.r.mu.rr || (b.r.hs ?? 0) - (a.r.hs ?? 0) || b.n - a.n);
@@ -936,7 +940,7 @@ function bestSectors() {
   <span class="small">${esc(ST[o.r.type].t)}, ≈ ${o.r.hs ?? '?'} cm · RR ${fmtRR(o.r.mu.rr)} à 30°${o.steep ? ', 35° encore acceptable' : ', rester sous 30°'}</span></span>
   <button type="button" data-n="${n}">Voir</button></div>`).join('') : '<p>Aucun secteur de cette zone ne combine assez de neige et un risque sous votre limite.</p>'}`;
 }
-$('best').addEventListener('click', ev => { const b = ev.target.closest('button[data-n]'); if (!b) return; const o = S.top[+b.dataset.n]; hlSector(o.lat, o.lon, sectorLabel(o)); });
+$('best').addEventListener('click', ev => { const b = ev.target.closest('button[data-n]'); if (!b) return; const o = S.top[+b.dataset.n]; hlSector(o.lat, o.lon, sectorLabel(o), o.pts); });
 async function runBest() {
  if (!S.features.length) return;
  if (map.getZoom() < 9) { $('best').innerHTML = '<p class="warn">Zoomez sur un massif, puis relancez.</p>'; return; }
@@ -974,7 +978,7 @@ function goHtml() {
  ${SNOW?.obs?.summary ? `<h3 style="margin:16px 0 2px">Webcams</h3><p class="small">${esc(SNOW.obs.summary)}</p>` : ''}`;
 }
 $('go').addEventListener('click', ev => { const br = ev.target.closest('button[data-rt]'); if (br) { const d = +br.dataset.d, r = SUMMARY.days[d].routes[+br.dataset.rt]; if (S.dayOff !== d) setDay(d); if (!showRoutes) { showRoutes = true; try { localStorage.setItem('skicondis-routes', '1'); } catch (e) {} routeLabel(); } routeFor(r).then(x => x ? hlRoute(x) : map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14})); return; }
- const b = ev.target.closest('button[data-n]'); if (!b) return; const d = +b.dataset.d, o = SUMMARY.days[d].picks[+b.dataset.n]; if (S.dayOff !== d) setDay(d); hlSector(o.lat, o.lon, sectorLabel(o)); });
+ const b = ev.target.closest('button[data-n]'); if (!b) return; const d = +b.dataset.d, o = SUMMARY.days[d].picks[+b.dataset.n]; if (S.dayOff !== d) setDay(d); hlSector(o.lat, o.lon, sectorLabel(o), o.pts); });
 // Détail d'un secteur pour le résumé : neige de base mesurée, neige à venir, météo du jour
 function sectorInfo(lat, lon, z, asp) {
  const f = findRegion(lon, lat, S.features), aspDeg = ASPECTS.indexOf(asp) * 45, b = bandIdx(z);
