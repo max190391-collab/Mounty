@@ -94,7 +94,9 @@ def main():
             'caught': int(sum(num(r.get('number.caught')) or 0 for r in rs)),
             'y0': yrs[0] if yrs else None, 'y1': yrs[-1] if yrs else None,
             'dl': dl, 'asp': dict(a8.most_common()), 'z0': int(min(zs)) if zs else None, 'z1': int(max(zs)) if zs else None,
-            'inc': incs.most_common(1)[0][0] if incs else None, 'mo': dict(sorted(mo.items())),
+            'inc': incs.most_common(1)[0][0] if incs else None,
+            # points de départ de chaque avalanche (précision variable selon coordinates.quality)
+            'pts': [[round(num(r['start.zone.coordinates.latitude']), 4), round(num(r['start.zone.coordinates.longitude']), 4)] for r in rs], 'mo': dict(sorted(mo.items())),
         })
     out.sort(key=lambda c: -c['n'])
     OUT.write_text(json.dumps({'source': 'SLF, Avalanche accidents in Switzerland since 1970/71, EnviDat (doi:10.16904/envidat.411), CC BY 4.0',

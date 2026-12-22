@@ -984,7 +984,7 @@ function avHistHtml(c) {
  const dl = c.dl.map((v, i) => v ? `${i + 1} : ${v}` : '').filter(Boolean).join(' · ');
  return `<b>${c.n} avalanche${c.n > 1 ? 's' : ''} connue${c.n > 1 ? 's' : ''} ici</b> (avec des personnes prises)<br><span class="small">randonnée et hors-piste, ${c.y0 === c.y1 ? c.y0 : `${c.y0} à ${c.y1}`}</span>
   <div class="kv" style="margin-top:4px"><b>Danger prévu</b><span>${dl || '–'}</span><b>Versants</b><span>${top(c.asp, k => ASP_FR[k] || k) || '–'}</span><b>Départ</b><span>${c.z0 ? (c.z0 === c.z1 ? `${c.z0} m` : `${c.z0} à ${c.z1} m`) : '–'}${c.inc ? `, pente ${String(c.inc).includes('–') ? '' : '≈ '}${c.inc}°` : ''}</span><b>Mois</b><span>${top(c.mo, k => MOIS[+k - 1]) || '–'}</span></div>
-  <div class="src">Source : SLF, accidents d'avalanche en Suisse depuis 1970/71 (EnviDat, CC BY), regroupés par cases d'environ 1 km ; positions volontairement approximatives · <a href="https://www.envidat.ch/dataset/avalanche-accidents-in-switzerland-since-1970-71" target="_blank" rel="noopener">jeu de données</a></div>`;
+  <div class="src">Source : SLF, accidents d'avalanche en Suisse depuis 1970/71 (EnviDat, CC BY), regroupés par cases d'environ 1 km ; croix = point de départ déclaré, dont la précision varie (parfois volontairement dégradée) · <a href="https://www.envidat.ch/dataset/avalanche-accidents-in-switzerland-since-1970-71" target="_blank" rel="noopener">jeu de données</a></div>`;
 }
 async function drawAvHist() {
  avHistLayer.clearLayers();
@@ -996,8 +996,10 @@ async function drawAvHist() {
   if (!b.contains([c.lat, c.lon])) continue;
   // carré d'environ 1 km (pas un cercle, pour ne pas le confondre avec les lieux du fond de carte), plus foncé là où il y a eu plus d'avalanches
   const dy = .0045, dx = .0065;
-  L.rectangle([[c.lat - dy, c.lon - dx], [c.lat + dy, c.lon + dx]], {color: '#5a1e0e', weight: 1.2, fillColor: '#5a1e0e', fillOpacity: Math.min(.55, .2 + .08 * c.n), bubblingMouseEvents: false})
+  L.rectangle([[c.lat - dy, c.lon - dx], [c.lat + dy, c.lon + dx]], {color: '#5a1e0e', weight: 1.2, fillColor: '#5a1e0e', fillOpacity: map.getZoom() >= 13 ? .1 : Math.min(.55, .2 + .08 * c.n), dashArray: map.getZoom() >= 13 ? '5 4' : null, bubblingMouseEvents: false})
    .bindTooltip(avHistTip(c)).bindPopup(() => avHistHtml(c), {maxWidth: 290}).addTo(avHistLayer);
+  // croix au point de départ de chaque avalanche, pour voir quelle pente surveiller dans le carré (dès le zoom 12)
+  if (map.getZoom() >= 12) for (const [la, lo] of c.pts || []) L.marker([la, lo], {keyboard: false, bubblingMouseEvents: false, icon: L.divIcon({className: '', iconSize: [14, 14], iconAnchor: [7, 7], html: '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><path d="M3 3l8 8M11 3l-8 8" stroke="#5a1e0e" stroke-width="2.2" stroke-linecap="round"/></svg>'})}).bindTooltip(avHistTip(c)).bindPopup(() => avHistHtml(c), {maxWidth: 290}).addTo(avHistLayer);
  }
  avLabel();
 }
@@ -1036,7 +1038,7 @@ function legend() {
   <div><span class="sw" style="background:#FFF8E7;height:3px;margin-top:8px;box-shadow:0 0 0 1.5px #2B2420"></span><span>Trait crème cerné de brun : itinéraire de ski swisstopo / CAS avec topo (bouton sentier de la carte). Tirets crème plus fins : tronçon sans topo (« Keine Routeninfo »), analysé quand même au clic.</span></div>
   <div><span class="sw" style="background:#ff8c00;height:5px;margin-top:8px"></span><span>Orange : passage sous une pente raide (≥ 30°) au-dessus de ta limite qui peut partir sans toi : sous-couche fragile (déclenchement à distance) ou départ spontané (neige fraîche au double de la hauteur critique, réchauffement l'après-midi, danger 4).</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #7f1d1d;transform:rotate(45deg) scale(.8)"></span><span>Losange : avalanche récente signalée au SLF (1 à 3 jours), blanc si spontanée, bordeaux si déclenchée par une personne ; plus grand si l'avalanche est grande. Observations non vérifiées.</span></div>
-  <div><span class="sw" style="background:rgba(90,30,14,.4);border:1.2px solid #5a1e0e"></span><span>Carré brun-rouge (≈ 1 km) : zone où des avalanches ont pris des randonneurs ou des skieurs hors-piste depuis 1970, plus foncé si elles sont nombreuses ; survol ou clic pour les versants, l'altitude, la pente, le danger prévu et les mois. Visible dès le zoom 10.</span></div>
+  <div><span class="sw" style="background:rgba(90,30,14,.4);border:1.2px solid #5a1e0e"></span><span>Carré brun-rouge (≈ 1 km) : zone où des avalanches ont pris des randonneurs ou des skieurs hors-piste depuis 1970, plus foncé si elles sont nombreuses ; dès le zoom 12, une croix marque le point de départ de chaque avalanche ; survol ou clic pour les versants, l'altitude, la pente, le danger prévu et les mois. Visible dès le zoom 10.</span></div>
   <div><span class="sw" style="background:#e600ac;height:5px;margin-top:7px;box-shadow:0 0 0 2px #fff"></span><span>Magenta clignotant : itinéraire ou secteur choisi avec « Voir ». Un clic sur la carte l'efface.</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #111;border-radius:50%"></span><span>Point blanc : le point cliqué, détaillé dans ce panneau.</span></div>
   <p class="small">Les couleurs de fond changent avec le menu « Carte » : où skier, type de neige, risque, hauteur de neige (légende ci-dessus). En vue d'ensemble (zoom 8 à 10), elles sont approximatives.</p></details>`;
