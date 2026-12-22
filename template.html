@@ -947,6 +947,11 @@ function loadAvRecent() {
  return avRecentP;
 }
 const avHuman = p => /HUMAN|PERSON|SKI/i.test(p.triggerType || '');
+function avRecentTip(o) {
+ const p = o.p, t = p.triggerDateTime ? new Date(p.triggerDateTime) : null;
+ const typ = avFr(p.avalancheType), sz = AV_SIZE[String(p.avalancheSize || '').toUpperCase()];
+ return `<b>Avalanche${typ ? ' : ' + esc(typ) : ''}</b>, ${esc(avFr(p.triggerType) || 'déclenchement inconnu')}${sz ? `, taille ${sz}` : ''}<br>${[p.startZoneAspect ? 'versant ' + (ASP_FR[p.startZoneAspect] || p.startZoneAspect) : null, p.startZoneElevation ? p.startZoneElevation + ' m' : null, avFr(p.avalancheMoisture) ? 'neige ' + avFr(p.avalancheMoisture) : null].filter(Boolean).map(esc).join(' · ')}${t ? `<br>${esc(t.toLocaleString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'}))}` : ''}`;
+}
 function avRecentHtml(o) {
  const p = o.p, t = p.triggerDateTime ? new Date(p.triggerDateTime) : null;
  return `<b>Avalanche ${esc(avFr(p.triggerType) || '')}</b><br><span class="small">${t ? esc(t.toLocaleString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'})) + ` (${esc(ageTxt(t))})` : 'date inconnue'}</span>
@@ -961,18 +966,23 @@ async function drawAvRecent() {
   const sz = AV_SIZE[String(o.p.avalancheSize || '').toUpperCase()] || 2, hum = avHuman(o.p);
   // losange : spontanée = blanc cerné de bordeaux, déclenchée par une personne = bordeaux plein ; taille selon l'avalanche
   const w = 13 + sz * 3;
-  L.marker([o.lat, o.lon], {keyboard: false, title: 'Avalanche', icon: L.divIcon({className: '', iconSize: [w, w], iconAnchor: [w / 2, w / 2], html: `<svg viewBox="0 0 20 20" width="${w}" height="${w}" aria-hidden="true"><path d="M10 1.5 18.5 10 10 18.5 1.5 10z" fill="${hum ? '#7f1d1d' : '#fff'}" stroke="${hum ? '#fff' : '#7f1d1d'}" stroke-width="2.2"/></svg>`})})
-   .bindPopup(() => avRecentHtml(o), {maxWidth: 280}).addTo(avRecentLayer);
+  L.marker([o.lat, o.lon], {keyboard: false, icon: L.divIcon({className: '', iconSize: [w, w], iconAnchor: [w / 2, w / 2], html: `<svg viewBox="0 0 20 20" width="${w}" height="${w}" aria-hidden="true"><path d="M10 1.5 18.5 10 10 18.5 1.5 10z" fill="${hum ? '#7f1d1d' : '#fff'}" stroke="${hum ? '#fff' : '#7f1d1d'}" stroke-width="2.2"/></svg>`})})
+   .bindTooltip(avRecentTip(o)).bindPopup(() => avRecentHtml(o), {maxWidth: 280}).addTo(avRecentLayer);
  }
  avLabel();
 }
 let avHist = null, avHistP = null;
 function loadAvHist() { if (!avHistP) avHistP = fetch('avalanches_hist.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(d => (avHist = d)).catch(e => { avHistP = null; throw e; }); return avHistP; }
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const topK = (o, f, k = 2) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, k).map(([x]) => f(x)).join(', ');
+function avHistTip(c) {
+ const dmax = c.dl.indexOf(Math.max(...c.dl));
+ return `<b>${c.n} avalanche${c.n > 1 ? 's' : ''} avec des personnes prises</b> (${c.y0 === c.y1 ? c.y0 : `${c.y0}–${c.y1}`})<br>${[c.asp && Object.keys(c.asp).length ? 'versants ' + topK(c.asp, k => ASP_FR[k] || k) : null, c.z0 ? (c.z0 === c.z1 ? `${c.z0} m` : `${c.z0}–${c.z1} m`) : null, c.inc ? `≈ ${c.inc}°` : null, Math.max(...c.dl) ? `surtout par danger ${dmax + 1}` : null].filter(Boolean).join(' · ')}`;
+}
 function avHistHtml(c) {
  const top = (o, f) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${f(k)} (${v})`).join(', ');
  const dl = c.dl.map((v, i) => v ? `${i + 1} : ${v}` : '').filter(Boolean).join(' · ');
- return `<b>${c.n} accident${c.n > 1 ? 's' : ''} d'avalanche connu${c.n > 1 ? 's' : ''} ici</b><br><span class="small">randonnée et hors-piste, ${c.y0 === c.y1 ? c.y0 : `${c.y0} à ${c.y1}`} · ${c.caught} personne${c.caught > 1 ? 's' : ''} prise${c.caught > 1 ? 's' : ''}${c.dead ? `, <b>${c.dead} mort${c.dead > 1 ? 's' : ''}</b>` : ''}</span>
+ return `<b>${c.n} avalanche${c.n > 1 ? 's' : ''} connue${c.n > 1 ? 's' : ''} ici</b> (avec des personnes prises)<br><span class="small">randonnée et hors-piste, ${c.y0 === c.y1 ? c.y0 : `${c.y0} à ${c.y1}`}</span>
   <div class="kv" style="margin-top:4px"><b>Danger prévu</b><span>${dl || '–'}</span><b>Versants</b><span>${top(c.asp, k => ASP_FR[k] || k) || '–'}</span><b>Départ</b><span>${c.z0 ? (c.z0 === c.z1 ? `${c.z0} m` : `${c.z0} à ${c.z1} m`) : '–'}${c.inc ? `, pente ≈ ${c.inc}°` : ''}</span><b>Mois</b><span>${top(c.mo, k => MOIS[+k - 1]) || '–'}</span></div>
   <div class="src">Source : SLF, accidents d'avalanche en Suisse depuis 1970/71 (EnviDat, CC BY), regroupés par cases d'environ 1 km ; positions volontairement approximatives · <a href="https://www.envidat.ch/dataset/avalanche-accidents-in-switzerland-since-1970-71" target="_blank" rel="noopener">jeu de données</a></div>`;
 }
@@ -980,20 +990,21 @@ async function drawAvHist() {
  avHistLayer.clearLayers();
  if (!showAvH) return avLabel();
  if (map.getZoom() < 10) return avLabel();
- try { await loadAvHist(); } catch (e) { avLabel('', 'zones d\'accidents indisponibles'); return; }
+ try { await loadAvHist(); } catch (e) { avLabel('', 'zones d\'avalanches indisponibles'); return; }
  const b = map.getBounds().pad(.2);
  for (const c of avHist.cells) {
   if (!b.contains([c.lat, c.lon])) continue;
-  // cercle brun foncé : plein si des personnes y sont mortes, en tirets sinon ; la taille croît avec le nombre d'accidents
-  L.circleMarker([c.lat, c.lon], {radius: Math.min(18, 5 + 3 * Math.sqrt(c.n)), color: '#2B2420', weight: c.dead ? 2.5 : 2, dashArray: c.dead ? null : '4 3', fillColor: '#2B2420', fillOpacity: .12})
-   .bindTooltip(`${c.n} accident${c.n > 1 ? 's' : ''} depuis ${c.y0}${c.dead ? `, ${c.dead} mort${c.dead > 1 ? 's' : ''}` : ''}`).bindPopup(() => avHistHtml(c), {maxWidth: 290}).addTo(avHistLayer);
+  // carré d'environ 1 km (pas un cercle, pour ne pas le confondre avec les lieux du fond de carte), plus foncé là où il y a eu plus d'avalanches
+  const dy = .0045, dx = .0065;
+  L.rectangle([[c.lat - dy, c.lon - dx], [c.lat + dy, c.lon + dx]], {color: '#5a1e0e', weight: 1.2, fillColor: '#5a1e0e', fillOpacity: Math.min(.55, .2 + .08 * c.n), bubblingMouseEvents: false})
+   .bindTooltip(avHistTip(c)).bindPopup(() => avHistHtml(c), {maxWidth: 290}).addTo(avHistLayer);
  }
  avLabel();
 }
 function avLabel(errR, errH) {
  const r = $('avrbtn'), h = $('avhbtn');
  if (r) mState(r, showAvR, errR ? `Avalanches récentes indisponibles (${errR})` : showAvR ? `Avalanches récentes signalées au SLF${avRecent ? ` : ${avRecent.length}` : ''} (clic pour masquer)` : 'Avalanches récentes masquées (clic pour afficher)');
- if (h) mState(h, showAvH, errH ? errH : showAvH ? (map.getZoom() < 10 ? 'Zones d\'accidents connues : zoome (niveau 10 et plus) pour les voir (clic pour masquer)' : 'Zones d\'accidents connues depuis 1970 (clic pour masquer)') : 'Zones d\'accidents connues masquées (clic pour afficher)');
+ if (h) mState(h, showAvH, errH ? errH : showAvH ? (map.getZoom() < 10 ? 'Zones d\'avalanches connues : zoome (niveau 10 et plus) pour les voir (clic pour masquer)' : 'Zones d\'avalanches connues depuis 1970 (clic pour masquer)') : 'Zones d\'avalanches connues masquées (clic pour afficher)');
 }
 for (const [id, key, fn] of [['avrbtn', 'aval', () => { showAvR = !showAvR; try { localStorage.setItem('mounty-avr', showAvR ? '1' : '0'); } catch (e) {} drawAvRecent(); }], ['avhbtn', 'avhist', () => { showAvH = !showAvH; try { localStorage.setItem('mounty-avh', showAvH ? '1' : '0'); } catch (e) {} drawAvHist(); }]]) {
  const c = L.control({position: 'topleft'});
@@ -1015,9 +1026,9 @@ function legend() {
  else if (m === 'risk') h = `<h2>Risque résiduel (méthode de réduction)</h2>${RISK_TXT.map((t, k) => `<div><span class="sw" style="background:${rgb(RISK_COL[k])}"></span><span>${t}</span></div>`).join('')}<p class="small">RR = potentiel de danger du bulletin (2, 4, 8 ou 16 selon le niveau) divisé par les facteurs de réduction : pente (moins de 30° ×6, 30 à 34° ×4, 35 à 39° ×2), exposition (hors zones critiques du bulletin ×4, versants sud ×3, est ou ouest ×2), groupe (à deux espacés ×3). RR ≤ 1 est le seuil standard de Munter. Pentes de 25° et plus. Les pentes douces restent exposées aux pentes raides qui les dominent.</p>`;
  else h = `<h2>Hauteur de neige estimée</h2>${[['≥ 150 cm', [30, 64, 175]], ['80 à 150 cm', [59, 130, 246]], ['40 à 80 cm', [147, 197, 253]], ['15 à 40 cm', [219, 234, 254]]].map(([t, c]) => `<div><span class="sw" style="background:${rgb(c)}"></span><span>${t}</span></div>`).join('')}<p class="small">Corrigée selon l'exposition et le vent. Les cercles sur la carte indiquent les hauteurs mesurées aux stations.</p>`;
  $('legend').innerHTML = h + `<details class="small" style="margin-top:8px"><summary><b>Tous les symboles de la carte</b></summary>
-  <div><span class="sw" style="background:#1F3A5F;border-radius:4px"></span><span>Boutons de la carte (fond bleu nuit = activé, survole-les pour le détail) : triangle = danger en aplats ou en contours ; caméra = webcams ; repère = sorties et profils (chaque clic : 1, 3, 7 jours, masqués) ; sentier = itinéraires ; montagne = avalanches récentes ; cercle et horloge = zones d'accidents connues.</span></div>
+  <div><span class="sw" style="background:#1F3A5F;border-radius:4px"></span><span>Boutons de la carte (fond bleu nuit = activé, survole-les pour le détail) : triangle = danger en aplats ou en contours ; caméra = webcams ; repère = sorties et profils (chaque clic : 1, 3, 7 jours, masqués) ; sentier = itinéraires ; montagne = avalanches récentes ; horloge = zones d'avalanches connues.</span></div>
   <div><span class="sw" style="background:none;border:1.5px dashed #333"></span><span>Région du bulletin SLF (contour), avec son niveau de danger : ${[1, 2, 3, 4, 5].map(l => `<span class="lvl" style="background:${LVL_COL[l]};padding:0 5px;border:1px solid #333;border-radius:4px">${l}</span>`).join(' ')} (faible à très fort ; + ou − : haut ou bas du niveau). Bouton triangle de la carte : aplats de ces couleurs en vue d'ensemble.</span></div>
-  <div><span class="sw" style="background:#3b82f6;border-radius:50%"></span><span>Station de mesure SLF : hauteur de neige mesurée (bleu ≥ 40 cm, bleu clair 15 à 40 cm, gris moins) ; la taille croît avec la hauteur.</span></div>
+  <div><span class="sw" style="background:#3b82f6;border-radius:50%"></span><span>Station de mesure SLF : hauteur de neige mesurée (bleu ≥ 40 cm, bleu clair 15 à 40 cm, gris moins), même taille pour toutes.</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #1c4f8a;border-radius:50%"></span><span>Flèche dans un cercle : vent mesuré sur 72 h (rouge = transport de neige probable). Cercle pointillé : vent du modèle par région (couche « Météo modèle »).</span></div>
   <div><span class="sw" style="background:#0b4f8a;border-radius:3px"></span><span>Caméra bleue : webcam panoramique Roundshot (aperçu au clic).</span></div>
   <div><span class="sw" style="background:#3b9ee6;clip-path:polygon(50% 0,100% 100%,0 100%)"></span><span>Triangle : sortie Camptocamp, couleur selon les conditions (bleu foncé excellentes, bleu bonnes, beige moyennes, brun mauvaises, bordeaux exécrables) ; plus pâle si ancienne.</span></div>
@@ -1025,7 +1036,7 @@ function legend() {
   <div><span class="sw" style="background:#FFF8E7;height:3px;margin-top:8px;box-shadow:0 0 0 1.5px #2B2420"></span><span>Trait crème cerné de brun : itinéraire de ski swisstopo / CAS avec topo (bouton sentier de la carte). Tirets crème plus fins : tronçon sans topo (« Keine Routeninfo »), analysé quand même au clic.</span></div>
   <div><span class="sw" style="background:#ff8c00;height:5px;margin-top:8px"></span><span>Orange : passage sous une pente raide (≥ 30°) au-dessus de ta limite qui peut partir sans toi : sous-couche fragile (déclenchement à distance) ou départ spontané (neige fraîche au double de la hauteur critique, réchauffement l'après-midi, danger 4).</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #7f1d1d;transform:rotate(45deg) scale(.8)"></span><span>Losange : avalanche récente signalée au SLF (1 à 3 jours), blanc si spontanée, bordeaux si déclenchée par une personne ; plus grand si l'avalanche est grande. Observations non vérifiées.</span></div>
-  <div><span class="sw" style="background:rgba(43,36,32,.12);border:2px dashed #2B2420;border-radius:50%"></span><span>Cercle brun : zone d'accidents d'avalanche connus depuis 1970 (randonnée et hors-piste), trait plein s'il y a eu des morts ; clic pour le niveau de danger prévu, les versants, l'altitude et les mois. Visible dès le zoom 10.</span></div>
+  <div><span class="sw" style="background:rgba(90,30,14,.4);border:1.2px solid #5a1e0e"></span><span>Carré brun-rouge (≈ 1 km) : zone où des avalanches ont pris des randonneurs ou des skieurs hors-piste depuis 1970, plus foncé si elles sont nombreuses ; survol ou clic pour les versants, l'altitude, la pente, le danger prévu et les mois. Visible dès le zoom 10.</span></div>
   <div><span class="sw" style="background:#e600ac;height:5px;margin-top:7px;box-shadow:0 0 0 2px #fff"></span><span>Magenta clignotant : itinéraire ou secteur choisi avec « Voir ». Un clic sur la carte l'efface.</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #111;border-radius:50%"></span><span>Point blanc : le point cliqué, détaillé dans ce panneau.</span></div>
   <p class="small">Les couleurs de fond changent avec le menu « Carte » : où skier, type de neige, risque, hauteur de neige (légende ci-dessus). En vue d'ensemble (zoom 8 à 10), elles sont approximatives.</p></details>`;
@@ -1522,7 +1533,7 @@ function drawStations() {
  S.wind = (SNOW?.stations || []).filter(s => s.wMax != null);
  for (const s of SNOW?.stations || []) {
   if (s.hs != null) {
-   const r = 6 + Math.min(10, s.hs / 20);
+   const r = 7; // même taille pour toutes les stations (la couleur dit la hauteur)
    const tt = `<b>${esc(s.name)}</b> (${s.z} m, ${s.type === 'MANUAL' ? 'observateur' : 'IMIS'})<br>Neige : ${s.hs} cm${s.hn24 != null ? ` · +${s.hn24} cm en 24 h` : ''}${s.hn72 != null ? ` · jusqu'à +${s.hn72} cm en 72 h` : ''}${s.ta != null ? `<br>Air ${s.ta} °C (max 24 h ${s.taMax24} °C)` : ''}${s.tssMax24 != null ? ` · surface max ${s.tssMax24} °C` : ''}`;
    L.circleMarker([s.lat, s.lon], {radius: r, color: '#0b2a6b', weight: 1.5, fillColor: s.hs >= 40 ? '#3b82f6' : s.hs >= 15 ? '#bfdbfe' : '#e5e7eb', fillOpacity: .9})
     .bindTooltip(tt).bindPopup(() => tt + stSrc(s), {maxWidth: 280}).addTo(stLayer);
@@ -1542,7 +1553,7 @@ function drawStations() {
  for (const o of SNOW?.c2c || []) {
   if (ageDays(o.date) > S.fieldDays + 1) continue; // date sans heure : la journée entière compte
   const col = C2C_COL[o.cond] || '#666';
-  L.marker([o.lat, o.lon], {keyboard: false, title: o.title, opacity: Math.max(.45, Math.exp(-ageDays(o.date) / 4)), icon: L.divIcon({className: '', iconSize: [20, 20], iconAnchor: [10, 10], html: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1 L19 18 H1 Z" fill="${col}" stroke="${o.src === 'perso' ? '#e600ac' : '#fff'}" stroke-width="${o.src === 'perso' ? 2.5 : 1.5}"/></svg>`})})
+  L.marker([o.lat, o.lon], {keyboard: false, title: o.title, opacity: ageDays(o.date) > 3 ? .8 : 1, icon: L.divIcon({className: '', iconSize: [20, 20], iconAnchor: [10, 10], html: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1 L19 18 H1 Z" fill="${col}" stroke="${o.src === 'perso' ? '#e600ac' : '#fff'}" stroke-width="${o.src === 'perso' ? 2.5 : 1.5}"/></svg>`})})
    .bindPopup(o.src === 'perso' ? `<b>${esc(o.title)}</b><br><span class="small">Retour de terrain du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}</span><br>Conditions : ${esc(C2C_FR[o.cond] || '–')} · neige : ${esc(C2C_FR[o.snowQ] || '–')}${o.upSnow ? `<br>Skis aux pieds dès ${o.upSnow} m` : ''}${o.note ? `<br>${esc(o.note)}` : ''}<div class="src">Source : ton retour de terrain, envoyé dans Mounty</div>` : `<b>${esc(o.title)}</b><br><span class="small">Sortie Camptocamp du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? `, versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}</span><br>
    Conditions : ${esc(C2C_FR[o.cond] || '–')} · neige : ${esc(C2C_FR[o.snowQ] || '–')} · quantité : ${esc(C2C_FR[o.snowN] || '–')}${o.upSnow ? `<br>Skis aux pieds dès ${o.upSnow} m${o.downSnow ? `, déchaussé à ${o.downSnow} m` : ''}` : ''}${o.glacier ? `<br>Glacier : ${esc(GL_FR[o.glacier] || o.glacier)}` : ''}${o.aval?.length ? `<br><b style="color:var(--acc)">${esc(o.aval.map(a => AV_FR[a] || a).join(', '))}</b>` : ''}<br>
    <a href="https://www.camptocamp.org/outings/${o.id}" target="_blank" rel="noopener">Lire le compte rendu</a> <span class="small">(© les auteurs, CC BY-NC-ND)</span>`).addTo(fieldLayer);
@@ -1552,7 +1563,7 @@ function drawStations() {
  for (const [id, la, lo, dt, ty, st] of SNOW?.profiles || []) {
   if (ageDays(dt) > S.fieldDays) continue;
   const [col, txt] = STAB[st] || ['#9ca3af', 'non évaluée'];
-  L.marker([la, lo], {keyboard: false, opacity: Math.max(.45, Math.exp(-ageDays(dt) / 4)), icon: L.divIcon({className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="${col}" stroke="#fff" stroke-width="1.5"/></svg>`})})
+  L.marker([la, lo], {keyboard: false, opacity: ageDays(dt) > 3 ? .8 : 1, icon: L.divIcon({className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="${col}" stroke="#fff" stroke-width="1.5"/></svg>`})})
    .bindPopup(() => `<b>Profil de neige SLF</b><br><span class="small">${esc(new Date(dt).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(dt))}) · ${esc(PTYPE[ty] || ty)} · stabilité ${esc(txt)}</span><br><a href="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/pdf" target="_blank" rel="noopener"><img src="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/webp" alt="Profil de neige" style="width:260px;max-width:100%;display:block;margin:6px 0" loading="lazy"></a><a href="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/pdf" target="_blank" rel="noopener">Ouvrir le profil complet (PDF)</a><div class="src">Source : SLF, profils de neige des 7 derniers jours · <a href="https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/snow-maps/" target="_blank" rel="noopener">carte des profils</a></div>`, {maxWidth: 280}).addTo(fieldLayer);
  }
  for (const [id, n, la, lo, alt, u] of SNOW?.cams || []) {
