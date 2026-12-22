@@ -977,13 +977,13 @@ const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août'
 const topK = (o, f, k = 2) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, k).map(([x]) => f(x)).join(', ');
 function avHistTip(c) {
  const dmax = c.dl.indexOf(Math.max(...c.dl));
- return `<b>${c.n} avalanche${c.n > 1 ? 's' : ''} avec des personnes prises</b> (${c.y0 === c.y1 ? c.y0 : `${c.y0}–${c.y1}`})<br>${[c.asp && Object.keys(c.asp).length ? 'versants ' + topK(c.asp, k => ASP_FR[k] || k) : null, c.z0 ? (c.z0 === c.z1 ? `${c.z0} m` : `${c.z0}–${c.z1} m`) : null, c.inc ? `≈ ${c.inc}°` : null, Math.max(...c.dl) ? `surtout par danger ${dmax + 1}` : null].filter(Boolean).join(' · ')}`;
+ return `<b>${c.n} avalanche${c.n > 1 ? 's' : ''} avec des personnes prises</b> (${c.y0 === c.y1 ? c.y0 : `${c.y0}–${c.y1}`})<br>${[c.asp && Object.keys(c.asp).length ? 'versants ' + topK(c.asp, k => ASP_FR[k] || k) : null, c.z0 ? (c.z0 === c.z1 ? `${c.z0} m` : `${c.z0}–${c.z1} m`) : null, c.inc ? (String(c.inc).includes('–') ? `pente ${c.inc}°` : `≈ ${c.inc}°`) : null, Math.max(...c.dl) ? `surtout par danger ${dmax + 1}` : null].filter(Boolean).join(' · ')}`;
 }
 function avHistHtml(c) {
  const top = (o, f) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${f(k)} (${v})`).join(', ');
  const dl = c.dl.map((v, i) => v ? `${i + 1} : ${v}` : '').filter(Boolean).join(' · ');
  return `<b>${c.n} avalanche${c.n > 1 ? 's' : ''} connue${c.n > 1 ? 's' : ''} ici</b> (avec des personnes prises)<br><span class="small">randonnée et hors-piste, ${c.y0 === c.y1 ? c.y0 : `${c.y0} à ${c.y1}`}</span>
-  <div class="kv" style="margin-top:4px"><b>Danger prévu</b><span>${dl || '–'}</span><b>Versants</b><span>${top(c.asp, k => ASP_FR[k] || k) || '–'}</span><b>Départ</b><span>${c.z0 ? (c.z0 === c.z1 ? `${c.z0} m` : `${c.z0} à ${c.z1} m`) : '–'}${c.inc ? `, pente ≈ ${c.inc}°` : ''}</span><b>Mois</b><span>${top(c.mo, k => MOIS[+k - 1]) || '–'}</span></div>
+  <div class="kv" style="margin-top:4px"><b>Danger prévu</b><span>${dl || '–'}</span><b>Versants</b><span>${top(c.asp, k => ASP_FR[k] || k) || '–'}</span><b>Départ</b><span>${c.z0 ? (c.z0 === c.z1 ? `${c.z0} m` : `${c.z0} à ${c.z1} m`) : '–'}${c.inc ? `, pente ${String(c.inc).includes('–') ? '' : '≈ '}${c.inc}°` : ''}</span><b>Mois</b><span>${top(c.mo, k => MOIS[+k - 1]) || '–'}</span></div>
   <div class="src">Source : SLF, accidents d'avalanche en Suisse depuis 1970/71 (EnviDat, CC BY), regroupés par cases d'environ 1 km ; positions volontairement approximatives · <a href="https://www.envidat.ch/dataset/avalanche-accidents-in-switzerland-since-1970-71" target="_blank" rel="noopener">jeu de données</a></div>`;
 }
 async function drawAvHist() {

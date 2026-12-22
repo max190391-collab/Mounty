@@ -4,7 +4,7 @@ Ne garde que les accidents de randonnée et de hors-piste, regroupés par cases 
 où des gens ont déjà été pris, et dans quelles conditions (niveau de danger prévu, exposition, altitude, pente, mois).
 Usage : python3 prep_avalanches.py [fichier.csv]   (sans argument : téléchargement depuis EnviDat)
 """
-import csv, io, json, sys, urllib.request, pathlib, collections
+import csv, io, json, re, sys, urllib.request, pathlib, collections
 
 URL = ('https://www.envidat.ch/dataset/aa035efb-630a-4b7f-a406-f7a579a74de9/resource/'
        '944beac1-11d1-4c84-9bd9-683d12a3c581/download/version2_avalanche_accidents_all_switzerland_since_1970.csv')
@@ -39,6 +39,16 @@ def num(x):
         return float(x)
     except (TypeError, ValueError):
         return None
+
+
+def incl(v):
+    # la pente est une classe : « 3035 » ou « 30-35 » = 30 à 35°, parfois une valeur seule
+    v = (v or '').strip()
+    m = re.fullmatch(r'(\d{2})\s*[-–]?\s*(\d{2})', v)
+    if m and int(m.group(1)) < int(m.group(2)):
+        return f'{m.group(1)}–{m.group(2)}'
+    n = num(v)
+    return str(int(n)) if n and 5 <= n <= 70 else None
 
 
 def asp8(a):
@@ -76,7 +86,7 @@ def main():
         a8 = collections.Counter(x for x in (asp8(r.get('start.zone.slope.aspect')) for r in rs) if x)
         zs = [num(r.get('start.zone.elevation')) for r in rs]
         zs = [z for z in zs if z]
-        inc = sorted(v for v in (num(r.get('start.zone.inclination')) for r in rs) if v)
+        incs = collections.Counter(x for x in (incl(r.get('start.zone.inclination')) for r in rs) if x)
         mo = collections.Counter(int(r['date'][5:7]) for r in rs if len(r.get('date') or '') >= 7 and r['date'][5:7].isdigit())
         out.append({
             'lat': round(la, 4), 'lon': round(lo, 4), 'n': len(rs),
@@ -84,7 +94,7 @@ def main():
             'caught': int(sum(num(r.get('number.caught')) or 0 for r in rs)),
             'y0': yrs[0] if yrs else None, 'y1': yrs[-1] if yrs else None,
             'dl': dl, 'asp': dict(a8.most_common()), 'z0': int(min(zs)) if zs else None, 'z1': int(max(zs)) if zs else None,
-            'inc': int(inc[len(inc) // 2]) if inc else None, 'mo': dict(sorted(mo.items())),
+            'inc': incs.most_common(1)[0][0] if incs else None, 'mo': dict(sorted(mo.items())),
         })
     out.sort(key=lambda c: -c['n'])
     OUT.write_text(json.dumps({'source': 'SLF, Avalanche accidents in Switzerland since 1970/71, EnviDat (doi:10.16904/envidat.411), CC BY 4.0',
