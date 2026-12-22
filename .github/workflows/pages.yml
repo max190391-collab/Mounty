@@ -37,7 +37,7 @@ jobs:
           npm install --no-save --silent playwright-core
           node summarize.js skicondis.html
       - name: Préparer le site
-        run: mkdir -p _site && cp skicondis.html _site/carte.html && cp skicondis.html _site/gpx.html && cp site/* _site/ && cp routes.json glaciers.json _site/ && cp -r brand _site/ && (cp summary.json _site/ || true)
+        run: mkdir -p _site && cp skicondis.html _site/carte.html && cp skicondis.html _site/gpx.html && cp site/* _site/ && cp routes.json glaciers.json _site/ && cp -r brand _site/ && cp brand/favicon.ico _site/ && (cp summary.json _site/ || true)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
