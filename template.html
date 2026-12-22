@@ -851,7 +851,7 @@ function hlRoute(r, noFit) {
   L.polyline(pts, {pane: 'hl', color: '#e600ac', weight: 6, opacity: 1, interactive: false, className: 'hl-pulse'}).addTo(hlLayer);
  }
  const l0 = r.lines[0];
- if (l0) L.circleMarker([l0[0], l0[1]], {pane: 'hl', radius: 7, color: '#fff', weight: 3, fillColor: '#e600ac', fillOpacity: 1, interactive: false}).bindTooltip(`${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}`, {permanent: true, direction: 'top', offset: [0, -8], className: 'hl-tip'}).addTo(hlLayer);
+ if (l0) L.circleMarker([l0[0], l0[1]], {pane: 'hl', radius: 7, color: '#fff', weight: 3, fillColor: '#e600ac', fillOpacity: 1, interactive: false}).bindTooltip(`${esc(r.tgt || (r.gpx || hasInfo(r) ? r.name : 'Tronçon sans topo'))}${r.talt ? ` (${r.talt} m)` : ''}`, {permanent: true, direction: 'top', offset: [0, -8], className: 'hl-tip'}).addTo(hlLayer);
  if (!noFit) map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], {maxZoom: 14, padding: [30, 30]});
 }
 function hlSector(lat, lon, label, pts) {
@@ -872,10 +872,11 @@ async function routeFor(r) {
 function drawRouteLine(r, pop) {
  for (const l of r.lines) {
   const pts = []; for (let k = 0; k < l.length; k += 2) pts.push([l[k], l[k + 1]]);
-  // tronçon sans fiche (« Keine Routeninfo ») : trait gris fin, non cliquable
-  if (!hasInfo(r)) { L.polyline(pts, {renderer: routeRenderer, color: '#fff', weight: 3.5, opacity: .6, interactive: false}).addTo(routeLayer); L.polyline(pts, {renderer: routeRenderer, color: '#6b6f76', weight: 1.6, opacity: .85, interactive: false}).addTo(routeLayer); continue; }
-  L.polyline(pts, {renderer: routeRenderer, color: '#fff', weight: 6, opacity: .9, interactive: false}).addTo(routeLayer);
-  L.polyline(pts, {renderer: routeRenderer, color: '#7b2cbf', weight: 3.5, opacity: 1, dashArray: '9 5', bubblingMouseEvents: false}).on('click', () => openRoute(r, true)).addTo(routeLayer);
+  // style « chemin » : bord brun foncé, cœur crème, lisible sur toutes les couleurs de la carte (et distinct des traits noirs du fond swisstopo)
+  // itinéraire avec topo : cœur plein ; tronçon sans topo (« Keine Routeninfo ») : cœur en tirets, plus fin
+  const info = hasInfo(r);
+  L.polyline(pts, {renderer: routeRenderer, color: '#2B2420', weight: info ? 5 : 4, opacity: info ? .9 : .7, lineCap: 'round', lineJoin: 'round', bubblingMouseEvents: false}).on('click', () => openRoute(r, true)).addTo(routeLayer);
+  L.polyline(pts, {renderer: routeRenderer, color: info ? '#FFF8E7' : '#F4ECDC', weight: info ? 2.5 : 1.6, opacity: 1, dashArray: info ? null : '4 4', lineCap: 'round', lineJoin: 'round', interactive: false}).addTo(routeLayer);
  }
 }
 async function drawRoutes() {
@@ -933,7 +934,7 @@ function legend() {
   <div><span class="sw" style="background:#0b4f8a;border-radius:3px"></span><span>Caméra bleue : webcam panoramique Roundshot (aperçu au clic).</span></div>
   <div><span class="sw" style="background:#3b9ee6;clip-path:polygon(50% 0,100% 100%,0 100%)"></span><span>Triangle : sortie Camptocamp, couleur selon les conditions (bleu foncé excellentes, bleu bonnes, beige moyennes, brun mauvaises, bordeaux exécrables) ; plus pâle si ancienne.</span></div>
   <div><span class="sw" style="background:#2e9e4f;border-radius:2px"></span><span>Carré : profil de neige SLF, stabilité bonne (vert), moyenne (jaune), faible (rouge), non évaluée (gris).</span></div>
-  <div><span class="sw" style="background:repeating-linear-gradient(90deg,#7b2cbf 0 9px,#fff 9px 14px);height:4px;margin-top:8px;box-shadow:0 0 0 2px #fff"></span><span>Tirets violets : itinéraire de ski swisstopo / CAS avec fiche, cliquable (bouton « Itinéraires »). Trait gris fin : tronçon sans fiche (« Keine Routeninfo »), non cliquable.</span></div>
+  <div><span class="sw" style="background:#FFF8E7;height:3px;margin-top:8px;box-shadow:0 0 0 1.5px #2B2420"></span><span>Trait crème cerné de brun : itinéraire de ski swisstopo / CAS avec topo (bouton « Itinéraires »). Tirets crème plus fins : tronçon sans topo (« Keine Routeninfo »), analysé quand même au clic.</span></div>
   <div><span class="sw" style="background:#ff8c00;height:5px;margin-top:8px"></span><span>Orange : passage sous une pente raide (≥ 30°) au-dessus de ta limite qui peut partir sans toi : sous-couche fragile (déclenchement à distance) ou départ spontané (neige fraîche au double de la hauteur critique, réchauffement l'après-midi, danger 4).</span></div>
   <div><span class="sw" style="background:#e600ac;height:5px;margin-top:7px;box-shadow:0 0 0 2px #fff"></span><span>Magenta clignotant : itinéraire ou secteur choisi avec « Voir ». Un clic sur la carte l'efface.</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #111;border-radius:50%"></span><span>Point blanc : le point cliqué, détaillé dans ce panneau.</span></div>
@@ -1176,8 +1177,9 @@ async function openRoute(r, noFit, target) {
  const P = profMain(r), runs = r.steepRuns || [];
  const cam = (SNOW?.cams || []).map(c => [kmDist(ptTop?.[0] ?? r.bb[0], ptTop?.[1] ?? r.bb[1], c[2], c[3]), c]).sort((a, b) => a[0] - b[0])[0];
  const ev = si?.evo, evTxt = o => o ? `vent ${o.w} km/h (rafales ${o.g}), 0 °C vers ${o.f} m, nuages ${o.c} %${o.p >= .5 ? `, précipitations ${o.p} mm${o.rain ? ' (pluie)' : ''}` : ''}` : '–';
- el.innerHTML = `<button type="button" class="closetab" data-close="${gpx ? 'gpx' : 'route'}">${gpx ? 'Retirer la trace' : 'Fermer'}</button><h2>${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''}</h2>
-  ${gpx ? `<p class="small">Trace GPX importée · conditions ${S.dayOff ? 'prévues pour le' : 'du'} ${S.day ? esc(S.day.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich'})) : ''}, ${S.period === 'pm' ? 'après-midi' : 'matin'}</p>` : `<p class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">fiche du CAS</a>` : ''}</p>`}
+ el.innerHTML = `<button type="button" class="closetab" data-close="${gpx ? 'gpx' : 'route'}">${gpx ? 'Retirer la trace' : 'Fermer'}</button><h2>${esc(r.tgt || (!gpx && !hasInfo(r) ? 'Tronçon sans topo' : r.name))}${r.talt ? ` (${r.talt} m)` : ''}</h2>
+  ${!gpx && !hasInfo(r) ? `<p class="warn small">Pas de topo disponible pour ce tronçon (tracé swisstopo sans fiche du CAS) : seulement l'analyse de la neige, du risque et du relief.</p>` : ''}
+  ${gpx ? `<p class="small">Trace GPX importée · conditions ${S.dayOff ? 'prévues pour le' : 'du'} ${S.day ? esc(S.day.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich'})) : ''}, ${S.period === 'pm' ? 'après-midi' : 'matin'}</p>` : !hasInfo(r) ? '' : `<p class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')}${r.url ? ` · <a href="${esc(r.url)}" target="_blank" rel="noopener">fiche du CAS</a>` : ''}</p>`}
   <div class="kv">${gpx ? `<b>Dénivelé</b><span>${r.up != null ? `≈ ${r.up} m D+ · ${r.down} m D− (calculés sur le relief), de ${st.zMin} à ${st.zMax} m` : '–'}</span>
   <b>Longueur</b><span>${st.km ? `≈ ${st.km.toFixed(1)} km` : '–'}</span>` : `<b>Dénivelé</b><span>${st.dplus != null ? (isDesc(r.name) ? `≈ ${st.dplus} m de descente (tracé de descente seule, jusque vers ${st.zMin} m)` : `≈ ${st.dplus} m (départ du tracé vers ${st.zMin} m)`) : '–'}</span>
   <b>Longueur</b><span>${st.len ? `≈ ${st.len} km (aller)` : '–'}</span>`}
