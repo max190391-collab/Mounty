@@ -6,7 +6,7 @@ appels depuis un navigateur, d'où cette étape).
 Usage : python3 build_snow.py   (depuis n'importe quel dossier)
 Écrit : skicondis.html à côté de ce script, à partir de template.html
 """
-import json, math, sys, urllib.request, datetime, pathlib, concurrent.futures as cf
+import json, math, sys, time, urllib.request, datetime, pathlib, concurrent.futures as cf
 
 API = 'https://measurement-api.slf.ch/public/api'
 BOX = (45.75, 5.85, 47.90, 10.60)  # lat0, lon0, lat1, lon1 : toute la Suisse
