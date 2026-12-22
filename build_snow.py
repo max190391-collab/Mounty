@@ -14,9 +14,15 @@ HERE = pathlib.Path(__file__).resolve().parent
 
 
 def get(path):
-    req = urllib.request.Request(API + path, headers={'User-Agent': 'skicondis/3'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)
+    # l'API SLF expire parfois : 3 essais avant d'abandonner (échecs du workflow le 21 et le 22/12)
+    for k in range(3):
+        try:
+            req = urllib.request.Request(API + path, headers={'User-Agent': 'skicondis/3'})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)
+        except Exception:
+            if k == 2: raise
+            time.sleep(10 * (k + 1))
 
 
 def inbox(s):
