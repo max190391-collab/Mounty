@@ -73,7 +73,10 @@ table.trc{width:100%;border-collapse:collapse;font-size:12px}table.trc td,table.
 .rf input{width:76px}
 .prof{width:100%;height:auto;display:block;margin:6px 0}
 .warn{background:#fff3cd;color:#5c4400;border-radius:8px;padding:6px 10px;font-size:13px;margin:8px 0}
-@media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:auto 62vh auto}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}}
+@media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:auto 62vh auto}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+ body.gpxpage{grid-template-rows:auto auto 60vh}.gpxpage aside{grid-row:2;border-top:0;border-bottom:1px solid var(--line)}.gpxpage #map{grid-row:3}}
+/* page GPX (gpx.html) : même moteur que la carte, seul l'onglet GPX est proposé ; sur la carte, pas d'onglet GPX */
+body:not(.gpxpage) .tabs [data-tab="gpx"],.gpxpage .tabs [data-tab="go"],.gpxpage .tabs [data-tab="best"],.gpxpage .tabs [data-tab="routes"],.gpxpage .tabs [data-tab="cond"]{display:none}
 .hl-pulse{animation:hlp 1.2s ease-in-out infinite}
 @keyframes hlp{0%,100%{stroke-opacity:1}50%{stroke-opacity:.35}}
 .leaflet-tooltip.hl-tip{background:#e600ac;color:#fff;border:2px solid #fff;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.4)}
@@ -83,7 +86,7 @@ table.trc{width:100%;border-collapse:collapse;font-size:12px}table.trc td,table.
 <body>
 <header>
  <h1><a href="index.html" style="display:contents"><img src="brand/mounty-badge.svg" alt="Accueil Mounty"></a><span class="wm">Moun<b>ty</b></span><small>Trouve la bonne neige, choisis ton risque</small></h1>
- <nav class="site" aria-label="Pages"><a href="index.html">Accueil</a><a href="carte.html" aria-current="page">Carte</a><a href="carte.html#gpx">GPX</a><a href="aide.html">Aide</a><a href="methode.html">Méthode</a></nav>
+ <nav class="site" aria-label="Pages"><a href="index.html">Accueil</a><a href="carte.html" aria-current="page">Carte</a><a href="gpx.html">GPX</a><a href="aide.html">Aide</a><a href="methode.html">Méthode</a></nav>
  <div class="ctl">
   <label for="mode">Carte</label>
   <select id="mode"><option value="ski">Où skier (neige × risque)</option><option value="snow">Type de neige</option><option value="risk">Risque avalanche</option><option value="hs">Hauteur de neige</option></select>
@@ -1010,7 +1013,7 @@ function showTab(t) {
 function revealTab(t, on) { const b = document.querySelector(`.tabs button[data-tab="${t}"]`); if (b) b.hidden = !on; }
 function closeTab(t) {
  if (t === 'gpx') { S.gpx = null; try { localStorage.removeItem('mounty-gpx'); } catch (e) {} $('gpxinfo').innerHTML = ''; clearHL(); return; }
- revealTab(t, false); if (t === 'point' && marker) { marker.remove(); marker = null; } if (t === 'route') clearHL(); showTab('go'); }
+ revealTab(t, false); if (t === 'point' && marker) { marker.remove(); marker = null; } if (t === 'route') clearHL(); showTab(GPXPAGE ? 'gpx' : 'go'); }
 // ================= Onglet Itinéraire : conditions et aperçu de la sortie =================
 const DIFF_ORD = ['F', 'F+', 'PD-', 'PD', 'PD+', 'AD-', 'AD', 'AD+', 'D-', 'D', 'D+', 'TD-', 'TD'];
 let RF = {dmin: null, dmax: null, diff: 'AD+'};
@@ -1243,7 +1246,14 @@ function refreshOpen() {
  if (vis('gpx')) { gpxDay(); if (S.gpx && S.features.length) openRoute(S.gpx, true, 'gpxinfo'); }
  if (vis('route') && S.curRoute) openRoute(S.curRoute, true);
 }
-window.addEventListener('hashchange', () => { if (/gpx/.test(location.hash)) showTab('gpx'); });
+// page dédiée gpx.html : même fichier que la carte, réglé sur l'analyse de trace
+const GPXPAGE = /gpx\.html$/.test(location.pathname);
+if (!GPXPAGE && /gpx/.test(location.hash)) location.replace('gpx.html');
+window.addEventListener('hashchange', () => { if (!GPXPAGE && /gpx/.test(location.hash)) location.replace('gpx.html'); });
+if (GPXPAGE) {
+ document.body.classList.add('gpxpage'); document.title = 'Mounty · Analyser une trace GPX';
+ document.querySelectorAll('nav.site a').forEach(a => { if (a.getAttribute('href') === 'gpx.html') a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
 // ================= Où aller : résumé calculé à chaque mise à jour du site =================
 // appréciation : Très bon, Bon, Moyen, Médiocre, Déconseillé (mêmes couleurs que la qualité de neige)
 const GRADES = [['Très bon', '#1d4ed8', '#fff'], ['Bon', '#3b9ee6', '#fff'], ['Moyen', '#c8b68c', '#111'], ['Médiocre', '#966e50', '#fff'], ['Déconseillé', '#c8371e', '#fff']];
@@ -1483,7 +1493,7 @@ function statusLine() {
 }
 async function init() {
  readCtl(); legend(); S.dayOff = +$('dayoff').value;
- S.grid = buildSnowGrid(); drawStations(); goHtml(); if (!S.started) { showTab(SUMMARY?.days?.length ? 'go' : 'legend'); const m = location.hash.match(/route=(\d+)/); if (m) routeFor({id: +m[1]}).then(x => { if (x) { if (!showRoutes) { showRoutes = true; routeLabel(); } openRoute(x); } }); if (/gpx/.test(location.hash)) showTab('gpx'); } S.started = true;
+ S.grid = buildSnowGrid(); drawStations(); goHtml(); if (!S.started) { showTab(GPXPAGE ? 'gpx' : SUMMARY?.days?.length ? 'go' : 'legend'); const m = location.hash.match(/route=(\d+)/); if (m) routeFor({id: +m[1]}).then(x => { if (x) { if (!showRoutes) { showRoutes = true; routeLabel(); } openRoute(x); } }); } S.started = true;
  $('obsview').innerHTML = obsHtml();
  setStatus('Chargement du bulletin SLF…');
  try { await loadBulletin(); } catch (e) { setStatus('Bulletin SLF indisponible (' + e.message + '). Réessaie avec Actualiser.'); return; }
