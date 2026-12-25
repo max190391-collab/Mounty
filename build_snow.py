@@ -6,7 +6,7 @@ appels depuis un navigateur, d'où cette étape).
 Usage : python3 build_snow.py   (depuis n'importe quel dossier)
 Écrit : skicondis.html à côté de ce script, à partir de template.html
 """
-import json, math, os, re, sys, time, urllib.request, datetime, pathlib, concurrent.futures as cf
+import html, json, math, os, re, sys, time, urllib.request, datetime, pathlib, concurrent.futures as cf
 
 API = 'https://measurement-api.slf.ch/public/api'
 BOX = (45.75, 5.85, 47.90, 10.60)  # lat0, lon0, lat1, lon1 : toute la Suisse
@@ -231,10 +231,14 @@ def skitour(path):
 
 def _ll(o):
     try:
-        la, lo = (float(v) for v in o['latlon'])
+        la, lo = (float(v) for v in (o['latlon'] if 'latlon' in o else (o['lat'], o['lng'])))  # topos : latlon, sorties : lat et lng
     except (KeyError, TypeError, ValueError):
         return None
     return (round(la, 5), round(lo, 5)) if BOX[0] <= la <= BOX[2] and BOX[1] <= lo <= BOX[3] else None
+
+
+def _txt(v):
+    return html.unescape(str(v or '')).replace('\xa0', ' ').strip()
 
 
 def _num(v):
@@ -255,11 +259,13 @@ def skitour_outings(days=10):
     for o in rows:
         tops = [(x, _ll(x)) for x in o.get('sommets') or []]
         tops = [(x, p) for x, p in tops if p]
+        if not tops and _ll(o.get('depart') or {}):  # sortie sans sommet : point de départ, sans altitude
+            tops = [({}, _ll(o['depart']))]
         if not tops:
             continue
         top, (la, lo) = max(tops, key=lambda t: _num(t[0].get('altitude')) or 0)
         q = SKT_Q.get(str(o.get('skiabilite') or '')[:1])
-        out.append({'id': str(o['id']), 'src': 'skitour', 'title': o.get('titre') or top.get('nom', ''),
+        out.append({'id': str(o['id']), 'src': 'skitour', 'title': _txt(o.get('titre') or top.get('sommet')),
                     'date': datetime.datetime.fromtimestamp(int(o['date']), ZoneInfo('Europe/Paris')).date().isoformat(),
                     'lat': la, 'lon': lo, 'zmax': _num(top.get('altitude')), 'ori': _ori(o.get('orientation')),
                     'cond': q, 'snowQ': q, 'dplus': _num(o.get('denivele')), 'ski': o.get('dif_ski') or None, 'aut': (o.get('auteur') or {}).get('pseudo'),
@@ -271,20 +277,18 @@ def skitour_outings(days=10):
 def skitour_topos():
     ids = [m['id'] for m in skitour('/massifs') if SKT_MASSIFS.search(m['nom'])]
     seen = {}
-    for page in range(1, 41):
-        rows = skitour(f"/topos?m={','.join(ids)}&p={page}")
-        new = [t for t in rows if t['id'] not in seen]
-        for t in new:
-            seen[t['id']] = t
-        if not new or len(rows) < 100:
-            break
-        time.sleep(1)
+    for m in ids:  # l'API ne prend qu'un massif à la fois et renvoie tous ses topos
+        try:
+            seen.update((t['id'], t) for t in skitour(f'/topos?m={m}'))
+        except Exception as e:
+            print(f'topos Skitour, massif {m} :', _nokey(e), file=sys.stderr)
+        time.sleep(.3)
     out = []
     for t in seen.values():
         d = t.get('depart') or {}
         p = _ll(d)
         if p:
-            out.append([t['id'], t.get('nom', ''), (_ori(t.get('orientation')) or [''])[0], _num(t.get('denivele')), t.get('dif_ski') or '', p[0], p[1], d.get('nom', ''), _num(d.get('altitude'))])
+            out.append([t['id'], _txt(t.get('nom')), (_ori(t.get('orientation')) or [''])[0], _num(t.get('denivele')), t.get('dif_ski') or '', p[0], p[1], _txt(d.get('nom')), _num(d.get('altitude'))])
     print(f"Skitour : {len(out)} topos en Suisse et aux frontières ({len(ids)} massifs)")
     return out
 
