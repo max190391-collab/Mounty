@@ -35,7 +35,8 @@ function judge(c, off) {
   else if (qp >= qa + .5 && ['spring_am', 'sun_crust'].includes(am.type) && pm.type === 'spring') timing = 'Pas trop tôt : la croûte de regel ramollit en fin de matinée (10 h 30 à 11 h).';
   if (!timing) q = qa; // sans horaire particulier, on juge la neige du matin
   let score = q;
-  const freshTot = am.fresh + (off ? am.fut : 0);
+  // dès J+2, « fresh » (72 h avant le jour choisi) contient déjà une partie de la neige à venir : pas de somme
+  const freshTot = off > 1 ? Math.max(am.fresh, am.fut) : am.fresh + (off ? am.fut : 0);
   if (lvlEff >= 2.6) { score -= .7; warn.push(`danger ${am.lvl}${am.sub === 'plus' ? '+' : am.sub === 'minus' ? '−' : ''} : pentes de 30° au plus, terrain choisi`); }
   if (freshTot > 60) { score -= .8; warn.push(`${freshTot} cm de neige fraîche : terrain très engagé, attendre que ça se stabilise`); }
   else if (freshTot > 40) { score -= .4; warn.push(`${freshTot} cm de neige fraîche : prudence sur les pentes raides`); }
@@ -60,7 +61,7 @@ function judge(c, off) {
     const W = rated.reduce((s, o) => s + o.w, 0), m = rated.reduce((s, o) => s + CR[o.cond] * o.w, 0) / W, conf = Math.min(1, W);
     score += (m > 0 ? .25 : .35) * m * conf;
     const o = rated.slice().sort((a, b) => b.w - a.w)[0];
-    (m < 0 ? warn : why).push(`Camptocamp ${o.when}, ${o.title} (${o.km} km) : conditions ${CF[o.cond]}${o.snowQ ? `, neige ${SQ[o.snowQ]}` : ''}${rated.length > 1 ? ` (${rated.length} sorties proches)` : ''}${conf < .4 ? ', retour ancien, peu de poids' : ''}`);
+    (m < 0 ? warn : why).push(`${o.src === 'skitour' ? 'Skitour' : o.src === 'perso' ? 'Ton retour' : 'Camptocamp'} ${o.when}, ${o.title} (${o.km} km) : conditions ${CF[o.cond]}${o.snowQ ? `, neige ${SQ[o.snowQ]}` : ''}${rated.length > 1 ? ` (${rated.length} sorties proches)` : ''}${conf < .4 ? ', retour ancien, peu de poids' : ''}`);
   }
   const av = (am.c2c || []).find(o => o.aval && o.aval.length && o.w >= .1);
   if (av) { score -= .6 * av.w; warn.push(`signes d'instabilité ou avalanches signalés ${av.when} près de ${av.title}`); }
@@ -110,7 +111,8 @@ function judge(c, off) {
   await p.evaluate(() => window.__sk.setFieldDays(7)); // l'analyse lit 7 jours, chaque retour pondéré par son âge
   await p.evaluate(() => { const o = document.getElementById('overviewLayer'); window.__sk.map.eachLayer(l => { if (l.createTile && l.options.minZoom === 8) window.__sk.map.removeLayer(l); }); });
   const days = [];
-  for (const off of [0, 1]) {
+  const maxOff = await p.evaluate(() => window.__sk.S.maxOff ?? 1);
+  for (let off = 0; off <= maxOff; off++) {
     await p.evaluate(o => window.__sk.setPeriod('am').then(() => window.__sk.setDay(o)), off);
     // candidats : toutes les combinaisons région × exposition × 300 m sous la limite de risque
     const cands = new Map();
@@ -169,7 +171,7 @@ function judge(c, off) {
       for (const c of ok) { if (seeds.some(x => km(x, c) < 15)) continue; seeds.push(c); if (seeds.length >= 20) break; }
       const ids = new Set();
       for (const sd of seeds) for (const id of (await p.evaluate(([a, b]) => window.__sk.routesNear(a, b, 10), [sd.lat, sd.lon])).slice(0, 80)) ids.add(id);
-      const st = await p.evaluate(l => window.__sk.routeStats(l), [...ids].slice(0, 1200));
+      const st = await p.evaluate(l => window.__sk.routeStats(l), [...ids].slice(0, off > 1 ? 600 : 1200));
       const tooHard = d => /^(D|TD|ED)/.test(d) || /^(S|SS|AS|EX)/.test(d);
       const cand = [], all = [];
       for (const r of st) {
@@ -183,15 +185,15 @@ function judge(c, off) {
       }
       cand.sort((a, b) => b.total - a.total);
       all.sort((a, b) => b.total - a.total);
-      pool = all.slice(0, 300);
+      pool = all.slice(0, off > 1 ? 150 : 300);
       for (const gap of [20, 10]) for (const r of cand) { if (routes.length >= 3) break; if (routes.includes(r) || routes.some(x => km(x.ctr, r.ctr) < gap)) continue; routes.push(r); }
       console.error(`jour +${off} itinéraires : ${st.length} notés, ${cand.length} retenus ; ${routes.map(r => r.name + ' (' + r.total.toFixed(2) + (r.expo > 0 ? ', expo ' + Math.round(r.expo * 1000) + ' m' : '') + ')').join(' | ')}`);
     }
     const meta = await p.evaluate(() => ({ day: window.__sk.S.day.toISOString(), valid: window.__sk.S.valid?.endTime || null }));
     const lbl = new Date(meta.day).toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich' });
     const tot = L.length, dl = Object.entries(drops).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([d, n]) => `${d} (${Math.round(n / tot * 100)} %)`);
-    days.push({ date: meta.day.slice(0, 10), label: (off ? 'Demain, ' : '') + lbl,
-      note: off ? 'Projection : météo et neige prévues, danger du bulletin en cours relevé si de fortes chutes sont attendues. À revoir après le bulletin de 17 h.' : `Bulletin valable jusqu'au ${new Date(meta.valid).toLocaleString('fr-CH', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' })}.`,
+    days.push({ date: meta.day.slice(0, 10), label: lbl,
+      note: off > 1 ? 'Tendance : météo et neige prévues par MeteoSuisse, mais le danger d\'avalanche de ce jour-là n\'est pas encore connu (celui du bulletin en cours est repris). Sert à repérer un secteur, pas à décider.' : off ? 'Projection : météo et neige prévues, danger du bulletin en cours relevé si de fortes chutes sont attendues. À revoir après le bulletin de 17 h.' : `Bulletin valable jusqu'au ${new Date(meta.valid).toLocaleString('fr-CH', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' })}.`,
       elsewhere: dl.length ? `Sur ${tot} secteurs examinés, écartés surtout pour : ${dl.join(', ')}.` : '',
       pool: pool.map(r => ({ id: r.id, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), dplus: r.dplus, good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, expo: Math.round((r.expo || 0) * 1000), expoMax: +(r.expoMax || 0).toFixed(2), region: r.seed.am.region, timing: r.seed.timing, warn: [...(r.expo > 0 ? [`passage exposé au terrain au-dessus sur ${Math.round(r.expo * 1000)} m (pente de ${r.expoAt.sl}° vers ${r.expoAt.z} m, RR ${r.expoMax.toFixed(1)}, ${r.expoAt.why}) : s'espacer, ne pas stationner dessous`] : []), ...r.seed.warn].slice(0, 2) })),
       routes: routes.map(r => ({ id: r.id, dplus: r.dplus, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, expo: Math.round((r.expo || 0) * 1000), expoMax: +(r.expoMax || 0).toFixed(2), expoAt: r.expoAt || null, region: r.seed.am.region, timing: r.seed.timing, warn: [...(r.expo > 0 ? [`passage exposé au terrain au-dessus sur ${Math.round(r.expo * 1000)} m (pente de ${r.expoAt.sl}° vers ${r.expoAt.z} m, RR ${r.expoMax.toFixed(1)}, ${r.expoAt.why}) : s'espacer, ne pas stationner dessous`] : []), ...r.seed.warn].slice(0, 2) })),

@@ -26,6 +26,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Intégrer les mesures des stations SLF
+        env:
+          SKITOUR_KEY: ${{ secrets.SKITOUR_KEY }}   # clé personnelle Skitour, jamais écrite dans la page
         run: python3 build_snow.py
       - uses: actions/setup-node@v4
         with:

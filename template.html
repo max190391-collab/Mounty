@@ -68,6 +68,8 @@ summary{cursor:pointer;font-weight:600}
 .plg{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12px;margin:2px 0 4px}.plg i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(0,0,0,.15)}
 table.trc{width:100%;border-collapse:collapse;font-size:12px}table.trc td,table.trc th{padding:3px 4px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}table.trc i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
 .gpxdrop{display:block;border:2px dashed var(--line,#bbb);border-radius:10px;padding:14px;text-align:center;cursor:pointer;margin:8px 0;font-weight:600}.gpxdrop.over{background:#f4ecdc}.gpxdrop input{display:block;margin:8px auto 0;max-width:100%}
+#shadectl{background:rgba(255,255,255,.95);color:#111;padding:7px 12px;border-radius:9px;box-shadow:0 1px 4px rgba(0,0,0,.25);width:230px;display:grid;gap:2px}#shadectl label{font-size:13px;font-weight:600}#shadectl input{width:100%;min-height:28px;accent-color:#1F3A5F}
+.skt{width:22px;height:22px;box-sizing:border-box;border-radius:6px;background:#D9A23B;border:2px solid #2B2420;color:#2B2420;font:700 11px/18px system-ui,sans-serif;text-align:center}
 .mbtn{width:40px;height:40px;display:grid;place-items:center;border-radius:9px;border:2px solid rgba(0,0,0,.22);background:#fff;color:#5b6470;cursor:pointer;position:relative;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.15)}.mbtn:hover{border-color:#1F3A5F}.mbtn.on .fillon{fill:currentColor;fill-opacity:.35}.mbtn.on{background:#1F3A5F;color:#fff;border-color:#1F3A5F}.mbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mbtn .bd{position:absolute;right:-6px;top:-6px;background:#D9A23B;color:#2B2420;font:700 10px/1 sans-serif;border-radius:8px;padding:2px 4px;border:1.5px solid #fff}.leaflet-top.leaflet-left .leaflet-control{margin-top:6px}
 .src{margin-top:6px;padding-top:5px;border-top:1px solid #ddd;font-size:11.5px;color:#555}.src a{color:#1F3A5F}
 .clist{list-style:none;padding:0;margin:6px 0}.clist li{padding:7px 0;border-bottom:1px solid var(--line,#ddd);display:flex;gap:8px;align-items:flex-start}.clist li>div{flex:1;min-width:0}.clist .mk{flex:none;width:14px;height:14px;margin-top:3px;border-radius:3px}.clist button{flex:none;min-height:30px;font-size:12.5px;padding:2px 10px}.clist img{width:100%;max-width:260px;border-radius:4px;margin-top:4px}
@@ -96,7 +98,7 @@ body:not(.condpage) .tabs [data-tab="list"],.condpage .tabs [data-tab="go"],.con
   <label for="tol">Risque accepté</label>
   <select id="tol"><option value="0">RR ≤ 0,5 (prudent)</option><option value="1" selected>RR ≤ 1 (standard Munter)</option><option value="2">RR ≤ 1,5 (engagé)</option></select>
   <label for="dayoff">Jour</label>
-  <select id="dayoff"><option value="0">Jour du bulletin</option><option value="1">Lendemain (projection)</option></select>
+  <select id="dayoff"><option value="0">Jour du bulletin</option><option value="1">Lendemain (projection)</option><option value="2" hidden disabled>J+2</option><option value="3" hidden disabled>J+3</option><option value="4" hidden disabled>J+4</option></select>
   <label for="period">Moment</label>
   <select id="period"><option value="am">Matin</option><option value="pm">Après-midi</option></select>
   <label for="group">Groupe</label>
@@ -203,7 +205,7 @@ const ST = {
  wind_slab:  {c: [147, 72, 201], t: 'Neige soufflée, plaquée', q: 1.75, d: 'Accumulations sous le vent : souvent agréable à skier, mais c\'est là que se trouvent les plaques.'},
  wind_affected: {c: [120, 90, 180], t: 'Neige ventée, irrégulière', q: 1.25, d: 'Haute montagne avec vent fort : même de côté, la neige est remaniée, tassée par endroits, soufflée ailleurs.'},
  wind_crust: {c: [100, 105, 150], t: 'Neige ventée dure (croûte, sastrugi)', q: 1, d: 'Versant au vent ou crête : neige érodée, compactée, irrégulière.'},
- sun_crust:  {c: [214, 196, 120], t: 'Croûte de soleil regelée', q: 1, d: 'Versant ensoleillé qui a fondu puis regelé : croûte, cassante ou portante.'},
+ sun_crust:  {c: [214, 196, 120], t: 'Croûte regelée', q: 1, d: 'Surface qui a fondu (soleil ou air doux) ces derniers jours, puis regelé : croûte, cassante ou portante.'},
  wet:        {c: [139, 90, 43],  t: 'Neige mouillée, lourde', q: 1, d: 'Pas de regel ou fort réchauffement : neige profonde et lourde, risque de neige mouillée.'},
  rain_crust: {c: [90, 70, 54],   t: 'Croûte de pluie', q: 0.5, d: 'Pluie tombée sur la neige à cette altitude, regelée, sans neige fraîche suffisante dessus.'},
  old:        {c: [176, 186, 196], t: 'Neige ancienne variable', q: 1.5, d: 'Ni neige fraîche ni regel marqué : qualité variable.'},
@@ -234,7 +236,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const kmDist = (la1, lo1, la2, lo2) => Math.hypot((la1 - la2) * 111.2, (lo1 - lo2) * 76.4);
 const sector = a => ASPECTS[Math.round(a / 45) % 8];
 const rgb = c => `rgb(${c.join(',')})`;
-try { const p = JSON.parse(localStorage.getItem('skiab3') || '{}'); for (const k of ['mode', 'tol', 'period', 'group', 'obsN', 'obsS', 'dayoff']) if (p[k] != null && $(k)) $(k).value = p[k]; } catch (e) {}
+try { const p = JSON.parse(localStorage.getItem('skiab3') || '{}'); for (const k of ['mode', 'tol', 'period', 'group', 'obsN', 'obsS', 'dayoff']) if (p[k] != null && $(k) && !(k === 'dayoff' && +p[k] > 1)) $(k).value = p[k]; } catch (e) {}
 
 // ================= Map =================
 const map = L.map('map', {zoomControl: false, minZoom: 8, maxZoom: 16, maxBounds: [[45.4, 5.4], [48.3, 11.1]]}).setView([46.62, 8.1], 9);
@@ -375,27 +377,50 @@ function regionPoints() {
   return [f.properties.regions[0].name, +(y / ring.length).toFixed(3), +(x / ring.length).toFixed(3)];
  });
 }
+// réponse météo gardée une heure dans le navigateur (partagée entre les pages Carte, Conditions et GPX) : moins d'appels à Open-Meteo
+async function cachedJson(url) {
+ let c = null; try { c = await caches.open('mounty-meteo'); const h = await c.match(url); if (h && Date.now() - +h.headers.get('x-t') < 36e5) return await h.json(); } catch (e) {}
+ const r = await fetch(url), d = await r.json();
+ if (c && r.ok && !d.error) { try { for (const k of await c.keys()) { const h = await c.match(k); if (h && Date.now() - +h.headers.get('x-t') > 36e5) await c.delete(k); } await c.put(url, new Response(JSON.stringify(d), {headers: {'x-t': String(Date.now())}})); } catch (e) {} }
+ return d;
+}
+// MeteoSuisse : ICON-CH1 (maille 1 km, environ 33 h) tant qu'il est disponible, puis ICON-CH2 (2 km, 5 jours), heure par heure
+const CH1 = 'meteoswiss_icon_ch1', CH2 = 'meteoswiss_icon_ch2';
+function mergeCH(d) {
+ const h = d.hourly, out = {time: h.time}, has = {};
+ for (const k of Object.keys(h)) { const m = k.match(/^(.*)_meteoswiss_icon_ch([12])$/); if (m) (has[m[1]] || (has[m[1]] = {}))[m[2]] = h[k]; }
+ // une heure vient entièrement d'un seul modèle : pas de mélange de variables
+ const vs = Object.keys(has), one = h.time.map((_, i) => vs.every(v => has[v][1] && has[v][1][i] != null));
+ for (const v of vs) out[v] = h.time.map((_, i) => (one[i] ? has[v][1][i] : has[v][2] ? has[v][2][i] : null) ?? null);
+ out.src = one.map(x => x ? 1 : 2);
+ return {...d, hourly: out};
+}
 async function fetchWx(pts, m) {
  const vars = 'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,freezing_level_height,cloud_cover';
  const out = [];
  for (let k = 0; k < pts.length; k += 50) {
   const ch = pts.slice(k, k + 50);
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${ch.map(p => p[1]).join(',')}&longitude=${ch.map(p => p[2]).join(',')}&hourly=${vars}${m ? '&models=' + m : ''}&past_days=3&forecast_days=4&timezone=Europe%2FZurich`;
-  const r = await fetch(url); let d = await r.json(); if (d.error) throw new Error(d.reason);
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${ch.map(p => p[1]).join(',')}&longitude=${ch.map(p => p[2]).join(',')}&hourly=${vars}${m ? '&models=' + m : ''}&past_days=3&forecast_days=6&timezone=Europe%2FZurich`;
+  let d = await cachedJson(url); if (d.error) throw new Error(d.reason);
   if (!Array.isArray(d)) d = [d]; out.push(...d);
  }
  return out;
 }
 async function loadWeather() {
  const WX_POINTS = S.wxPoints || (S.wxPoints = regionPoints());
- let data, model = 'ICON-CH2 (MeteoSuisse)';
+ let data, model = 'MeteoSuisse ICON-CH1 puis CH2';
  // une seule requête par chargement : changer de jour ou de moment réutilise les données
  if (S.rawWx) [data, model] = S.rawWx;
  else {
-  try { data = await fetchWx(WX_POINTS, 'meteoswiss_icon_ch2'); }
-  catch (e) { data = await fetchWx(WX_POINTS, ''); model = 'meilleur modèle disponible'; }
+  try { data = (await fetchWx(WX_POINTS, CH1 + ',' + CH2)).map(mergeCH); }
+  catch (e0) { try { data = await fetchWx(WX_POINTS, CH2); model = 'ICON-CH2 (MeteoSuisse)'; } catch (e) { data = await fetchWx(WX_POINTS, ''); model = 'meilleur modèle disponible'; } }
   S.rawWx = [data, model];
  }
+ // dernier jour couvert jusqu'à 16 h par la prévision
+ { const h = data[0].hourly, base = localDay(S.baseDay || S.day); S.maxOff = 0; for (let k = 1; k <= 4; k++) { const i = h.time.indexOf(addDays(base, k) + 'T16:00'); if (i < 0 || h.freezing_level_height[i] == null) break; S.maxOff = k; }
+  if (S.dayOff > S.maxOff) { S.dayOff = S.maxOff; S.day = new Date(S.baseDay.getTime() + S.dayOff * 864e5); }
+  dayOptions(); $('dayoff').value = String(S.dayOff);
+  const i = h.time.indexOf(localDay(S.day) + 'T12:00'); if (h.src && i >= 0) model = `MeteoSuisse ICON-CH${h.src[i]}`; }
  const day = localDay(S.day), dm1 = addDays(day, -1), dm2 = addDays(day, -2);
  const nowH = new Date().toLocaleString('sv-SE', {timeZone: 'Europe/Zurich'}).slice(0, 13).replace(' ', 'T') + ':00';
  S.wxModel = model; _wxC.clear(); _wiC.clear();
@@ -427,13 +452,15 @@ async function loadWeather() {
    for (let b = 0; b < NB; b++) {
     const z = BAND0 + b * 100;
     if (z >= F[i] - 300) {
-     fresh[b] += p; after[b] += p; if (iNow >= 0 && i > iNow) fut[b] += p;
+     fresh[b] += p; after[b] += p;
      wSnow[b] += p * (WS[i] || 0);
      if (z - F[i] >= 600) coldS[b] += p; // neige froide et légère (≈ −4 °C et moins)
      else if (z - F[i] < 300 && coldS[b] >= 5) warmOnCold[b] += p; // neige humide, plus lourde, qui tombe dessus
     } else if (p >= .2) { rain[b] += p; after[b] = 0; lastRain[b] = i; }
    }
   }
+  // neige à venir : toutes les heures d'ici au moment choisi (peut dépasser 72 h pour les jours suivants)
+  if (iNow >= 0) for (let i = iNow + 1; i <= end; i++) { const p = P[i] || 0; if (p >= .1) for (let b = 0; b < NB; b++) if (BAND0 + b * 100 >= F[i] - 300) fut[b] += p; }
   // vent : 48 h avant midi + prévision du jour
   let vx = 0, vy = 0, wmax = 0, gmax = 0;
   for (let i = Math.max(0, i12 - 48); i <= i12 && i >= 0; i++) {
@@ -451,7 +478,7 @@ async function loadWeather() {
    fresh72Here: Math.round(fresh[bandIdx(d.elevation)]),
    // heures brutes pour le bilan d'énergie de la surface (soleil sur la pente, air, vent, nuages)
    eh: (() => { const rng = (ds, h0, h1) => { const a = idx(ds + 'T' + String(h0).padStart(2, '0') + ':00'); if (a < 0) return null; const o = []; for (let i = a; i <= a + h1 - h0; i++) o.push([F[i], C[i] ?? 100, WS[i] || 0]); return o; };
-    return {day: rng(day, 8, 16), night: rng(day, 0, 7), past: [rng(dm1, 8, 16), rng(dm2, 8, 16)].filter(Boolean), pnight: [rng(dm1, 0, 7), rng(dm2, 0, 7)]}; })()
+    return {day: rng(day, 8, 16), night: rng(day, 0, 7), ...(() => { const ps = [dm1, dm2, addDays(day, -3), addDays(day, -4)].map(x => [rng(x, 8, 16), rng(x, 0, 7)]).filter(x => x[0]); return {past: ps.map(x => x[0]), pnight: ps.map(x => x[1])}; })()}; })()
   };
  });
 }
@@ -463,7 +490,8 @@ function nearestWx0(lat, lon) { let best = null, bd = 1e9; for (const w of S.wx)
 function windAt0(lat, lon, z) {
  // station de vent IMIS la plus représentative : proche (< 20 km) et d'altitude comparable (1 km d'écart ≈ 10 km de distance)
  let best = null, bd = 1e9;
- for (const s of S.wind) { const d = kmDist(lat, lon, s.lat, s.lon); if (d > 20) continue; const sc = d + Math.abs(s.z - z) / 100; if (sc < bd) { bd = sc; best = s; } }
+ // au-delà du lendemain, le vent mesuré ces 3 derniers jours ne dit plus rien : modèle seul
+ if (S.dayOff < 2) for (const s of S.wind) { const d = kmDist(lat, lon, s.lat, s.lon); if (d > 20) continue; const sc = d + Math.abs(s.z - z) / 100; if (sc < bd) { bd = sc; best = s; } }
  const w = nearestWx0(lat, lon);
  if (best && bd < 25) return {from: best.wFrom, transport: best.wTransportH >= 3 || best.wMax >= 40, max: best.wMax, src: `mesuré à ${best.name} (${best.z} m)`, fcst: w && w.windNoon >= 35 ? w.dirNoon : null};
  if (w) {
@@ -520,6 +548,9 @@ let _sunT = null, _sunK = '', _sunMs = NaN;
 function sunTable() {
  const ms = +S.day; if (ms === _sunMs) return _sunT; // appelé plusieurs fois par pixel : pas de calcul de date à chaque fois
  const k = localDay(S.day); _sunMs = ms; if (k === _sunK) return _sunT;
+ _sunK = k; _sunT = sunCalc(k); return _sunT;
+}
+function sunCalc(k) {
  const d = new Date(k + 'T12:00:00Z'), n = Math.round((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
  const dec = 23.44 * Math.sin(2 * Math.PI * (284 + n) / 365) * Math.PI / 180, phi = 46.7 * Math.PI / 180;
  const off = /GMT\+2|CEST/.test(d.toLocaleString('en-US', {timeZone: 'Europe/Zurich', timeZoneName: 'short'})) ? 2 : 1;
@@ -529,36 +560,88 @@ function sunTable() {
   const se = Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H), e = Math.asin(se);
   const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)) + Math.PI; // depuis le nord, sens horaire
   const dni = se > .02 ? 1250 * Math.pow(.75, Math.pow(1 / se, .678)) : 0; // direct par ciel clair (W/m²)
-  t.push({se, ce: Math.cos(e), az, dni, dif: se > 0 ? 40 + 60 * se : 0});
+  t.push({se, ce: Math.cos(e), ex: Math.cos(e) * Math.sin(az), ey: Math.cos(e) * Math.cos(az), az, dni, dif: se > 0 ? 40 + 60 * se : 0});
  }
- _sunK = k; _sunT = t; return t;
+ return t;
 }
 // Bilan d'énergie heure par heure (W/m²) : soleil absorbé (selon l'incidence sur la pente, les nuages et l'albédo)
 // + rayonnement infrarouge perdu (fort par ciel clair, faible sous les nuages) + chaleur de l'air (selon le vent).
 // Renvoie l'énergie cumulée à 11 h (matin) et à 15 h (après-midi), en Wh/m², et le rayonnement solaire reçu.
-function surfEnergy(hrs, z, slope, aspDeg, alb, start) {
+// Tout ce qui ne dépend que de la météo de l'heure est préparé une fois (les cartes appellent ce calcul des millions de fois).
+const _hp = new WeakMap(), H_DIR = 0, H_DIF = 1, H_CST = 2, H_Z = 3; // direct, diffus, terme constant et terme en altitude
+const hEx = ws => (4 + .9 * ws / 3.6) * .0065; // échange de chaleur avec l'air (plus fort avec le vent), par mètre sous l'isotherme 0 °C
+function hourPrep(hrs) {
+ const T = sunTable(); let P = _hp.get(hrs); if (P && P.ms === _sunMs) return P;
+ const n = Math.min(hrs.length, T.length); P = {ms: _sunMs, n, v: new Float64Array(n * 4)};
+ for (let i = 0; i < n; i++) { const [f, c, ws] = hrs[i], cl = c / 100, t = T[i], h = hEx(ws); P.v[i * 4 + H_DIR] = t.dni * Math.pow(1 - cl, 1.6); P.v[i * 4 + H_DIF] = t.dif * (1 + cl) / 2; P.v[i * 4 + H_CST] = -95 * (1 - .85 * cl) + h * f; P.v[i * 4 + H_Z] = -h; }
+ _hp.set(hrs, P); return P;
+}
+function surfEnergy(hrs, z, slope, aspDeg, alb, start, shade = 0) {
  if (!hrs) return null;
- const T = sunTable(), s = slope * Math.PI / 180, a = aspDeg * Math.PI / 180, cs = Math.cos(s), ss = Math.sin(s), kz = 1 + (z - 1500) / 15000;
+ const P = hourPrep(hrs), v = P.v, T = _sunT, s = slope * Math.PI / 180, a = aspDeg * Math.PI / 180, cs = Math.cos(s), ss = Math.sin(s), x = ss * Math.sin(a), y = ss * Math.cos(a), kz = 1 + (z - 1500) / 15000;
  let cum = start, mx = start, am = start, rad = 0;
- for (let i = 0; i < hrs.length && i < T.length; i++) {
-  const [f, c, ws] = hrs[i], t = T[i], cl = c / 100;
-  const ci = Math.max(0, cs * t.se + ss * t.ce * Math.cos(t.az - a)); // incidence sur la pente (0 = à l'ombre de sa propre pente)
-  const sw = t.dni * kz * ci * Math.pow(1 - cl, 1.6) + t.dif * (1 + cl) * (1 + cs) / 2;
-  const tair = (f - z) * .0065; // l'isotherme 0 °C donne la température de l'air à l'altitude du point
-  const lw = -95 * (1 - .85 * cl);
-  const h = 4 + .9 * ws / 3.6; // échange de chaleur avec l'air, plus fort avec le vent
-  const q = (1 - alb) * sw + lw + h * tair;
-  rad += sw; cum = Math.max(cum + q, -150); if (cum > mx) mx = cum; if (i === 3) am = mx; // 8 h → 11 h
+ for (let i = 0, k = 0; i < P.n; i++, k += 4) {
+  const t = T[i], ci = shade >> i & 1 ? 0 : Math.max(0, cs * t.se + x * t.ex + y * t.ey); // incidence sur la pente (0 = à l'ombre)
+  const sw = v[k + H_DIR] * kz * ci + v[k + H_DIF] * (1 + cs);
+  rad += sw; cum = Math.max(cum + (1 - alb) * sw + v[k + H_CST] + v[k + H_Z] * z, -150); if (cum > mx) mx = cum; if (i === 3) am = mx; // 8 h → 11 h
  }
  return {am, pm: mx, rad};
 }
+// Ombre portée du relief : pour chaque heure de 8 h 30 à 16 h 30, un rayon part vers le soleil dans le relief au zoom 10
+// (cellules d'environ 100 m, jusqu'à 20 km). Une tuile = 9 bits par cellule (bit à 1 : à l'ombre à cette heure).
+const SHZ = 10, _shade = new Map(), _shadeP = new Map(); let _shK = '', _shMs = NaN, _noShade = false;
+// laisse la page respirer (clics, déplacement de la carte) entre deux gros calculs
+let _turn = Promise.resolve(); const breathe = () => _turn = _turn.then(() => new Promise(r => setTimeout(r, 0)));
+async function shadeTile(x, y) {
+ const ms = +(S.baseDay || S.day || 0); // une date n'est convertie qu'au changement de bulletin : appelé pour chaque point d'un itinéraire
+ if (ms !== _shMs) { _shMs = ms; const d = localDay(ms ? new Date(ms) : new Date()); if (d !== _shK) { _shade.clear(); _shadeP.clear(); _shK = d; } }
+ const dk = _shK;
+ const k = x * 4096 + y; if (_shadeP.has(k)) return _shadeP.get(k);
+ const p = (async () => {
+  const D = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) D.push(loadDem(SHZ, x + a, y + b).catch(() => null));
+  const T9 = await Promise.all(D); if (!T9[4]) return null;
+  await breathe();
+  const E = new Float32Array(768 * 768); let top = 0;
+  T9.forEach((e, n) => { if (!e) return; const ox = n % 3 * 256, oy = Math.floor(n / 3) * 256; for (let j = 0; j < 256; j++) E.set(e.subarray(j * 256, j * 256 + 256), (oy + j) * 768 + ox); for (let i = 0; i < 65536; i += 3) if (e[i] > top) top = e[i]; });
+  const lat = (tile2lat(y, SHZ) + tile2lat(y + 1, SHZ)) / 2, cell = 40075016.7 * Math.cos(lat * Math.PI / 180) / (256 * 2 ** SHZ);
+  const steps = []; for (let d = 1; d * cell < 20000 && d < 256; d = Math.max(d + .8, d * 1.1)) steps.push(d);
+  const M = new Uint16Array(65536);
+  sunCalc(dk).forEach((t, h) => {
+   if (t.se <= .02) { for (let i = 0; i < 65536; i++) M[i] |= 1 << h; return; }
+   const tan = t.se / t.ce * cell, dx = steps.map(d => Math.round(d * Math.sin(t.az))), dy = steps.map(d => Math.round(-d * Math.cos(t.az))), of = dx.map((v, i) => dy[i] * 768 + v), up = steps.map(d => d * tan + 5), n = steps.length;
+   for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+    const q = (j + 256) * 768 + i + 256, z = E[q];
+    for (let s = 0; s < n; s++) { const lim = z + up[s]; if (lim > top) break; if (E[q + of[s]] > lim) { M[j * 256 + i] |= 1 << h; break; } }
+   }
+  });
+  if (dk === _shK) _shade.set(k, M);
+  if (_shadeP.size > 160) { const o = _shadeP.keys().next().value; _shadeP.delete(o); _shade.delete(o); }
+  return M;
+ })().catch(() => null);
+ _shadeP.set(k, p); return p;
+}
+const shadeAt = (lat, lon) => shadeTile(Math.floor(lon2tile(lon, SHZ)), Math.floor(lat2tile(lat, SHZ)));
+function shadeMask(lat, lon) {
+ if (_noShade || !_shade.size) return 0;
+ const fx = lon2tile(lon, SHZ), fy = lat2tile(lat, SHZ), x = Math.floor(fx), y = Math.floor(fy), m = _shade.get(x * 4096 + y);
+ return m ? m[Math.floor((fy - y) * 256) * 256 + Math.floor((fx - x) * 256)] : 0;
+}
+// heures où une pente voit le soleil (relief autour et inclinaison de la pente), sans tenir compte des nuages
+function sunHours(lat, lon, slope, aspDeg) {
+ const m = shadeMask(lat, lon), s = slope * Math.PI / 180, a = aspDeg * Math.PI / 180, on = sunTable().map((t, h) => t.se > .02 && !(m >> h & 1) && Math.cos(s) * t.se + Math.sin(s) * t.ce * Math.cos(t.az - a) > .02), seg = [];
+ on.forEach((v, h) => { if (!v) return; const l = seg[seg.length - 1]; if (l && l[1] === h + 8) l[1] = h + 9; else seg.push([h + 8, h + 9]); });
+ return seg;
+}
+const sunTxt = g => g.length ? g.map(([a, b]) => `de ${a} h à ${b} h`).join(' et ') + ' environ' : 'jamais (entre 8 h et 17 h)';
 // Regel nocturne par rayonnement : par nuit claire, la surface perd de la chaleur vers le ciel et regèle
 // même si l'air reste au-dessus de 0 °C ; sous les nuages ou avec du vent chaud, elle reste humide.
 function nightQ(hrs, z) {
  if (!hrs) return -50;
- let q = 0; for (const [f, c, ws] of hrs) q += -95 * (1 - .85 * c / 100) + (4 + .9 * ws / 3.6) * (f - z) * .0065;
- return q / hrs.length;
+ let l = _nq.get(hrs); // le bilan est linéaire en altitude : deux coefficients suffisent
+ if (!l) { l = [0, 0]; for (const [f, c, ws] of hrs) { l[0] += (-95 * (1 - .85 * c / 100) + hEx(ws) * f) / hrs.length; l[1] -= hEx(ws) / hrs.length; } _nq.set(hrs, l); }
+ return l[0] + l[1] * z;
 }
+const _nq = new WeakMap();
 const nightRefreeze = (hrs, z) => nightQ(hrs, z) < -12;
 
 // ================= Point evaluation =================
@@ -585,14 +668,16 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
  else if (hs != null && obs == null && hs < 15) type = 'none';
  else if (hs != null && hs < 40 && (obs == null || z < obs + 150)) type = 'thin';
 // neige fraîche mesurée aux stations proches (< 15 km, ± 400 m) : le modèle la sous-estime souvent (retour du Rauflihorn, 20/12)
- let fresh = w ? w.fresh[b] : 0; const fm = freshMeasured(lat, lon, z); if (fm != null && fm > fresh) fresh = fm;
+ let fresh = w ? w.fresh[b] : 0; const fm = S.dayOff < 2 ? freshMeasured(lat, lon, z) : null; if (fm != null && fm > fresh) fresh = fm;
  const rain = w ? w.rain[b] : 0, after = w ? w.after[b] : 0;
  // ensoleillement réel de la pente (angle du soleil selon la saison, incidence, nuages) et bilan d'énergie de la surface
- const eh = w?.eh, alb = fresh >= 5 ? .85 : rain >= 2 ? .6 : .72, aspD = aspDeg ?? 180;
+ const eh = w?.eh, alb = fresh >= 5 ? .85 : rain >= 2 ? .6 : .72, aspD = aspDeg ?? 180, sh = shadeMask(lat, lon);
  const nq = eh?.night ? nightQ(eh.night, z) : null;
  const refroze = nq != null ? nq < -12 : (w?.night ? w.night.fmin < z - (w.night.cloudy ? 300 : 100) : true);
- const eT = eh?.day ? surfEnergy(eh.day, z, slope, aspD, alb, refroze ? -60 : 0) : null;
- const eP = eh ? eh.past.map((h, k) => surfEnergy(h, z, slope, aspD, .75, nightRefreeze(eh.pnight[k], z) ? -60 : 0)).filter(Boolean) : [];
+ const eT = eh?.day ? surfEnergy(eh.day, z, slope, aspD, alb, refroze ? -60 : 0, sh) : null;
+ // fonte des jours passés, calculée seulement si le type de neige en dépend
+ const pastPm = k => surfEnergy(eh.past[k], z, slope, aspD, .75, nightRefreeze(eh.pnight[k], z) ? -60 : 0, sh)?.pm ?? 0;
+ const anyPast = (n, lim) => { if (eh) for (let k = 0; k < n && k < eh.past.length; k++) if (pastPm(k) > lim) return true; return false; };
  // flat = rayonnement reçu par un terrain plat le même jour : une pente « au soleil » en reçoit nettement plus
  let flat = 0;
  if (eT) { const fk = (alb * 100 | 0) * 1000 + b, fc = eh._flat || (eh._flat = new Map()); if (fc.get('d') !== _sunMs) { fc.clear(); fc.set('d', _sunMs); }
@@ -601,7 +686,8 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
  const sunToday = eT ? sunny : w?.today && w.today.sun >= 3;
  const ePer = eT ? (S.period === 'pm' ? eT.pm : eT.am) : 0;
  const meltToday = eT ? eT.pm > 60 : w?.today && (w.today.fmax > z + 200 || (sunny && sunToday && w.today.fmax > z - 300));
- const meltPast = eT ? eP.some(e => e.pm > 60) : w && w.past.some(p => p.fmax > z + 200 || (sunny && p.sun >= 3 && p.fmax > z - 300));
+ const crustOld = () => fresh < 8 && anyPast(4, 120); // fonte marquée ces 4 derniers jours, non recouverte
+ const meltPast = () => eT ? anyPast(2, 60) : w && w.past.some(p => p.fmax > z + 200 || (sunny && p.sun >= 3 && p.fmax > z - 300));
  // nuit douce et venteuse (la surface gagne de la chaleur même sans soleil) : neige humide dès le matin, même à l'ombre
  const wetNow = eT ? (ePer > 220 || (!refroze && ePer > 30) || nq > 5) : meltToday && !refroze;
  const windSlabBulletin = d.probs.some(a => a.problemType === 'wind_slab');
@@ -618,12 +704,12 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   // l'air doux ramollit aussi un versant peu ensoleillé, qui regèle la nuit : croûte au matin
   else if (meltToday && refroze && S.period === 'am' && !sunny && eT && eT.pm > 120) type = 'sun_crust';
   // neige fraîche tombée sans vent : poudreuse en surface, même sur une ancienne neige ventée ou plaquée (fond dur)
-  else if (fresh >= 8 && !alpine && !(sunny && meltPast && sunToday) && (critDepth(w, b, z).cm >= 40 || (critDepth(w, b, z).cm >= 25 && rel !== 0))) type = 'powder';
+  else if (fresh >= 8 && !alpine && !(sunny && sunToday && meltPast()) && (critDepth(w, b, z).cm >= 40 || (critDepth(w, b, z).cm >= 25 && rel !== 0))) type = 'powder';
   else if (windy && rel === 2) type = 'wind_crust';
   else if (windSlabBulletin || (windy && rel === 0)) type = 'wind_slab';
   else if (windy && alpine) type = 'wind_affected';
-  else if (fresh >= 10 && !(sunny && meltPast && sunToday)) type = 'powder';
-  else if (sunny && meltPast) type = 'sun_crust';
+  else if (fresh >= 10 && !(sunny && sunToday && meltPast())) type = 'powder';
+  else if ((sunny && meltPast()) || crustOld()) type = 'sun_crust';
   else if (SHADY.includes(asp) && z >= 1500 && (w ? w.fzl14 < z + 200 : true)) type = 'cold_old';
   else type = 'old';
   if (S.period === 'pm' && type === 'spring' && (eT ? eT.pm > 220 : w?.today && w.today.fmax > z + 600)) type = 'wet';
@@ -682,7 +768,8 @@ const SkiLayer = L.GridLayer.extend({
   const {x, y, z} = coords;
   const lon0 = tile2lon(x, z), lon1 = tile2lon(x + 1, z), lat0 = tile2lat(y, z), lat1 = tile2lat(y + 1, z);
   if (lon1 < BOUNDS[0][1] || lon0 > BOUNDS[1][1] || lat0 < BOUNDS[0][0] || lat1 > BOUNDS[1][0] || !S.features.length) { setTimeout(() => done(null, c), 0); return c; }
-  loadDem(z, x, y).then(e => {
+  Promise.all([loadDem(z, x, y), shadeTile(x >> (z - SHZ), y >> (z - SHZ))]).then(async r => { await breathe(); return r; }).then(([e]) => {
+   if (this._tileZoom !== z) return done(null, c); // la carte a changé d'échelle entre-temps
    const g = c.getContext('2d'), img = g.createImageData(256, 256), px = img.data;
    const cell = 40075016.7 * Math.cos((lat0 + lat1) / 2 * Math.PI / 180) / (256 * 2 ** z);
    const cands = S.features.filter(f => !(f.bb[2] < lon0 || f.bb[0] > lon1 || f.bb[3] < lat1 || f.bb[1] > lat0));
@@ -712,8 +799,12 @@ const OverviewLayer = L.GridLayer.extend({
   const lon0 = tile2lon(x, z), lon1 = tile2lon(x + 1, z), lat0 = tile2lat(y, z), lat1 = tile2lat(y + 1, z);
   if (lon1 < BOUNDS[0][1] || lon0 > BOUNDS[1][1] || lat0 < BOUNDS[0][0] || lat1 > BOUNDS[1][0] || !S.features.length) { setTimeout(() => done(null, c), 0); return c; }
   const jobs = []; for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) jobs.push(loadDem(OV_Z, x * n + a, y * n + b).catch(() => null));
-  Promise.all(jobs).then(dems => {
+  // ombre du relief au zoom 10 seulement : trop long à calculer pour toute la Suisse d'un coup
+  Promise.all([Promise.all(jobs), z === SHZ ? shadeTile(x, y) : null]).then(async r => { await breathe(); return r; }).then(([dems]) => {
+   if (this._tileZoom !== z) return done(null, c);
+   _noShade = z !== SHZ;
    const g = c.getContext('2d'), img = g.createImageData(256, 256), px = img.data;
+   try {
    const cell = 40075016.7 * Math.cos((lat0 + lat1) / 2 * Math.PI / 180) / (256 * 2 ** OV_Z);
    const cands = S.features.filter(f => !(f.bb[2] < lon0 || f.bb[0] > lon1 || f.bb[3] < lat1 || f.bb[1] > lat0));
    const reg = [];
@@ -736,6 +827,7 @@ const OverviewLayer = L.GridLayer.extend({
     const k = j * 256 + i, pc = best[1];
     px[k * 4] = pc[0][0]; px[k * 4 + 1] = pc[0][1]; px[k * 4 + 2] = pc[0][2]; px[k * 4 + 3] = pc[1];
    }
+   } finally { _noShade = false; }
    g.putImageData(img, 0, 0); done(null, c);
   });
   return c;
@@ -748,10 +840,50 @@ L.control.scale({imperial: false}).addTo(map);
 const zoomHint = L.control({position: 'bottomleft'});
 zoomHint.onAdd = () => { const d = L.DomUtil.create('div'); d.id = 'zoomhint'; d.style.cssText = 'background:rgba(255,255,255,.92);color:#111;padding:6px 10px;border-radius:8px;font-size:13px'; d.textContent = 'Vue d\'ensemble approximative (relief à 110 m). Zoome pour l\'analyse pente par pente.'; return d; };
 zoomHint.addTo(map);
+// Ombre du relief à une heure choisie (curseur en bas de la carte)
+S.shadeH = 4;
+const ShadeLayer = L.GridLayer.extend({
+ createTile(co, done) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const k = 2 ** (co.z - SHZ), h = S.shadeH;
+  if (!S.baseDay) { setTimeout(() => done(null, c), 0); return c; }
+  shadeTile(Math.floor(co.x / k), Math.floor(co.y / k)).then(M => {
+   if (M) {
+    const w = 256 / k, sx = co.x % k * w, sy = co.y % k * w, t = document.createElement('canvas'); t.width = t.height = 256;
+    const g = t.getContext('2d'), im = g.createImageData(256, 256);
+    for (let i = 0; i < 65536; i++) if (M[i] >> h & 1) { im.data[i * 4] = 16; im.data[i * 4 + 1] = 24; im.data[i * 4 + 2] = 64; im.data[i * 4 + 3] = 125; }
+    g.putImageData(im, 0, 0); c.getContext('2d').drawImage(t, sx, sy, w, w, 0, 0, 256, 256);
+   }
+   done(null, c);
+  });
+  return c;
+ }
+});
+map.createPane('shade'); map.getPane('shade').style.zIndex = 260; map.getPane('shade').style.pointerEvents = 'none';
+const shadeLayer = new ShadeLayer({pane: 'shade', minZoom: SHZ, maxNativeZoom: 13, bounds: BOUNDS});
+const shadeBtn = L.control({position: 'topleft'});
+shadeBtn.onAdd = () => {
+ const b = L.DomUtil.create('button'); b.type = 'button'; b.id = 'shadebtn'; mBtn(b, 'shade'); L.DomEvent.disableClickPropagation(b);
+ b.addEventListener('click', () => { if (map.hasLayer(shadeLayer)) { shadeLayer.remove(); shadeCtl.remove(); } else { shadeLayer.addTo(map); shadeCtl.addTo(map); if (map.getZoom() < SHZ) map.setZoom(SHZ); } shadeLabel(); });
+ return b;
+};
+const shadeCtl = L.control({position: 'bottomleft'});
+shadeCtl.onAdd = () => {
+ const d = L.DomUtil.create('div'); d.id = 'shadectl'; d.innerHTML = '<label for="shadeh"></label><input id="shadeh" type="range" min="0" max="8" step="1">';
+ L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+ const i = d.querySelector('input'); i.value = S.shadeH;
+ i.addEventListener('input', () => { S.shadeH = +i.value; shadeLabel(); shadeLayer.redraw(); });
+ setTimeout(shadeLabel, 0); return d;
+};
+function shadeLabel() {
+ const b = document.getElementById('shadebtn'); if (b) mState(b, map.hasLayer(shadeLayer), map.hasLayer(shadeLayer) ? 'Ombre du relief affichée (clic pour masquer)' : 'Ombre du relief à une heure choisie (clic pour afficher)');
+ const l = document.querySelector('#shadectl label'); if (l) l.textContent = `Ombre du relief à ${S.shadeH + 8} h 30` + (map.getZoom() < SHZ ? ' : zoome pour la voir' : '');
+}
+map.on('zoomend', shadeLabel);
 // Niveaux de danger : aplats en vue d'ensemble ; en zoomant, simples contours + pastille du niveau, pour ne pas masquer l'analyse
 let showDanger = false; // true = aplats de couleur ; false = contours et niveau (toujours visibles)
 try { showDanger = localStorage.getItem('skicondis-danger2') === '1'; } catch (e) {}
-const MICON = {"aval": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.5 20.5 10 6l3.5 6 2-3 6 11.5z\"/><circle cx=\"16\" cy=\"16.5\" r=\"1.3\" class=\"fillon\"/><circle cx=\"12.5\" cy=\"17.5\" r=\"1\" class=\"fillon\"/><circle cx=\"18.8\" cy=\"18.4\" r=\".9\" class=\"fillon\"/></svg>", "avhist": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.5\" stroke-dasharray=\"3 2.2\"/><path d=\"M12 7.5V12l3 2\"/></svg>", "danger": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3.5 2.5 20h19z\" class=\"fillon\"/><path d=\"M12 10v4.5M12 17.2v.1\"/></svg>", "cam": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"2.5\" y=\"7\" width=\"13\" height=\"10.5\" rx=\"2\"/><path d=\"m15.5 11 5.5-3.5v10L15.5 14\"/></svg>", "field": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z\"/><path d=\"m9.2 12 2.8-4.5 2.8 4.5z\"/></svg>", "route": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.5 20.5c3-1 3.5-4 6.5-5.5s6-1 6.5-5 2.5-5 4-6\" stroke-dasharray=\"3.2 2.6\"/><circle cx=\"20.5\" cy=\"4\" r=\"1.4\"/></svg>"};
+const MICON = {"shade": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4.6\"/><path d=\"M12 7.4a4.6 4.6 0 0 1 0 9.2z\" class=\"fillon\"/><path d=\"M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4\"/></svg>", "aval": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2.5 20.5 10 6l3.5 6 2-3 6 11.5z\"/><circle cx=\"16\" cy=\"16.5\" r=\"1.3\" class=\"fillon\"/><circle cx=\"12.5\" cy=\"17.5\" r=\"1\" class=\"fillon\"/><circle cx=\"18.8\" cy=\"18.4\" r=\".9\" class=\"fillon\"/></svg>", "avhist": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.5\" stroke-dasharray=\"3 2.2\"/><path d=\"M12 7.5V12l3 2\"/></svg>", "danger": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3.5 2.5 20h19z\" class=\"fillon\"/><path d=\"M12 10v4.5M12 17.2v.1\"/></svg>", "cam": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"2.5\" y=\"7\" width=\"13\" height=\"10.5\" rx=\"2\"/><path d=\"m15.5 11 5.5-3.5v10L15.5 14\"/></svg>", "field": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z\"/><path d=\"m9.2 12 2.8-4.5 2.8 4.5z\"/></svg>", "route": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3.5 20.5c3-1 3.5-4 6.5-5.5s6-1 6.5-5 2.5-5 4-6\" stroke-dasharray=\"3.2 2.6\"/><circle cx=\"20.5\" cy=\"4\" r=\"1.4\"/></svg>"};
 // boutons de la carte : icônes à activer ou désactiver (texte en infobulle)
 const mBtn = (b, key) => { b.className = 'mbtn'; b.innerHTML = MICON[key]; };
 const mState = (b, on, title) => { b.classList.toggle('on', !!on); b.title = title; b.setAttribute('aria-label', title); b.setAttribute('aria-pressed', !!on); };
@@ -790,7 +922,7 @@ fieldCtl.onAdd = () => {
 };
 fieldCtl.addTo(map);
 if (!FIELD_STEPS.includes(S.fieldDays)) S.fieldDays = 3;
-function fieldLabel() { const b = $('fieldbtn'); if (!b) return; const n = S.fieldDays; mState(b, n > 0, n > 0 ? `Sorties Camptocamp et profils SLF des ${n === 1 ? 'dernières 24 h' : n + ' derniers jours'} (clic : ${n === 7 ? 'masquer' : 'période suivante'})` : 'Sorties et profils masqués (clic : afficher 1 jour)'); const bd = b.querySelector('.bd'); bd.textContent = n ? n + ' j' : ''; bd.style.display = n ? '' : 'none'; }
+function fieldLabel() { const b = $('fieldbtn'); if (!b) return; const n = S.fieldDays; mState(b, n > 0, n > 0 ? `Sorties Camptocamp et Skitour, profils SLF des ${n === 1 ? 'dernières 24 h' : n + ' derniers jours'} (clic : ${n === 7 ? 'masquer' : 'période suivante'})` : 'Sorties et profils masqués (clic : afficher 1 jour)'); const bd = b.querySelector('.bd'); bd.textContent = n ? n + ' j' : ''; bd.style.display = n ? '' : 'none'; }
 fieldLabel();
 function applyField() { if (S.fieldDays > 0) fieldLayer.addTo(map); else fieldLayer.remove(); }
 applyField();
@@ -804,6 +936,7 @@ function onZoom() {
  if (!fill) badgeLayer.addTo(map); else map.removeLayer(badgeLayer);
  if (z >= 10) stLayer.addTo(map); else map.removeLayer(stLayer);
 }
+shadeBtn.addTo(map); shadeLabel();
 map.on('zoomend', onZoom);
 // ================= Itinéraires de ski (swisstopo / CAS), colorés selon les conditions =================
 const routeLayer = L.layerGroup(), routeRenderer = L.canvas({padding: .3, tolerance: L.Browser.mobile || L.Browser.touch ? 14 : 7}); // zone de clic plus large que le trait
@@ -845,6 +978,7 @@ async function loadRoutes() {
 }
 async function demAt(la, lo) {
  const z = 12, fx = lon2tile(lo, z), fy = lat2tile(la, z), x = Math.floor(fx), y = Math.floor(fy);
+ await shadeAt(la, lo);
  const e = await loadDem(z, x, y), i = clamp(Math.floor((fx - x) * 256), 1, 254), j = clamp(Math.floor((fy - y) * 256), 1, 254);
  const cell = 40075016.7 * Math.cos(la * Math.PI / 180) / (256 * 2 ** z);
  const [s, a] = slopeAspect(e, i, j, cell);
@@ -967,7 +1101,7 @@ async function drawRoutes() {
  clearTimeout(routeTimer);
  routeTimer = setTimeout(async () => {
   routeLayer.clearLayers();
-  if (!showRoutes) return;
+  drawTopos(); if (!showRoutes) return;
   const z = map.getZoom(), b = map.getBounds();
   if (z < 10) { $('routelist').innerHTML = '<p class="small">Zoome (niveau 10 et plus) pour voir les itinéraires.</p>'; return; }
   let R; try { R = await loadRoutes(); } catch (e) { $('routelist').innerHTML = '<p class="warn">Itinéraires indisponibles (fichier routes.json absent : ouvre la version en ligne).</p>'; return; }
@@ -1096,14 +1230,15 @@ function legend() {
  else if (m === 'risk') h = `<h2>Risque résiduel (méthode de réduction)</h2>${RISK_TXT.map((t, k) => `<div><span class="sw" style="background:${rgb(RISK_COL[k])}"></span><span>${t}</span></div>`).join('')}<p class="small">RR = potentiel de danger du bulletin (2, 4, 8 ou 16 selon le niveau) divisé par les facteurs de réduction : pente (moins de 30° ×6, 30 à 34° ×4, 35 à 39° ×2), exposition (hors zones critiques du bulletin ×4, versants sud ×3, est ou ouest ×2), groupe (à deux espacés ×3). RR ≤ 1 est le seuil standard de Munter. Pentes de 25° et plus. Les pentes douces restent exposées aux pentes raides qui les dominent.</p>`;
  else h = `<h2>Hauteur de neige estimée</h2>${[['≥ 150 cm', [30, 64, 175]], ['80 à 150 cm', [59, 130, 246]], ['40 à 80 cm', [147, 197, 253]], ['15 à 40 cm', [219, 234, 254]]].map(([t, c]) => `<div><span class="sw" style="background:${rgb(c)}"></span><span>${t}</span></div>`).join('')}<p class="small">Corrigée selon l'exposition et le vent. Les cercles sur la carte indiquent les hauteurs mesurées aux stations.</p>`;
  $('legend').innerHTML = h + `<details class="small" style="margin-top:8px"><summary><b>Tous les symboles de la carte</b></summary>
-  <div><span class="sw" style="background:#1F3A5F;border-radius:4px"></span><span>Boutons de la carte (fond bleu nuit = activé, survole-les pour le détail) : triangle = danger en aplats ou en contours ; caméra = webcams ; repère = sorties et profils (chaque clic : 1, 3, 7 jours, masqués) ; sentier = itinéraires ; montagne = avalanches récentes ; horloge = zones d'avalanches connues.</span></div>
+  <div><span class="sw" style="background:#1F3A5F;border-radius:4px"></span><span>Boutons de la carte (fond bleu nuit = activé, survole-les pour le détail) : triangle = danger en aplats ou en contours ; caméra = webcams ; repère = sorties et profils (chaque clic : 1, 3, 7 jours, masqués) ; sentier = itinéraires ; montagne = avalanches récentes ; soleil = ombre du relief à l'heure choisie ; horloge = zones d'avalanches connues.</span></div>
   <div><span class="sw" style="background:none;border:1.5px dashed #333"></span><span>Région du bulletin SLF (contour), avec son niveau de danger : ${[1, 2, 3, 4, 5].map(l => `<span class="lvl" style="background:${LVL_COL[l]};padding:0 5px;border:1px solid #333;border-radius:4px">${l}</span>`).join(' ')} (faible à très fort ; + ou − : haut ou bas du niveau). Bouton triangle de la carte : aplats de ces couleurs en vue d'ensemble.</span></div>
   <div><span class="sw" style="background:#3b82f6;border-radius:50%"></span><span>Station de mesure SLF : hauteur de neige mesurée (bleu ≥ 40 cm, bleu clair 15 à 40 cm, gris moins), même taille pour toutes.</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #1c4f8a;border-radius:50%"></span><span>Flèche dans un cercle : vent mesuré sur 72 h (rouge = transport de neige probable). Cercle pointillé : vent du modèle par région (couche « Météo modèle »).</span></div>
   <div><span class="sw" style="background:#0b4f8a;border-radius:3px"></span><span>Caméra bleue : webcam panoramique Roundshot (aperçu au clic).</span></div>
-  <div><span class="sw" style="background:#3b9ee6;clip-path:polygon(50% 0,100% 100%,0 100%)"></span><span>Triangle : sortie Camptocamp, couleur selon les conditions (bleu foncé excellentes, bleu bonnes, beige moyennes, brun mauvaises, bordeaux exécrables) ; plus pâle si ancienne.</span></div>
+  <div><span class="sw" style="background:#3b9ee6;clip-path:polygon(50% 0,100% 100%,0 100%)"></span><span>Triangle : sortie Camptocamp ou Skitour, couleur selon les conditions (bleu foncé excellentes, bleu bonnes, beige moyennes, brun mauvaises, bordeaux exécrables) ; plus pâle si ancienne.</span></div>
   <div><span class="sw" style="background:#2e9e4f;border-radius:2px"></span><span>Carré : profil de neige SLF, stabilité bonne (vert), moyenne (jaune), faible (rouge), non évaluée (gris).</span></div>
   <div><span class="sw" style="background:#FFF8E7;height:3px;margin-top:8px;box-shadow:0 0 0 1.5px #2B2420"></span><span>Trait crème cerné de brun : itinéraire de ski swisstopo / CAS avec topo (bouton sentier de la carte). Tirets crème plus fins : tronçon sans topo (« Keine Routeninfo »), analysé quand même au clic.</span></div>
+  <div><span class="sw" style="background:#D9A23B;border:2px solid #2B2420;border-radius:4px"></span><span>Carré doré avec un nombre : topos Skitour au départ de ce lieu (avec les itinéraires, dès le zoom 11).</span></div>
   <div><span class="sw" style="background:#ff8c00;height:5px;margin-top:8px"></span><span>Orange : passage sous une pente raide (≥ 30°) au-dessus de ta limite qui peut partir sans toi : sous-couche fragile (déclenchement à distance) ou départ spontané (neige fraîche au double de la hauteur critique, réchauffement l'après-midi, danger 4).</span></div>
   <div><span class="sw" style="background:#fff;border:2px solid #7f1d1d;transform:rotate(45deg) scale(.8)"></span><span>Losange : avalanche récente signalée au SLF (1 à 3 jours), blanc si spontanée, bordeaux si déclenchée par une personne ; plus grand si l'avalanche est grande. Observations non vérifiées.</span></div>
   <div><span class="sw" style="background:rgba(90,30,14,.4);border:1.2px solid #5a1e0e"></span><span>Carré brun-rouge (≈ 1 km) : zone où des avalanches ont pris des randonneurs ou des skieurs hors-piste depuis 1970, plus foncé si elles sont nombreuses ; dès le zoom 12, une croix marque le point de départ de chaque avalanche ; survol ou clic pour les versants, l'altitude, la pente, le danger prévu et les mois. Visible dès le zoom 10.</span></div>
@@ -1155,7 +1290,7 @@ function bestSectors() {
   const [asp, z0] = k.split('|'), zm = c.z / c.n, cla = c.lat / c.n, clo = c.lon / c.n;
   const [lat, lon] = (c.pts || []).reduce((a, p) => kmDist(cla, clo, p[0], p[1]) < kmDist(cla, clo, a[0], a[1]) ? p : a, c.pts?.[0] || [cla, clo]);
   const aspDeg = ASPECTS.indexOf(asp) * 45;
-  const r30 = evaluate(lat, lon, zm, 30, aspDeg, f), r35 = evaluate(lat, lon, zm, 35, aspDeg, f);
+  _noShade = true; const r30 = evaluate(lat, lon, zm, 30, aspDeg, f), r35 = evaluate(lat, lon, zm, 35, aspDeg, f); _noShade = false; // versant type : l'ombre d'un seul point ne le représente pas
   if (r30.type === 'none' || r30.type === 'thin' || r30.hs == null || r30.mu.rr > RR_MAX[S.tol]) continue; // sans station proche, hauteur inconnue : écarté
   out.push({f, asp, z0: +z0, lat, lon, zm, n: c.n, pts: c.pts, r: r30, steep: r35.mu.rr <= RR_MAX[S.tol]});
  }
@@ -1368,6 +1503,7 @@ async function openRoute(r, noFit, target) {
   <b>Neige fraîche</b><span>${si ? `${si.fresh} cm en 72 h${si.fut ? `, ${si.fut} cm prévus` : ''} (hauteur critique ≈ ${si.crit.cm} cm)` : '–'}</span>
   <b>Matin</b><span>${evTxt(ev?.am)}</span><b>Après-midi</b><span>${evTxt(ev?.pm)}</span></div>` : ''}
   ${si?.c2c?.length ? `<h3 style="margin:12px 0 2px">Retours de terrain à moins de 15 km</h3><ul class="small">${si.c2c.map(o => `<li>${esc(o.title)} · ${esc(o.when)} · ${o.km} km${o.cond ? ` · conditions ${esc(C2C_FR[o.cond] || o.cond)}` : ''}${o.snowQ ? ` · neige ${esc(C2C_FR[o.snowQ] || o.snowQ)}` : ''}</li>`).join('')}</ul>` : ''}
+  ${(t => t.length ? `<h3 style="margin:12px 0 2px">Topos Skitour proches</h3><ul class="small">${t.map(sktLi).join('')}</ul><p class="small" style="margin:0">Source : <a href="https://skitour.fr/topos/" target="_blank" rel="noopener">Skitour</a> (CC BY-SA 4.0). Rapprochés par le nom du sommet ou le point de départ : vérifie que c'est bien la même course.</p>` : '')(sktNear(r))}
   ${si?.obs ? `<p class="small"><b>Webcams du jour (${esc(si.obs.name)}) :</b> ${esc(si.obs.note)}</p>` : ''}
   ${cam && cam[0] <= 20 ? `<h3 style="margin:12px 0 2px">Webcam la plus proche</h3><a href="${esc(cam[1][5])}" target="_blank" rel="noopener"><img src="https://backend.roundshot.com/cams/${encodeURIComponent(cam[1][0])}/thumbnail" alt="Webcam ${esc(cam[1][1])}" style="width:100%;border-radius:6px" loading="lazy"></a><p class="small" style="margin:0">${esc(cam[1][1])} (${cam[1][4]} m, ${cam[0].toFixed(0)} km)</p>` : ''}
   <p class="small">${gpx ? 'Trace analysée dans ton navigateur' : 'Tracé © swisstopo / CAS'}. Estimation automatique : vérifie le bulletin, la météo et le terrain.</p>`;
@@ -1395,7 +1531,7 @@ function parseGpx(txt, fname) {
 try { const g = JSON.parse(localStorage.getItem('mounty-gpx') || 'null'); if (g && g.pts) S.gpx = mkGpx(g.name, g.pts); } catch (e) {}
 function gpxDay() {
  const d = S.day ? S.day.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich'}) : '';
- $('gpxday').innerHTML = `<div class="seg" role="group" aria-label="Jour analysé"><button type="button" data-gd="0" aria-pressed="${!S.dayOff}">Jour du bulletin</button><button type="button" data-gd="1" aria-pressed="${!!S.dayOff}">Lendemain</button><button type="button" data-gp="am" aria-pressed="${S.period !== 'pm'}">Matin</button><button type="button" data-gp="pm" aria-pressed="${S.period === 'pm'}">Après-midi</button></div>Conditions de <b>${esc(d)}</b>${S.dayOff ? ' (projection : météo prévue, danger du bulletin en cours)' : ''}. Au-delà du lendemain, il n'y a ni bulletin ni prévision assez fine : prépare la sortie, puis relance l'analyse la veille.`;
+ $('gpxday').innerHTML = `<div class="seg" role="group" aria-label="Jour analysé" style="flex-wrap:wrap">${S.baseDay ? Array.from({length: (S.maxOff ?? 1) + 1}, (_, k) => `<button type="button" data-gd="${k}" aria-pressed="${S.dayOff === k}">${esc(dayName(k))}</button>`).join('') : ''}<button type="button" data-gp="am" aria-pressed="${S.period !== 'pm'}">Matin</button><button type="button" data-gp="pm" aria-pressed="${S.period === 'pm'}">Après-midi</button></div>Conditions de <b>${esc(d)}</b>${S.dayOff > 1 ? ' (tendance : météo prévue, danger d\'avalanche encore inconnu, celui du bulletin en cours est repris). Relance l\'analyse la veille, après le bulletin de 17 h' : S.dayOff ? ' (projection : météo prévue, danger du bulletin en cours)' : ''}.`;
 }
 async function loadGpxFile(f) {
  if (!f) return;
@@ -1436,11 +1572,32 @@ if (CONDPAGE) {
 const CKINDS = [['c2c', 'Retours de terrain'], ['prof', 'Profils de neige'], ['hs', 'Neige aux stations'], ['wind', 'Vent'], ['cams', 'Webcams'], ['obs', 'Lecture des webcams'], ['aval', 'Avalanches récentes']];
 S.ckind = (() => { try { return localStorage.getItem('mounty-ckind') || 'c2c'; } catch (e) { return 'c2c'; } })();
 const fmtD = d => new Date(d).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Zurich'});
+// sortie Skitour : données structurées, auteur et lien (la licence demande de citer la source)
+const sktHtml = o => `Sortie Skitour du ${esc(fmtD(o.date))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? `, versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}${o.dplus ? `, ${o.dplus} m D+` : ''}${o.ski ? `, ski ${esc(o.ski)}` : ''}<br>Skiabilité : ${esc({excellent: 'excellente', good: 'bonne', average: 'moyenne', poor: 'mauvaise', awful: 'très mauvaise'}[o.snowQ] || 'non notée')}${(o.neige || []).map(n => `<br>${esc([n.lieu, n.alt && n.alt + ' m', ASP_FR[n.ori] || n.ori, n.heure].filter(Boolean).join(', '))} : ${esc([n.qte, n.type].filter(Boolean).join(', '))}`).join('')}<div class="src">Source : <a href="https://skitour.fr/sorties/${encodeURIComponent(o.id)}" target="_blank" rel="noopener">Skitour, compte rendu${o.aut ? ' de ' + esc(o.aut) : ''}</a></div>`;
+// topos Skitour regroupés par point de départ ; affichés avec les itinéraires
+const sktLi = t => `<li><a href="https://skitour.fr/topos/${encodeURIComponent(t[0])}" target="_blank" rel="noopener">${esc(t[1])}</a> <span class="small">${esc([t[2] && (ASP_FR[t[2]] || t[2]), t[3] && t[3] + ' m D+', t[4] && 'ski ' + t[4]].filter(Boolean).join(' · '))}</span></li>`;
+const topoLayer = L.layerGroup().addTo(map);
+const SKT = (() => { const m = new Map(); for (const t of SNOW?.skt || []) { const k = t[5] + ',' + t[6]; if (!m.has(k)) m.set(k, {lat: t[5], lon: t[6], dep: t[7], alt: t[8], l: []}); m.get(k).l.push(t); } return [...m.values()]; })();
+function drawTopos() {
+ topoLayer.clearLayers(); if (!showRoutes || map.getZoom() < 11) return;
+ const b = map.getBounds().pad(.1);
+ for (const g of SKT) if (b.contains([g.lat, g.lon])) L.marker([g.lat, g.lon], {keyboard: false, title: `Topos Skitour : ${g.dep}`, icon: L.divIcon({className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<div class="skt">${g.l.length}</div>`})})
+  .bindPopup(() => `<b>${esc(g.dep)}</b>${g.alt ? ` (${esc(g.alt)} m)` : ''}<ul style="padding-left:16px;margin:6px 0">${g.l.slice(0, 25).map(sktLi).join('')}</ul>${g.l.length > 25 ? `<span class="small">et ${g.l.length - 25} autres</span>` : ''}<div class="src">Source : <a href="https://skitour.fr/topos/" target="_blank" rel="noopener">Skitour</a>, topos collaboratifs (CC BY-SA 4.0)</div>`, {maxWidth: 300, maxHeight: 280}).addTo(topoLayer);
+}
+map.on('moveend', drawTopos);
+// topos proches d'un itinéraire : même sommet dans le titre (à moins de 15 km), sinon départ à moins de 1,5 km du tracé
+function sktNear(r) {
+ if (!SNOW?.skt?.length) return [];
+ const nz = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), key = nz(r.gpx ? '' : r.tgt).split(/[\/(,]/)[0].trim(), c = [(r.bb[0] + r.bb[2]) / 2, (r.bb[1] + r.bb[3]) / 2];
+ const ends = r.lines.flatMap(l => [[l[0], l[1]], [l[l.length - 2], l[l.length - 1]]]), out = [];
+ for (const t of SNOW.skt) { const d = kmDist(c[0], c[1], t[5], t[6]); if (d > 15) continue; const nm = key.length > 3 && nz(t[1]).includes(key), e = Math.min(...ends.map(p => kmDist(p[0], p[1], t[5], t[6]))); if (nm || e < 1.5) out.push([nm ? 0 : 1, nm ? d : e, t]); }
+ return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 6).map(x => x[2]);
+}
 function condItems() {
  const k = S.ckind, out = [];
  const C2C_COL = {excellent: '#1d4ed8', good: '#3b9ee6', average: '#c8b68c', poor: '#a0522d', awful: '#7f1d1d'};
  if (k === 'c2c') for (const o of SNOW?.c2c || []) out.push({lat: o.lat, lon: o.lon, t: new Date(o.date), col: C2C_COL[o.cond] || '#666', label: o.title,
-  html: `<b>${esc(o.title)}</b><br><span class="small">${esc(fmtD(o.date))} (${esc(ageTxt(o.date))})${o.zmax ? ` · jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? ` · versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}<br>Conditions ${esc(C2C_FR[o.cond] || '–')} · neige ${esc(C2C_FR[o.snowQ] || '–')}${o.upSnow ? ` · skis aux pieds dès ${o.upSnow} m` : ''}${o.aval?.length ? ` · <b style="color:#c8371e">signes d'avalanche</b>` : ''}</span><div class="src">${o.src === 'perso' ? 'Source : ton retour de terrain' : `Source : <a href="https://www.camptocamp.org/outings/${o.id}" target="_blank" rel="noopener">Camptocamp, compte rendu</a> (© les auteurs)`}</div>`});
+  html: o.src === 'skitour' ? `<b>${esc(o.title)}</b><br><div class="small">${sktHtml(o)}</div>` : `<b>${esc(o.title)}</b><br><span class="small">${esc(fmtD(o.date))} (${esc(ageTxt(o.date))})${o.zmax ? ` · jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? ` · versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}<br>Conditions ${esc(C2C_FR[o.cond] || '–')} · neige ${esc(C2C_FR[o.snowQ] || '–')}${o.upSnow ? ` · skis aux pieds dès ${o.upSnow} m` : ''}${o.aval?.length ? ` · <b style="color:#c8371e">signes d'avalanche</b>` : ''}</span><div class="src">${o.src === 'perso' ? 'Source : ton retour de terrain' : `Source : <a href="https://www.camptocamp.org/outings/${o.id}" target="_blank" rel="noopener">Camptocamp, compte rendu</a> (© les auteurs)`}</div>`});
  const STAB = {STRONG: ['#2e9e4f', 'bonne'], MEDIUM: ['#f2c230', 'moyenne'], WEAK: ['#d32f2f', 'faible']};
  if (k === 'prof') for (const [id, la, lo, dt, ty, st] of SNOW?.profiles || []) { const f = S.features.length ? findRegion(lo, la, S.features) : null, reg = f ? f.properties.regions[0].name : ''; out.push({lat: la, lon: lo, t: new Date(dt), col: (STAB[st] || ['#9ca3af'])[0], label: 'Profil ' + reg,
   html: `<b>Profil de neige${reg ? ' · ' + esc(reg) : ''}</b><br><span class="small">${esc(fmtD(dt))} (${esc(ageTxt(dt))}) · stabilité ${esc((STAB[st] || [, 'non évaluée'])[1])}</span><div class="src">Source : SLF · <a href="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(id)}/fr/pdf" target="_blank" rel="noopener">profil complet (PDF)</a></div>`}); }
@@ -1542,7 +1699,7 @@ $('go').addEventListener('click', ev => { const br = ev.target.closest('button[d
 // Détail d'un secteur pour le résumé : neige de base mesurée, neige à venir, météo du jour
 function sectorInfo(lat, lon, z, asp) {
  const f = findRegion(lon, lat, S.features), aspDeg = ASPECTS.indexOf(asp) * 45, b = bandIdx(z);
- const r = evaluate(lat, lon, z, 30, aspDeg, f), r35 = evaluate(lat, lon, z, 35, aspDeg, f), w = r.w;
+ _noShade = true; const r = evaluate(lat, lon, z, 30, aspDeg, f), r35 = evaluate(lat, lon, z, 35, aspDeg, f), w = r.w; _noShade = false;
  let base = hsFlat(lat, lon, z); if (base != null) base = Math.round(base * aspectFactor(asp, 30));
  let km = 1e9; for (const s of SNOW?.stations || []) if (s.hs != null) km = Math.min(km, kmDist(lat, lon, s.lat, s.lon));
  const kz = w ? clamp(1 + (z - w.elev) / 2500, .7, 1.5) : 1;
@@ -1550,7 +1707,7 @@ function sectorInfo(lat, lon, z, asp) {
  return {type: r.type, q: r.q, hs: r.hs, base, rr: +r.mu.rr.toFixed(2), rr35: +r35.mu.rr.toFixed(2), lvl: r.d.lvl, sub: r.d.sub, probs: r.d.probs.map(a => a.problemType),
   fresh: Math.round(r.fresh), fut: w ? Math.round(w.fut[b]) : 0, rain: Math.round(r.rain), km: Math.round(km), wf: r.wf,
   dw: w?.dw ? {...w.dw, wind: Math.round(w.dw.wind * kz), gust: Math.round(w.dw.gust * kz)} : null, sun: w?.today?.sun ?? null, windSrc: r.wind?.src || null, windMax: r.wind?.max ?? null,
-  c2c: (SNOW?.c2c || []).map(o => ({o, d: kmDist(lat, lon, o.lat, o.lon), age: ageDays(o.date)})).filter(x => x.d <= 15 && x.age <= S.fieldDays + 1).sort((a, b) => a.age - b.age || a.d - b.d).slice(0, 5).map(({o, d, age}) => ({title: o.title, date: o.date, when: ageTxt(o.date), w: +fieldWeight(Math.max(0, age - .5), r.fresh).toFixed(2), cond: o.cond, snowQ: o.snowQ, glacier: o.glacier, aval: o.aval, zmax: o.zmax, km: Math.round(d), id: o.id})),
+  c2c: (SNOW?.c2c || []).map(o => ({o, d: kmDist(lat, lon, o.lat, o.lon), age: ageDays(o.date)})).filter(x => x.d <= 15 && x.age <= S.fieldDays + 1).sort((a, b) => a.age - b.age || a.d - b.d).slice(0, 5).map(({o, d, age}) => ({title: o.title, src: o.src || 'c2c', date: o.date, when: ageTxt(o.date), w: +fieldWeight(Math.max(0, age - .5) + Math.max(0, S.dayOff - 1), r.fresh).toFixed(2), cond: o.cond, snowQ: o.snowQ, glacier: o.glacier, aval: o.aval, zmax: o.zmax, km: Math.round(d), id: o.id})),
   prof: (SNOW?.profiles || []).map(([id, la, lo, dt, ty, st]) => ({st, ty, dt, d: kmDist(lat, lon, la, lo), age: ageDays(dt)})).filter(x => x.st && x.d <= 15 && x.age <= S.fieldDays).sort((a, b) => a.age - b.age || a.d - b.d).slice(0, 3).map(x => ({st: x.st, ty: x.ty, dt: x.dt, when: ageTxt(x.dt), w: +fieldWeight(x.age, r.fresh).toFixed(2), km: Math.round(x.d)})),
   obs: zo ? {name: zo.name, note: zo.note || ''} : null, crit: critDepth(w, b, z), warmOnCold: w ? Math.round(w.warmOnCold[b]) : 0,
   evo: w?.hours ? (() => { const H = w.hours, seg = (a, c) => { const x = H.filter(o => o.h >= a && o.h < c); return {p: +x.reduce((s, o) => s + o.p, 0).toFixed(1), w: Math.round(Math.max(...x.map(o => o.w)) * kz), g: Math.round(Math.max(...x.map(o => o.g)) * kz), f: Math.round(x.reduce((s, o) => s + o.f, 0) / x.length / 50) * 50, c: Math.round(x.reduce((s, o) => s + o.c, 0) / x.length), rain: x.some(o => o.p >= .2 && z < o.f - 300)}; };
@@ -1558,7 +1715,7 @@ function sectorInfo(lat, lon, z, asp) {
    return {am: seg(7, 12), pm: seg(12, 17), pStart: first(o => o.p >= .5), wStart: first(o => o.w * kz >= 40)}; })() : null, region: f ? f.properties.regions.map(x => x.name).join(', ') : '', north: lat > 46.45};
 }
 async function setPeriod(p) { $('period').value = p; S.period = p; if (S.wx.length) { await loadWeather(); } }
-window.__sk = {scoreRoute: r => scoreRoute(r), loadRoutes: () => loadRoutes(), routeGlacierFrac: id => routeGlacierFrac(id), setGlaciers: d => setGlaciers(d), glacierFrac: p => glacierFrac(p), setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, findRegion, hsFlat};
+window.__sk = {scoreRoute: r => scoreRoute(r), loadRoutes: () => loadRoutes(), routeGlacierFrac: id => routeGlacierFrac(id), setGlaciers: d => setGlaciers(d), glacierFrac: p => glacierFrac(p), setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, shadeAt, shadeMask, sunHours, shadeTile, sktNear, findRegion, hsFlat};
 document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 
 // ================= Data loading =================
@@ -1582,10 +1739,15 @@ async function loadBulletin() {
  S.valid = S.features[0]?.properties.validTime; S.pub = S.features[0]?.properties.publicationTime;
  S.baseDay = S.valid ? new Date(S.valid.endTime) : new Date();
  S.day = new Date(S.baseDay.getTime() + S.dayOff * 864e5);
- const dl = d => d.toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Zurich'});
- const o = $('dayoff').options; o[0].text = dl(S.baseDay) + ' (bulletin)'; o[1].text = dl(new Date(S.baseDay.getTime() + 864e5)) + ' (projection)';
+ dayOptions();
 }
-// Lendemain : même bulletin (le seul publié), météo et neige fraîche prévues pour ce jour-là
+const dayName = k => new Date(S.baseDay.getTime() + k * 864e5).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Zurich'});
+// jours proposés : celui du bulletin, le lendemain, puis jusqu'où va la prévision ICON-CH2
+function dayOptions() {
+ if (!S.baseDay) return;
+ [...$('dayoff').options].forEach((o, k) => { o.text = dayName(k) + (k === 0 ? ' (bulletin)' : k === 1 ? ' (projection)' : ' (tendance)'); const off = k > (S.maxOff ?? 1); o.hidden = off; o.disabled = off; });
+}
+// Jours suivants : même bulletin (le seul publié), météo et neige fraîche prévues pour ce jour-là
 async function setDay(off) {
  S.dayOff = +off; $('dayoff').value = String(S.dayOff);
  if (!S.baseDay) return;
@@ -1597,7 +1759,7 @@ async function setDay(off) {
 const windTxt = s => `<b>${esc(s.name)}</b> (${s.z} m), vent mesuré sur 72 h<br>Max ${s.wMax} km/h (rafales ${s.gMax}) du ${esc(ASP_FR[sector(s.wFrom)])} · ${s.wTransportH} h au-dessus de 25 km/h<br>Maintenant ${s.wNow} km/h`;
 const isImis = s => s.type !== 'MANUAL';
 const stSrc = s => `<div class="src">Source : SLF, ${isImis(s) ? `station automatique IMIS ${esc(s.code)}` : `observateur ${esc(s.code)}`}, relevé du ${esc(fmtT(s.date))}<br>${isImis(s) ? `<a href="https://stationdocu.slf.ch/pdf/IMIS_${encodeURIComponent(s.code)}_DE.pdf" target="_blank" rel="noopener">Fiche de la station</a> · <a href="https://measurement-api.slf.ch/public/api/imis/station/${encodeURIComponent(s.code)}/measurements?period_in_days=3" target="_blank" rel="noopener">mesures brutes (3 jours)</a> · ` : ''}<a href="https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/snow-maps/" target="_blank" rel="noopener">cartes du SLF</a></div>`;
-const wxSrc = w => `<div class="src">Source : MeteoSuisse, modèle ICON-CH2, via Open-Meteo<br><a href="https://api.open-meteo.com/v1/forecast?latitude=${w.lat}&longitude=${w.lon}&hourly=temperature_2m,precipitation,snowfall,wind_speed_10m,wind_gusts_10m,wind_direction_10m,freezing_level_height,cloud_cover&models=meteoswiss_icon_ch2&timezone=Europe%2FZurich&forecast_days=2" target="_blank" rel="noopener">prévision horaire pour ce point</a> · <a href="https://www.meteoswiss.admin.ch/" target="_blank" rel="noopener">MeteoSuisse</a></div>`;
+const wxSrc = w => `<div class="src">Source : MeteoSuisse, modèles ICON-CH1 (premières 33 h environ) et ICON-CH2, via Open-Meteo<br><a href="https://api.open-meteo.com/v1/forecast?latitude=${w.lat}&longitude=${w.lon}&hourly=temperature_2m,precipitation,snowfall,wind_speed_10m,wind_gusts_10m,wind_direction_10m,freezing_level_height,cloud_cover&models=meteoswiss_icon_ch1,meteoswiss_icon_ch2&timezone=Europe%2FZurich&forecast_days=5" target="_blank" rel="noopener">prévision horaire pour ce point</a> · <a href="https://www.meteoswiss.admin.ch/" target="_blank" rel="noopener">MeteoSuisse</a></div>`;
 function drawStations() {
  stLayer.clearLayers();
  S.wind = (SNOW?.stations || []).filter(s => s.wMax != null);
@@ -1624,7 +1786,7 @@ function drawStations() {
   if (ageDays(o.date) > S.fieldDays + 1) continue; // date sans heure : la journée entière compte
   const col = C2C_COL[o.cond] || '#666';
   L.marker([o.lat, o.lon], {keyboard: false, title: o.title, opacity: ageDays(o.date) > 3 ? .8 : 1, icon: L.divIcon({className: '', iconSize: [20, 20], iconAnchor: [10, 10], html: `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 1 L19 18 H1 Z" fill="${col}" stroke="${o.src === 'perso' ? '#e600ac' : '#fff'}" stroke-width="${o.src === 'perso' ? 2.5 : 1.5}"/></svg>`})})
-   .bindPopup(o.src === 'perso' ? `<b>${esc(o.title)}</b><br><span class="small">Retour de terrain du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}</span><br>Conditions : ${esc(C2C_FR[o.cond] || '–')} · neige : ${esc(C2C_FR[o.snowQ] || '–')}${o.upSnow ? `<br>Skis aux pieds dès ${o.upSnow} m` : ''}${o.note ? `<br>${esc(o.note)}` : ''}<div class="src">Source : ton retour de terrain, envoyé dans Mounty</div>` : `<b>${esc(o.title)}</b><br><span class="small">Sortie Camptocamp du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? `, versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}</span><br>
+   .bindPopup(o.src === 'skitour' ? `<b>${esc(o.title)}</b><br>${sktHtml(o)}` : o.src === 'perso' ? `<b>${esc(o.title)}</b><br><span class="small">Retour de terrain du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}</span><br>Conditions : ${esc(C2C_FR[o.cond] || '–')} · neige : ${esc(C2C_FR[o.snowQ] || '–')}${o.upSnow ? `<br>Skis aux pieds dès ${o.upSnow} m` : ''}${o.note ? `<br>${esc(o.note)}` : ''}<div class="src">Source : ton retour de terrain, envoyé dans Mounty</div>` : `<b>${esc(o.title)}</b><br><span class="small">Sortie Camptocamp du ${esc(new Date(o.date).toLocaleDateString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short'}))} (${esc(ageTxt(o.date))})${o.zmax ? `, jusqu'à ${o.zmax} m` : ''}${o.ori?.length ? `, versants ${o.ori.map(a => ASP_FR[a] || a).join(' ')}` : ''}</span><br>
    Conditions : ${esc(C2C_FR[o.cond] || '–')} · neige : ${esc(C2C_FR[o.snowQ] || '–')} · quantité : ${esc(C2C_FR[o.snowN] || '–')}${o.upSnow ? `<br>Skis aux pieds dès ${o.upSnow} m${o.downSnow ? `, déchaussé à ${o.downSnow} m` : ''}` : ''}${o.glacier ? `<br>Glacier : ${esc(GL_FR[o.glacier] || o.glacier)}` : ''}${o.aval?.length ? `<br><b style="color:var(--acc)">${esc(o.aval.map(a => AV_FR[a] || a).join(', '))}</b>` : ''}<br>
    <a href="https://www.camptocamp.org/outings/${o.id}" target="_blank" rel="noopener">Lire le compte rendu</a> <span class="small">(© les auteurs, CC BY-NC-ND)</span>`).addTo(fieldLayer);
  }
@@ -1668,7 +1830,7 @@ function drawWxTable() {
 async function pointInfo(ll) {
  const z = 13, n = 2 ** z, fx = lon2tile(ll.lng, z), fy = lat2tile(ll.lat, z);
  const x = Math.floor(fx), y = Math.floor(fy), i = Math.floor((fx - x) * 256), j = Math.floor((fy - y) * 256);
- let e; try { e = await loadDem(z, x, y); } catch (err) { $('info').innerHTML = '<button type="button" class="closetab" data-close="point">Fermer</button><h2>Conditions</h2><p>Relief indisponible ici.</p>'; return; }
+ let e; try { [e] = await Promise.all([loadDem(z, x, y), shadeAt(ll.lat, ll.lng)]); } catch (err) { $('info').innerHTML = '<button type="button" class="closetab" data-close="point">Fermer</button><h2>Conditions</h2><p>Relief indisponible ici.</p>'; return; }
  const cell = 40075016.7 * Math.cos(ll.lat * Math.PI / 180) / (256 * n);
  const [s, a] = slopeAspect(e, i, j, cell), elev = Math.round(e[j * 256 + i]);
  const f = findRegion(ll.lng, ll.lat, S.features);
@@ -1688,7 +1850,7 @@ async function pointInfo(ll) {
   <div class="kv"><b>Altitude</b><span>${elev} m</span><b>Pente</b><span>${s.toFixed(0)}°</span><b>Exposition</b><span>${esc(ASP_FR[r.asp])}</span>
   <b>Neige estimée</b><span>${r.hs != null ? '≈ ' + r.hs + ' cm' : '–'}</span>
   <b>Neige fraîche 72 h</b><span>${Math.round(r.fresh)} cm (modèle à cette altitude)${r.rain >= 2 ? ` · pluie ${Math.round(r.rain)} mm` : ''}</span>
-  ${r.sun ? `<b>Soleil sur la pente</b><span>${r.sun.flat ? Math.round(100 * r.sun.rad / r.sun.flat) : '–'} % de ce que reçoit un terrain plat (soleil de ${esc(S.day.toLocaleDateString('fr-CH', {day: 'numeric', month: 'long'}))}, nuages compris) · ${r.sun.refroze ? 'regel cette nuit' : 'pas de regel cette nuit'}</span>` : ''}
+  ${r.sun ? `<b>Au soleil</b><span>${esc(sunTxt(sunHours(ll.lat, ll.lng, s, a)))}, relief compris, si le ciel est dégagé</span><b>Soleil reçu</b><span>${r.sun.flat ? Math.round(100 * r.sun.rad / r.sun.flat) : '–'} % de ce que reçoit un terrain plat (soleil du ${esc(S.day.toLocaleDateString('fr-CH', {day: 'numeric', month: 'long'}))}, nuages compris) · ${r.sun.refroze ? 'regel cette nuit' : 'pas de regel cette nuit'}</span>` : ''}
   <b>Vent</b><span>${r.wind ? `${esc(r.wind.src)}, max ${r.wind.max} km/h du ${esc(ASP_FR[sector(r.wind.from)])} → ${['sous le vent', 'de côté', 'au vent'][r.rel]}` : '–'}</span>
   <b>Région SLF</b><span>${esc(p ? p.regions.map(x => x.name).join(', ') : '–')}</span>
   <b>Danger</b><span>${d.lvl ? `<span class="lvl" style="background:${LVL_COL[d.lvl]}">${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}</span> ${LVL_NAME[d.lvl]}` : '–'}</span></div>
@@ -1725,7 +1887,7 @@ $('reload').addEventListener('click', () => { S.rawWx = null; init(); });
 
 const fmtT = t => new Date(t).toLocaleString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'});
 function statusLine() {
- const proj = S.dayOff ? `Projection pour ${S.day.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich'})} : météo prévue, danger du bulletin en cours (à confirmer au prochain bulletin) · ` : '';
+ const proj = S.dayOff ? `Projection pour ${S.day.toLocaleDateString('fr-CH', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich'})} : météo prévue, ${S.dayOff > 1 ? 'danger d\'avalanche inconnu à cette échéance (celui du bulletin en cours est repris)' : 'danger du bulletin en cours (à confirmer au prochain bulletin)'} · ` : '';
  setStatus(proj + (S.valid ? `Bulletin du ${fmtT(S.pub)}, valable jusqu'au ${fmtT(S.valid.endTime)}` : 'Pas de bulletin en vigueur') + ` · météo ${S.wx.length ? S.wxModel : 'absente'} · stations ${SNOW ? 'relevées ' + fmtT(SNOW.built) : 'absentes'}`);
 }
 async function init() {

@@ -6,7 +6,7 @@ appels depuis un navigateur, d'où cette étape).
 Usage : python3 build_snow.py   (depuis n'importe quel dossier)
 Écrit : skicondis.html à côté de ce script, à partir de template.html
 """
-import json, math, sys, time, urllib.request, datetime, pathlib, concurrent.futures as cf
+import json, math, os, re, sys, time, urllib.request, datetime, pathlib, concurrent.futures as cf
 
 API = 'https://measurement-api.slf.ch/public/api'
 BOX = (45.75, 5.85, 47.90, 10.60)  # lat0, lon0, lat1, lon1 : toute la Suisse
@@ -122,6 +122,18 @@ def main():
         fr = json.loads(frp.read_text(encoding='utf-8'))
         data['c2c'] = [dict(r, src='perso') for r in fr] + data.get('c2c', [])
         print(f"retours de terrain : {len(fr)}")
+    # sorties et topos Skitour (API officielle, clé personnelle dans SKITOUR_KEY) ; facultatif
+    if os.environ.get('SKITOUR_KEY'):
+        try:
+            data['c2c'] = data.get('c2c', []) + skitour_outings()
+        except Exception as e:
+            print('sorties Skitour indisponibles :', _nokey(e), file=sys.stderr)
+        try:
+            data['skt'] = skitour_topos()
+        except Exception as e:
+            print('topos Skitour indisponibles :', _nokey(e), file=sys.stderr)
+    else:
+        print('Skitour : pas de clé (SKITOUR_KEY), ignoré')
     # profils de neige du SLF des 7 derniers jours ; facultatif
     try:
         gj = json.loads(urllib.request.urlopen(urllib.request.Request(SDS_URL, headers={'User-Agent': 'skicondis'}), timeout=60).read())
@@ -194,6 +206,86 @@ def c2c_outings(days=10):
     with cf.ThreadPoolExecutor(6) as ex:
         out = [o for o in ex.map(detail, docs) if o]
     print(f"Camptocamp : {len(out)} sorties de ski en Suisse depuis le {since}")
+    return out
+
+
+# --- Skitour (https://skitour.fr/api/) : 1000 appels par jour, 60 par minute ; auteur et lien obligatoires.
+# On reprend les données structurées (titre, date, versant, skiabilité, relevés de neige), pas les récits.
+SKT = os.environ.get('SKITOUR_URL', 'https://skitour.fr/api')
+SKT_MASSIFS = re.compile(r"suisse|valais|berno|vaud|fribourg|glaron|churfirsten|engadine|albula|silvretta|samnaun|sesvenna|oberhalb|plessur|apenzel|tessin|adula|grison|conches|bernina|bregaglia|mont-blanc|chablais|aiguilles rouges|giffre|r[äa]tikon", re.I)
+SKT_Q = {'5': 'excellent', '4': 'good', '3': 'average', '2': 'poor', '1': 'awful'}
+
+
+def _nokey(e):
+    return str(e).replace(os.environ.get('SKITOUR_KEY', '\0'), '***')
+
+
+def skitour(path):
+    r = urllib.request.Request(SKT + path, headers={'cle': os.environ['SKITOUR_KEY'].strip(), 'User-Agent': 'mounty'})
+    with urllib.request.urlopen(r, timeout=60) as f:
+        d = json.load(f)
+    if isinstance(d, dict) and d.get('ERROR'):
+        raise RuntimeError(d['ERROR'])
+    return d
+
+
+def _ll(o):
+    try:
+        la, lo = (float(v) for v in o['latlon'])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (round(la, 5), round(lo, 5)) if BOX[0] <= la <= BOX[2] and BOX[1] <= lo <= BOX[3] else None
+
+
+def _num(v):
+    try:
+        return round(float(v)) or None
+    except (TypeError, ValueError):
+        return None
+
+
+def _ori(v):
+    return [a for a in re.split(r'[^A-Z]+', str(v or '').upper().replace('O', 'W')) if a in ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW')]
+
+
+def skitour_outings(days=10):
+    from zoneinfo import ZoneInfo
+    rows = skitour(f'/sorties?j={days}&c=1&l=1000')
+    out = []
+    for o in rows:
+        tops = [(x, _ll(x)) for x in o.get('sommets') or []]
+        tops = [(x, p) for x, p in tops if p]
+        if not tops:
+            continue
+        top, (la, lo) = max(tops, key=lambda t: _num(t[0].get('altitude')) or 0)
+        q = SKT_Q.get(str(o.get('skiabilite') or '')[:1])
+        out.append({'id': str(o['id']), 'src': 'skitour', 'title': o.get('titre') or top.get('nom', ''),
+                    'date': datetime.datetime.fromtimestamp(int(o['date']), ZoneInfo('Europe/Paris')).date().isoformat(),
+                    'lat': la, 'lon': lo, 'zmax': _num(top.get('altitude')), 'ori': _ori(o.get('orientation')),
+                    'cond': q, 'snowQ': q, 'dplus': _num(o.get('denivele')), 'ski': o.get('dif_ski') or None, 'aut': (o.get('auteur') or {}).get('pseudo'),
+                    'neige': [{k: n.get(k) for k in ('lieu', 'alt', 'ori', 'heure', 'qte', 'type') if n.get(k)} for n in o.get('neige') or []][:6]})
+    print(f"Skitour : {len(out)} sorties en Suisse et aux frontières sur {len(rows)} des {days} derniers jours, {sum(1 for x in out if x['cond'])} notées")
+    return out
+
+
+def skitour_topos():
+    ids = [m['id'] for m in skitour('/massifs') if SKT_MASSIFS.search(m['nom'])]
+    seen = {}
+    for page in range(1, 41):
+        rows = skitour(f"/topos?m={','.join(ids)}&p={page}")
+        new = [t for t in rows if t['id'] not in seen]
+        for t in new:
+            seen[t['id']] = t
+        if not new or len(rows) < 100:
+            break
+        time.sleep(1)
+    out = []
+    for t in seen.values():
+        d = t.get('depart') or {}
+        p = _ll(d)
+        if p:
+            out.append([t['id'], t.get('nom', ''), (_ori(t.get('orientation')) or [''])[0], _num(t.get('denivele')), t.get('dif_ski') or '', p[0], p[1], d.get('nom', ''), _num(d.get('altitude'))])
+    print(f"Skitour : {len(out)} topos en Suisse et aux frontières ({len(ids)} massifs)")
     return out
 
 
