@@ -1,0 +1,12 @@
+name: diag-skitour
+on:
+  push:
+    branches: [diag-skitour]
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          SKITOUR_KEY: ${{ secrets.SKITOUR_KEY }}
+        run: python3 diag.py
