@@ -448,7 +448,10 @@ async function loadWeather() {
    windMax: Math.round(wmax), gustMax: Math.round(gmax), windFrom: from, windLoad: wmax >= 35 || gmax >= 60,
    windNoon: Math.round(WS[i12] ?? 0), dirNoon: WD[i12] ?? from,
    fzl14: i14 >= 0 ? Math.round(F[i14] / 50) * 50 : null,
-   fresh72Here: Math.round(fresh[bandIdx(d.elevation)])
+   fresh72Here: Math.round(fresh[bandIdx(d.elevation)]),
+   // heures brutes pour le bilan d'énergie de la surface (soleil sur la pente, air, vent, nuages)
+   eh: (() => { const rng = (ds, h0, h1) => { const a = idx(ds + 'T' + String(h0).padStart(2, '0') + ':00'); if (a < 0) return null; const o = []; for (let i = a; i <= a + h1 - h0; i++) o.push([F[i], C[i] ?? 100, WS[i] || 0]); return o; };
+    return {day: rng(day, 8, 16), night: rng(day, 0, 7), past: [rng(dm1, 8, 16), rng(dm2, 8, 16)].filter(Boolean), pnight: [rng(dm1, 0, 7), rng(dm2, 0, 7)]}; })()
   };
  });
 }
@@ -510,6 +513,53 @@ function obsHtml() {
  return `<h2>Webcams du ${esc(d)}</h2><p class="small">Limites de neige skiable observées, utilisées par la carte tant que tu n'en saisis pas d'autres.</p>${OBS.zones.map(o => { return o ? `<div class="prob"><b>${esc(o.name)}</b><br>Nord ${o.snowN ?? '–'} m · Sud ${o.snowS ?? '–'} m${o.windAbove != null ? ` · soufflé au-dessus de ${o.windAbove} m` : ''}${o.wetBelow != null ? ` · mouillé sous ${o.wetBelow} m` : ''}${o.note ? `<br><span class="small">${esc(o.note)}</span>` : ''}</div>` : ''; }).join('')}${OBS.summary ? `<p class="small">${esc(OBS.summary)}</p>` : ''}`;
 }
 
+// ================= Soleil et bilan d'énergie de la surface =================
+// Position du soleil heure par heure (8 h à 16 h, heure de Zurich) pour le jour choisi : hauteur et azimut
+// selon la saison (déclinaison), à 46,7° N. Le rayonnement reçu dépend ensuite de l'angle entre le soleil et la pente.
+let _sunT = null, _sunK = '';
+function sunTable() {
+ const k = localDay(S.day); if (k === _sunK) return _sunT;
+ const d = new Date(k + 'T12:00:00Z'), n = Math.round((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
+ const dec = 23.44 * Math.sin(2 * Math.PI * (284 + n) / 365) * Math.PI / 180, phi = 46.7 * Math.PI / 180;
+ const off = /GMT\+2|CEST/.test(d.toLocaleString('en-US', {timeZone: 'Europe/Zurich', timeZoneName: 'short'})) ? 2 : 1;
+ const t = [];
+ for (let h = 8; h <= 16; h++) {
+  const H = ((h + .5 - off + 8.2 / 15) - 12) * 15 * Math.PI / 180; // milieu de l'heure, temps solaire à 8,2° E
+  const se = Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H), e = Math.asin(se);
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)) + Math.PI; // depuis le nord, sens horaire
+  const dni = se > .02 ? 1250 * Math.pow(.75, Math.pow(1 / se, .678)) : 0; // direct par ciel clair (W/m²)
+  t.push({se, ce: Math.cos(e), az, dni, dif: se > 0 ? 40 + 60 * se : 0});
+ }
+ _sunK = k; _sunT = t; return t;
+}
+// Bilan d'énergie heure par heure (W/m²) : soleil absorbé (selon l'incidence sur la pente, les nuages et l'albédo)
+// + rayonnement infrarouge perdu (fort par ciel clair, faible sous les nuages) + chaleur de l'air (selon le vent).
+// Renvoie l'énergie cumulée à 11 h (matin) et à 15 h (après-midi), en Wh/m², et le rayonnement solaire reçu.
+function surfEnergy(hrs, z, slope, aspDeg, alb, start) {
+ if (!hrs) return null;
+ const T = sunTable(), s = slope * Math.PI / 180, a = aspDeg * Math.PI / 180, cs = Math.cos(s), ss = Math.sin(s), kz = 1 + (z - 1500) / 15000;
+ let cum = start, mx = start, am = start, rad = 0;
+ for (let i = 0; i < hrs.length && i < T.length; i++) {
+  const [f, c, ws] = hrs[i], t = T[i], cl = c / 100;
+  const ci = Math.max(0, cs * t.se + ss * t.ce * Math.cos(t.az - a)); // incidence sur la pente (0 = à l'ombre de sa propre pente)
+  const sw = t.dni * kz * ci * Math.pow(1 - cl, 1.6) + t.dif * (1 + cl) * (1 + cs) / 2;
+  const tair = (f - z) * .0065; // l'isotherme 0 °C donne la température de l'air à l'altitude du point
+  const lw = -95 * (1 - .85 * cl);
+  const h = 4 + .9 * ws / 3.6; // échange de chaleur avec l'air, plus fort avec le vent
+  const q = (1 - alb) * sw + lw + h * tair;
+  rad += sw; cum = Math.max(cum + q, -150); if (cum > mx) mx = cum; if (i === 3) am = mx; // 8 h → 11 h
+ }
+ return {am, pm: mx, rad};
+}
+// Regel nocturne par rayonnement : par nuit claire, la surface perd de la chaleur vers le ciel et regèle
+// même si l'air reste au-dessus de 0 °C ; sous les nuages ou avec du vent chaud, elle reste humide.
+function nightQ(hrs, z) {
+ if (!hrs) return -50;
+ let q = 0; for (const [f, c, ws] of hrs) q += -95 * (1 - .85 * c / 100) + (4 + .9 * ws / 3.6) * (f - z) * .0065;
+ return q / hrs.length;
+}
+const nightRefreeze = (hrs, z) => nightQ(hrs, z) < -12;
+
 // ================= Point evaluation =================
 function evaluate(lat, lon, z, slope, aspDeg, f) {
  const asp = sector(aspDeg);
@@ -536,22 +586,34 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
 // neige fraîche mesurée aux stations proches (< 15 km, ± 400 m) : le modèle la sous-estime souvent (retour du Rauflihorn, 20/12)
  let fresh = w ? w.fresh[b] : 0; const fm = freshMeasured(lat, lon, z); if (fm != null && fm > fresh) fresh = fm;
  const rain = w ? w.rain[b] : 0, after = w ? w.after[b] : 0;
- const sunny = SUNNY.includes(asp) || (HALF.includes(asp) && slope >= 25);
- const sunToday = w?.today && w.today.sun >= 3;
- const meltToday = w?.today && (w.today.fmax > z + 200 || (sunny && sunToday && w.today.fmax > z - 300));
- const meltPast = w && w.past.some(p => p.fmax > z + 200 || (sunny && p.sun >= 3 && p.fmax > z - 300));
- const refroze = w?.night ? w.night.fmin < z - (w.night.cloudy ? 300 : 100) : true;
+ // ensoleillement réel de la pente (angle du soleil selon la saison, incidence, nuages) et bilan d'énergie de la surface
+ const eh = w?.eh, alb = fresh >= 5 ? .85 : rain >= 2 ? .6 : .72, aspD = aspDeg ?? 180;
+ const nq = eh?.night ? nightQ(eh.night, z) : null;
+ const refroze = nq != null ? nq < -12 : (w?.night ? w.night.fmin < z - (w.night.cloudy ? 300 : 100) : true);
+ const eT = eh?.day ? surfEnergy(eh.day, z, slope, aspD, alb, refroze ? -60 : 0) : null;
+ const eP = eh ? eh.past.map((h, k) => surfEnergy(h, z, slope, aspD, .75, nightRefreeze(eh.pnight[k], z) ? -60 : 0)).filter(Boolean) : [];
+ // flat = rayonnement reçu par un terrain plat le même jour : une pente « au soleil » en reçoit nettement plus
+ const flat = eT ? surfEnergy(eh.day, z, 0, 180, alb, 0).rad : 0;
+ const sunny = eT ? eT.rad > Math.max(1200, flat * 1.15) : SUNNY.includes(asp) || (HALF.includes(asp) && slope >= 25);
+ const sunToday = eT ? sunny : w?.today && w.today.sun >= 3;
+ const ePer = eT ? (S.period === 'pm' ? eT.pm : eT.am) : 0;
+ const meltToday = eT ? eT.pm > 60 : w?.today && (w.today.fmax > z + 200 || (sunny && sunToday && w.today.fmax > z - 300));
+ const meltPast = eT ? eP.some(e => e.pm > 60) : w && w.past.some(p => p.fmax > z + 200 || (sunny && p.sun >= 3 && p.fmax > z - 300));
+ // nuit douce et venteuse (la surface gagne de la chaleur même sans soleil) : neige humide dès le matin, même à l'ombre
+ const wetNow = eT ? (ePer > 220 || (!refroze && ePer > 30) || nq > 5) : meltToday && !refroze;
  const windSlabBulletin = d.probs.some(a => a.problemType === 'wind_slab');
  // au-dessus de la forêt (≈ 2000 m) le vent travaille la neige ; en haute montagne (≥ 2400 m) il touche toutes les expositions
  const windy = wind && wind.transport && z >= 2000, alpine = z >= 2400;
  if (!type) {
   if (rain >= 2 && after < 10) type = 'rain_crust';
-  else if (meltToday && !refroze) type = 'wet';
+  else if (wetNow) type = 'wet';
   // neige récente au soleil : poudreuse le matin, lourde dès qu'elle chauffe (pas de moquette sur de la neige fraîche)
-  else if (meltToday && sunny && fresh >= 10) type = S.period === 'pm' && w.today.fmax > z ? 'wet' : 'powder';
+  else if (meltToday && sunny && fresh >= 10) type = S.period === 'pm' && (eT ? eT.pm > 120 : w.today.fmax > z) ? 'wet' : 'powder';
   // en plein hiver le cycle regel-dégel donne surtout une croûte ; la vraie moquette vient à partir de février
-  else if (meltToday && sunny && [11, 0].includes(S.day.getMonth())) type = S.period === 'pm' && w.today.fmax > z + 400 ? 'wet' : 'sun_crust';
+  else if (meltToday && sunny && [11, 0].includes(S.day.getMonth())) type = S.period === 'pm' && (eT ? eT.pm > 180 : w.today.fmax > z + 400) ? 'wet' : 'sun_crust';
   else if (meltToday && sunny) type = S.period === 'pm' ? 'spring' : 'spring_am';
+  // l'air doux ramollit aussi un versant peu ensoleillé, qui regèle la nuit : croûte au matin
+  else if (meltToday && refroze && S.period === 'am' && !sunny && eT && eT.pm > 120) type = 'sun_crust';
   // neige fraîche tombée sans vent : poudreuse en surface, même sur une ancienne neige ventée ou plaquée (fond dur)
   else if (fresh >= 8 && !alpine && !(sunny && meltPast && sunToday) && (critDepth(w, b, z).cm >= 40 || (critDepth(w, b, z).cm >= 25 && rel !== 0))) type = 'powder';
   else if (windy && rel === 2) type = 'wind_crust';
@@ -561,7 +623,7 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   else if (sunny && meltPast) type = 'sun_crust';
   else if (SHADY.includes(asp) && z >= 1500 && (w ? w.fzl14 < z + 200 : true)) type = 'cold_old';
   else type = 'old';
-  if (S.period === 'pm' && type === 'spring' && w?.today && w.today.fmax > z + 600) type = 'wet';
+  if (S.period === 'pm' && type === 'spring' && (eT ? eT.pm > 220 : w?.today && w.today.fmax > z + 600)) type = 'wet';
   // ce que montrent les webcams du jour (crêtes soufflées, neige mouillée) l'emporte sur le modèle
   if (zo && !S.dayOff) {
    if (zo.windAbove != null && z >= zo.windAbove && ['powder', 'cold_old', 'old'].includes(type)) type = rel === 2 ? 'wind_crust' : 'wind_affected';
@@ -577,10 +639,10 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   if (fresh >= 10 && fresh >= crit.cm) { wf.push(`${Math.round(fresh)} cm de neige fraîche en 72 h, au-delà de la hauteur critique (≈ ${crit.cm} cm ${crit.why})`); critX = fresh >= 2 * crit.cm ? 2 : 1.5; }
   if (w && w.warmOnCold[b] >= 5 && fresh >= 15) { wf.push('réchauffement pendant la chute : neige lourde sur une neige légère pas encore tassée, sous-couche fragile pour 1 à 2 jours'); critX = Math.max(critX, 1.5); }
   if (S.period === 'pm' && meltToday && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('réchauffement : neige qui s\'humidifie l\'après-midi');
-  else if (!refroze && meltToday && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('pas de regel nocturne et réchauffement');
+  else if (!refroze && wetNow && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('pas de regel nocturne et réchauffement');
  }
  const mu = munter(slope, d, asp, wf.length ? critX : false), risk = rrClass(mu.rr);
- return {asp, d, f, w, wind, rel, hs: hs == null ? null : Math.round(hs), type, q: ST[type].q, risk, mu, wf, fresh, rain};
+ return {asp, d, f, w, wind, rel, hs: hs == null ? null : Math.round(hs), type, q: ST[type].q, risk, mu, wf, fresh, rain, sun: eT ? {rad: Math.round(eT.rad), flat: Math.round(flat), am: Math.round(eT.am), pm: Math.round(eT.pm), refroze} : null};
 }
 
 function critDepth(w, b, z) {
@@ -1623,6 +1685,7 @@ async function pointInfo(ll) {
   <div class="kv"><b>Altitude</b><span>${elev} m</span><b>Pente</b><span>${s.toFixed(0)}°</span><b>Exposition</b><span>${esc(ASP_FR[r.asp])}</span>
   <b>Neige estimée</b><span>${r.hs != null ? '≈ ' + r.hs + ' cm' : '–'}</span>
   <b>Neige fraîche 72 h</b><span>${Math.round(r.fresh)} cm (modèle à cette altitude)${r.rain >= 2 ? ` · pluie ${Math.round(r.rain)} mm` : ''}</span>
+  ${r.sun ? `<b>Soleil sur la pente</b><span>${r.sun.flat ? Math.round(100 * r.sun.rad / r.sun.flat) : '–'} % de ce que reçoit un terrain plat (soleil de ${esc(S.day.toLocaleDateString('fr-CH', {day: 'numeric', month: 'long'}))}, nuages compris) · ${r.sun.refroze ? 'regel cette nuit' : 'pas de regel cette nuit'}</span>` : ''}
   <b>Vent</b><span>${r.wind ? `${esc(r.wind.src)}, max ${r.wind.max} km/h du ${esc(ASP_FR[sector(r.wind.from)])} → ${['sous le vent', 'de côté', 'au vent'][r.rel]}` : '–'}</span>
   <b>Région SLF</b><span>${esc(p ? p.regions.map(x => x.name).join(', ') : '–')}</span>
   <b>Danger</b><span>${d.lvl ? `<span class="lvl" style="background:${LVL_COL[d.lvl]}">${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}</span> ${LVL_NAME[d.lvl]}` : '–'}</span></div>
