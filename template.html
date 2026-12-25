@@ -516,9 +516,10 @@ function obsHtml() {
 // ================= Soleil et bilan d'énergie de la surface =================
 // Position du soleil heure par heure (8 h à 16 h, heure de Zurich) pour le jour choisi : hauteur et azimut
 // selon la saison (déclinaison), à 46,7° N. Le rayonnement reçu dépend ensuite de l'angle entre le soleil et la pente.
-let _sunT = null, _sunK = '';
+let _sunT = null, _sunK = '', _sunMs = NaN;
 function sunTable() {
- const k = localDay(S.day); if (k === _sunK) return _sunT;
+ const ms = +S.day; if (ms === _sunMs) return _sunT; // appelé plusieurs fois par pixel : pas de calcul de date à chaque fois
+ const k = localDay(S.day); _sunMs = ms; if (k === _sunK) return _sunT;
  const d = new Date(k + 'T12:00:00Z'), n = Math.round((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
  const dec = 23.44 * Math.sin(2 * Math.PI * (284 + n) / 365) * Math.PI / 180, phi = 46.7 * Math.PI / 180;
  const off = /GMT\+2|CEST/.test(d.toLocaleString('en-US', {timeZone: 'Europe/Zurich', timeZoneName: 'short'})) ? 2 : 1;
@@ -593,7 +594,9 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
  const eT = eh?.day ? surfEnergy(eh.day, z, slope, aspD, alb, refroze ? -60 : 0) : null;
  const eP = eh ? eh.past.map((h, k) => surfEnergy(h, z, slope, aspD, .75, nightRefreeze(eh.pnight[k], z) ? -60 : 0)).filter(Boolean) : [];
  // flat = rayonnement reçu par un terrain plat le même jour : une pente « au soleil » en reçoit nettement plus
- const flat = eT ? surfEnergy(eh.day, z, 0, 180, alb, 0).rad : 0;
+ let flat = 0;
+ if (eT) { const fk = (alb * 100 | 0) * 1000 + b, fc = eh._flat || (eh._flat = new Map()); if (fc.get('d') !== _sunMs) { fc.clear(); fc.set('d', _sunMs); }
+  flat = fc.get(fk); if (flat == null) { flat = surfEnergy(eh.day, z, 0, 180, alb, 0).rad; fc.set(fk, flat); } }
  const sunny = eT ? eT.rad > Math.max(1200, flat * 1.15) : SUNNY.includes(asp) || (HALF.includes(asp) && slope >= 25);
  const sunToday = eT ? sunny : w?.today && w.today.sun >= 3;
  const ePer = eT ? (S.period === 'pm' ? eT.pm : eT.am) : 0;
