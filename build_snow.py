@@ -134,6 +134,11 @@ def main():
             print('topos Skitour indisponibles :', _nokey(e), file=sys.stderr)
     else:
         print('Skitour : pas de clé (SKITOUR_KEY), ignoré')
+    # croûtes annoncées par les bulletins des 3 derniers jours ; facultatif
+    try:
+        data['crust'] = bulletin_crusts()
+    except Exception as e:
+        print('croûtes des bulletins indisponibles :', e, file=sys.stderr)
     # profils de neige du SLF des 7 derniers jours ; facultatif
     try:
         gj = json.loads(urllib.request.urlopen(urllib.request.Request(SDS_URL, headers={'User-Agent': 'skicondis'}), timeout=60).read())
@@ -214,6 +219,31 @@ def c2c_outings(days=10):
 SKT = os.environ.get('SKITOUR_URL', 'https://skitour.fr/api')
 SKT_MASSIFS = re.compile(r"suisse|valais|berno|vaud|fribourg|glaron|churfirsten|engadine|albula|silvretta|samnaun|sesvenna|oberhalb|plessur|apenzel|tessin|adula|grison|conches|bernina|bregaglia|mont-blanc|chablais|aiguilles rouges|giffre|r[äa]tikon", re.I)
 SKT_Q = {'5': 'excellent', '4': 'good', '3': 'average', '2': 'poor', '1': 'awful'}
+
+
+def bulletin_crusts(days=3):
+    """Phrases « En dessous d'environ X m, une croûte se forme… » par région ; la page les interprète (crustOf)."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    out = {}
+    for k in range(0, days + 1):
+        for h in (10, 17):  # bulletin du matin, puis celui du soir
+            at = (now - datetime.timedelta(days=k)).replace(hour=h, minute=0, second=0, microsecond=0)
+            if at > now:
+                continue
+            try:
+                r = urllib.request.urlopen(f"https://aws.slf.ch/api/bulletin/caaml/fr/geojson?activeAt={at:%Y-%m-%dT%H:%M:%SZ}", timeout=60)
+                feats = json.load(r)['features']
+            except Exception as e:
+                print(f'bulletin du {at:%d/%m %H} h UTC :', e, file=sys.stderr)
+                continue
+            for f in feats:
+                p = f['properties']
+                txt = html.unescape(re.sub(r'<[^>]+>', ' ', (p.get('snowpackStructure') or {}).get('comment') or ''))
+                s = ' '.join(x.strip() for x in re.split(r'(?<=\.)\s+|\n', txt) if 'croûte' in x.lower() and re.search(r'dessous', x, re.I))
+                if s:
+                    out.setdefault((p['validTime']['endTime'][:10], s), []).extend(x['regionID'] for x in p.get('regions', []))
+    print(f"croûtes annoncées par les bulletins : {len(out)} phrases, {len({r for v in out.values() for r in v})} régions")
+    return [[d, s, sorted(set(ids))] for (d, s), ids in sorted(out.items(), reverse=True)]
 
 
 def _nokey(e):

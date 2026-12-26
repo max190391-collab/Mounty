@@ -461,6 +461,8 @@ async function loadWeather() {
   }
   // neige à venir : toutes les heures d'ici au moment choisi (peut dépasser 72 h pour les jours suivants)
   if (iNow >= 0) for (let i = iNow + 1; i <= end; i++) { const p = P[i] || 0; if (p >= .1) for (let b = 0; b < NB; b++) if (BAND0 + b * 100 >= F[i] - 300) fut[b] += p; }
+  // neige tombée depuis l'aube de chacun des derniers jours : recouvre-t-elle une croûte annoncée par le bulletin ?
+  const since = {}; for (let k = 0; k <= 7; k++) { const ds = addDays(day, -k), a = idx(ds + 'T07:00'); if (a < 0) break; const v = since[ds] = new Float32Array(NB); for (let i = a + 1; i <= end; i++) { const p = P[i] || 0; if (p >= .1) for (let b = 0; b < NB; b++) if (BAND0 + b * 100 >= F[i] - 300) v[b] += p; } }
   // vent : 48 h avant midi + prévision du jour
   let vx = 0, vy = 0, wmax = 0, gmax = 0;
   for (let i = Math.max(0, i12 - 48); i <= i12 && i >= 0; i++) {
@@ -470,7 +472,7 @@ async function loadWeather() {
   let from = (Math.atan2(vx, vy) * 180 / Math.PI + 360) % 360; if (!vx && !vy) from = WD[i12] ?? 0;
   return {
    name: WX_POINTS[n][0], lat: WX_POINTS[n][1], lon: WX_POINTS[n][2], elev: Math.round(d.elevation),
-   fresh, rain, after, fut, dw, today, past, night, wSnow: wSnow.map((v, b) => fresh[b] > 0 ? v / fresh[b] : 0), coldS, warmOnCold,
+   fresh, rain, after, fut, since, dw, today, past, night, wSnow: wSnow.map((v, b) => fresh[b] > 0 ? v / fresh[b] : 0), coldS, warmOnCold,
    hours: (() => { const a = idx(day + 'T07:00'); if (a < 0) return null; const o = []; for (let i = a; i <= a + 10; i++) o.push({h: 7 + i - a, p: P[i] || 0, w: WS[i] || 0, g: WG[i] || 0, f: F[i], c: C[i] ?? 100}); return o; })(),
    windMax: Math.round(wmax), gustMax: Math.round(gmax), windFrom: from, windLoad: wmax >= 35 || gmax >= 60,
    windNoon: Math.round(WS[i12] ?? 0), dirNoon: WD[i12] ?? from,
@@ -644,6 +646,27 @@ function nightQ(hrs, z) {
 const _nq = new WeakMap();
 const nightRefreeze = (hrs, z) => nightQ(hrs, z) < -12;
 
+// Croûte annoncée par le SLF (« En dessous d'environ 2200 m, une croûte se forme à la surface… ») : le bulletin en cours, lu en direct,
+// et ceux des 3 derniers jours, intégrés à chaque mise à jour du site. Elle compte tant que 10 cm de neige ne l'ont pas recouverte.
+function crustOf(txt) {
+ for (const s of String(txt || '').replace(/<[^>]+>/g, ' ').replace(/[’ʼ]/g, "'").split(/(?<=\.)\s+|\n/)) {
+  if (!/croûte/i.test(s) || !/(se forme|s'est formée|se sont formées|se formera|formation)/i.test(s) || /expos/i.test(s)) continue;
+  const m = s.match(/(?:en|au)[- ]dessous (?:d'environ |de |d')?(\d{3,4}) ?m/i); if (m) return {z: +m[1], part: /par endroits|localement|parfois/i.test(s)};
+ }
+ return null;
+}
+function loadCrust() {
+ S.crust = new Map(); const add = (id, date, c) => { if (!S.crust.has(id)) S.crust.set(id, []); const l = S.crust.get(id); if (!l.some(x => x.date === date)) l.push({date, ...c}); };
+ for (const f of S.features) { const p = f.properties, c = crustOf(p.snowpackStructure?.comment); if (c) for (const r of p.regions || []) add(r.regionID, localDay(new Date(p.validTime.endTime)), c); }
+ for (const [date, txt, ids] of SNOW?.crust || []) { const c = crustOf(txt); if (c) for (const id of ids) add(id, date, c); }
+}
+function bulletinCrust(f, w, z, fresh) {
+ if (!S.crust?.size || !w?.since) return null;
+ const l = S.crust.get(f?.properties.regions?.[0]?.regionID); if (!l) return null;
+ const b = bandIdx(z), k = Math.max(1, fresh / Math.max(1, w.fresh[b])); // stations proches : plus de neige que le modèle
+ return l.find(c => z < c.z && w.since[c.date] && w.since[c.date][b] * k < 10) || null;
+}
+
 // ================= Point evaluation =================
 function evaluate(lat, lon, z, slope, aspDeg, f) {
  const asp = sector(aspDeg);
@@ -663,7 +686,7 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
  if (oN == null && oS == null && zo) { oN = zo.snowN ?? null; oS = zo.snowS ?? null; }
  if (oN == null && oS == null && !S.dayOff) { const c = c2cLine(lat, lon); if (c) { oN = c.N; oS = c.S; } }
  const obs = SHADY.includes(asp) ? oN : SUNNY.includes(asp) ? oS : (oN != null && oS != null ? (oN + oS) / 2 : (oN ?? oS));
- let type;
+ let type, crust = null;
  if (obs != null && z < obs) type = 'none';
  else if (hs != null && obs == null && hs < 15) type = 'none';
  else if (hs != null && hs < 40 && (obs == null || z < obs + 150)) type = 'thin';
@@ -713,6 +736,8 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   else if (SHADY.includes(asp) && z >= 1500 && (w ? w.fzl14 < z + 200 : true)) type = 'cold_old';
   else type = 'old';
   if (S.period === 'pm' && type === 'spring' && (eT ? eT.pm > 220 : w?.today && w.today.fmax > z + 600)) type = 'wet';
+  // croûte annoncée par le bulletin : elle l'emporte sur la neige calculée, pas sur une neige déjà humide ou une croûte de pluie
+  if (['powder', 'cold_old', 'old', 'wind_slab', 'wind_affected', 'wind_crust'].includes(type)) { crust = bulletinCrust(f, w, z, fresh); if (crust) type = 'sun_crust'; }
   // ce que montrent les webcams du jour (crêtes soufflées, neige mouillée) l'emporte sur le modèle
   if (zo && !S.dayOff) {
    if (zo.windAbove != null && z >= zo.windAbove && ['powder', 'cold_old', 'old'].includes(type)) type = rel === 2 ? 'wind_crust' : 'wind_affected';
@@ -731,7 +756,7 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   else if (!refroze && wetNow && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('pas de regel nocturne et réchauffement');
  }
  const mu = munter(slope, d, asp, wf.length ? critX : false), risk = rrClass(mu.rr);
- return {asp, d, f, w, wind, rel, hs: hs == null ? null : Math.round(hs), type, q: ST[type].q, risk, mu, wf, fresh, rain, sun: eT ? {rad: Math.round(eT.rad), flat: Math.round(flat), am: Math.round(eT.am), pm: Math.round(eT.pm), refroze} : null};
+ return {asp, d, f, w, wind, rel, hs: hs == null ? null : Math.round(hs), type, q: ST[type].q, risk, mu, wf, fresh, rain, crust, sun: eT ? {rad: Math.round(eT.rad), flat: Math.round(flat), am: Math.round(eT.am), pm: Math.round(eT.pm), refroze} : null};
 }
 
 function critDepth(w, b, z) {
@@ -1723,6 +1748,7 @@ async function loadBulletin() {
  const r = await fetch(SLF_URL); if (!r.ok) throw new Error('SLF ' + r.status);
  const gj = await r.json();
  S.features = gj.features.filter(f => f.geometry).map(f => (f.bb = bbox(f.geometry), f)).filter(f => !(f.bb[2] < BOUNDS[0][1] || f.bb[0] > BOUNDS[1][1] || f.bb[3] < BOUNDS[0][0] || f.bb[1] > BOUNDS[1][0]));
+ loadCrust();
  regionsLayer.clearLayers(); badgeLayer.clearLayers();
  for (const f of S.features) {
   let lv = 0, sub = '';
@@ -1849,7 +1875,7 @@ async function pointInfo(ll) {
   <div class="verdict" style="background:${rgb(RISK_COL[r.risk])};color:${r.risk === 1 ? '#111' : '#fff'}">Risque résiduel ${fmtRR(r.mu.rr)} : ${esc(RISK_TXT[r.risk].split(' (')[0].toLowerCase())} ${inMargin ? '· sous ta limite' : '· au-dessus de ta limite'}</div>
   <div class="kv"><b>Altitude</b><span>${elev} m</span><b>Pente</b><span>${s.toFixed(0)}°</span><b>Exposition</b><span>${esc(ASP_FR[r.asp])}</span>
   <b>Neige estimée</b><span>${r.hs != null ? '≈ ' + r.hs + ' cm' : '–'}</span>
-  <b>Neige fraîche 72 h</b><span>${Math.round(r.fresh)} cm (modèle à cette altitude)${r.rain >= 2 ? ` · pluie ${Math.round(r.rain)} mm` : ''}</span>
+  <b>Neige fraîche 72 h</b><span>${Math.round(r.fresh)} cm (modèle à cette altitude)${r.rain >= 2 ? ` · pluie ${Math.round(r.rain)} mm` : ''}</span>${r.crust ? `<b>Croûte</b><span>annoncée ${r.crust.part ? 'par endroits ' : ''}par le SLF sous ${r.crust.z} m (bulletin du ${esc(new Date(r.crust.date + 'T12:00:00').toLocaleDateString('fr-CH', {day: 'numeric', month: 'long'}))}), pas encore recouverte de 10 cm de neige</span>` : ''}
   ${r.sun ? `<b>Au soleil</b><span>${esc(sunTxt(sunHours(ll.lat, ll.lng, s, a)))}, relief compris, si le ciel est dégagé</span><b>Soleil reçu</b><span>${r.sun.flat ? Math.round(100 * r.sun.rad / r.sun.flat) : '–'} % de ce que reçoit un terrain plat (soleil du ${esc(S.day.toLocaleDateString('fr-CH', {day: 'numeric', month: 'long'}))}, nuages compris) · ${r.sun.refroze ? 'regel cette nuit' : 'pas de regel cette nuit'}</span>` : ''}
   <b>Vent</b><span>${r.wind ? `${esc(r.wind.src)}, max ${r.wind.max} km/h du ${esc(ASP_FR[sector(r.wind.from)])} → ${['sous le vent', 'de côté', 'au vent'][r.rel]}` : '–'}</span>
   <b>Région SLF</b><span>${esc(p ? p.regions.map(x => x.name).join(', ') : '–')}</span>
