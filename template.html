@@ -200,6 +200,7 @@ const SUNNY = ['SE', 'S', 'SW'], HALF = ['E', 'W'], SHADY = ['NW', 'N', 'NE'];
 // Types de neige : couleur, libellé, qualité de ski (0 à 3), explication
 const ST = {
  powder:     {c: [37, 99, 235],  t: 'Poudreuse (neige fraîche)', q: 3, d: 'Neige tombée ces 72 h à cette altitude, peu touchée par le vent ni le soleil.'},
+ powder_wind: {c: [79, 130, 210], t: 'Poudreuse, ventée par endroits', q: 2.25, d: 'Au moins 15 cm de neige récente et un vent modéré : poudreuse dans les creux et les zones abritées, tassée ou soufflée ailleurs. Des plaques à vent restent possibles : le bulletin et le risque résiduel ne changent pas.'},
  cold_old:   {c: [96, 190, 230], t: 'Neige froide ancienne', q: 2, d: 'Versant ombragé et froid : neige sans croûte, souvent tassée mais agréable.'},
  spring:     {c: [245, 158, 11], t: 'Neige de printemps (moquette)', q: 3, d: 'Cycle regel-dégel : excellente une fois ramollie, avant qu\'elle ne devienne lourde.'},
  spring_am:  {c: [180, 120, 30], t: 'Regel dur, à attendre', q: 1.5, d: 'Croûte de regel portante tôt le matin, qui deviendra moquette avec le soleil.'},
@@ -214,9 +215,9 @@ const ST = {
  none:       {c: [141, 143, 148], t: 'Pas assez de neige', q: 0, d: 'Moins de 15 cm estimés.'}
 };
 // Note corrigée par les retours de terrain (calage.json, comparaison quotidienne du calcul aux sorties publiées) :
-// au moins 8 sorties par type, correction bornée à ±0,5, ignorée si elle est minime. La note d'origine reste dans q0. Ne touche jamais au risque.
+// au moins 8 sorties par type sur 4 jours différents, correction bornée à ±0,5, ignorée si elle est minime. La note d'origine reste dans q0. Ne touche jamais au risque.
 const CAL = SNOW?.calage || null;
-for (const [k, t] of Object.entries(ST)) { t.q0 = t.q; const c = CAL?.types?.[k]; if (c && c.n >= 8 && Math.abs(c.corr) >= .1 && !['none', 'thin'].includes(k)) { t.q = Math.min(3, Math.max(0, t.q0 + Math.max(-.5, Math.min(.5, c.corr)))); t.corr = +(t.q - t.q0).toFixed(2); } }
+for (const [k, t] of Object.entries(ST)) { t.q0 = t.q; const c = CAL?.types?.[k]; if (c && c.n >= 8 && (c.jours ?? 4) >= 4 && Math.abs(c.corr) >= .1 && !['none', 'thin'].includes(k)) { t.q = Math.min(3, Math.max(0, t.q0 + Math.max(-.5, Math.min(.5, c.corr)))); t.corr = +(t.q - t.q0).toFixed(2); } }
 const FAM = {
  cold:  {c: [37, 99, 235],  t: 'Poudreuse ou neige froide', d: 'Neige fraîche, ou neige ancienne restée froide à l\'ombre : la meilleure en hiver.'},
  spring:{c: [245, 158, 11], t: 'Neige de printemps', d: 'Regel la nuit, dégel le jour : dure tôt le matin, excellente une fois ramollie.'},
@@ -225,8 +226,8 @@ const FAM = {
  wet:   {c: [219, 39, 119], t: 'Neige humide et lourde', d: 'Pas de regel ou fort redoux : lourde, et risque de neige mouillée.'},
  thin:  {c: [203, 213, 225], t: 'Peu ou pas de neige', d: 'Moins de 40 cm estimés : cailloux, ou pas skiable.'}
 };
-const FAM_OF = {powder: 'cold', cold_old: 'cold', spring: 'spring', spring_am: 'spring', wind_slab: 'wind', wind_crust: 'wind', wind_affected: 'wind', sun_crust: 'crust', rain_crust: 'crust', old: 'crust', wet: 'wet', thin: 'thin', none: 'thin'};
-const ST_ORDER = ['powder', 'spring', 'cold_old', 'wind_slab', 'wind_affected', 'spring_am', 'old', 'wind_crust', 'sun_crust', 'wet', 'rain_crust', 'thin', 'none'];
+const FAM_OF = {powder: 'cold', powder_wind: 'cold', cold_old: 'cold', spring: 'spring', spring_am: 'spring', wind_slab: 'wind', wind_crust: 'wind', wind_affected: 'wind', sun_crust: 'crust', rain_crust: 'crust', old: 'crust', wet: 'wet', thin: 'thin', none: 'thin'};
+const ST_ORDER = ['powder', 'spring', 'powder_wind', 'cold_old', 'wind_slab', 'wind_affected', 'spring_am', 'old', 'wind_crust', 'sun_crust', 'wet', 'rain_crust', 'thin', 'none'];
 const QCOL = q => q >= 2.75 ? [29, 78, 216] : q >= 2 ? [59, 158, 230] : q >= 1.25 ? [200, 182, 140] : [150, 110, 80];
 const QTXT = q => q >= 2.75 ? 'Excellente' : q >= 2 ? 'Bonne' : q >= 1.25 ? 'Moyenne' : 'Médiocre';
 
@@ -743,12 +744,14 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   else if ((sunny && meltPast()) || crustOld()) type = 'sun_crust';
   else if (SHADY.includes(asp) && z >= 1500 && (w ? w.fzl14 < z + 200 : true)) type = 'cold_old';
   else type = 'old';
+  // grosse chute récente et vent modéré (retours du 20 au 24/12, accord de Max le 26/12) : le vent n'abîme pas toute la pente. Le risque reste calculé à part.
+  if (['wind_slab', 'wind_affected', 'wind_crust'].includes(type) && fresh >= 15 && wind && wind.max * _kw < 50 && !(sunny && sunToday && meltPast())) type = 'powder_wind';
   if (S.period === 'pm' && type === 'spring' && (eT ? eT.pm > 220 : w?.today && w.today.fmax > z + 600)) type = 'wet';
   // croûte annoncée par le bulletin : elle l'emporte sur la neige calculée, pas sur une neige déjà humide ou une croûte de pluie
-  if (['powder', 'cold_old', 'old', 'wind_slab', 'wind_affected', 'wind_crust'].includes(type)) { crust = bulletinCrust(f, w, z, fresh); if (crust) type = 'sun_crust'; }
+  if (['powder', 'powder_wind', 'cold_old', 'old', 'wind_slab', 'wind_affected', 'wind_crust'].includes(type)) { crust = bulletinCrust(f, w, z, fresh); if (crust) type = 'sun_crust'; }
   // ce que montrent les webcams du jour (crêtes soufflées, neige mouillée) l'emporte sur le modèle
   if (zo && !S.dayOff) {
-   if (zo.windAbove != null && z >= zo.windAbove && ['powder', 'cold_old', 'old'].includes(type)) type = rel === 2 ? 'wind_crust' : 'wind_affected';
+   if (zo.windAbove != null && z >= zo.windAbove && ['powder', 'powder_wind', 'cold_old', 'old'].includes(type)) type = rel === 2 ? 'wind_crust' : 'wind_affected';
    if (zo.wetBelow != null && z < zo.wetBelow && !['rain_crust'].includes(type)) type = 'wet';
   }
  }
@@ -784,8 +787,8 @@ function conf(type, list, km, sure) {
  if (p < .85) why.push('le calcul change avec un petit écart de météo, de vent ou d\'altitude');
  if (S.dayOff >= 2) { lv--; why.push('prévision à plus de 2 jours'); }
  if (km > 20) { lv--; why.push('pas de station proche'); }
- const c = CAL?.types?.[type], ok = c && c.n >= 8 && c.reussite != null;
- if (lv === 2 && !sure && !(ok && c.reussite >= .65)) { lv = 1; why.push(fam === 'wind' ? 'neige travaillée par le vent, qui change d\'une bosse à l\'autre' : 'pas encore confirmé par assez de sorties'); }
+ const c = CAL?.types?.[type], ok = c && c.n >= 8 && (c.jours ?? 4) >= 4 && c.reussite != null;
+ if (lv === 2 && !sure && !(ok && c.reussite >= .65)) { lv = 1; why.push(fam === 'wind' || type === 'powder_wind' ? 'neige travaillée par le vent, qui change d\'une bosse à l\'autre' : 'pas encore confirmé par assez de sorties'); }
  if (ok && c.reussite < .5) { lv--; why.push(`calcul souvent démenti par les sorties (juste ${Math.round(c.reussite * 100)} % du temps)`); }
  return {type, p, alt: Object.entries(alt).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 2), qmin: Math.min(...qs), qmax: Math.max(...qs), lv: Math.max(0, lv), why};
 }

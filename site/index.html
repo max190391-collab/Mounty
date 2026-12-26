@@ -24,8 +24,8 @@
 </main>
 <script>
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const Q = {powder: 3, cold_old: 2, spring: 3, spring_am: 1.5, wind_slab: 1.75, wind_affected: 1.25, wind_crust: 1, sun_crust: 1, wet: 1, rain_crust: .5, old: 1.5, thin: .5, none: 0};
-const T = {powder: 'poudreuse', cold_old: 'neige froide', spring: 'moquette', spring_am: 'regel dur', wind_slab: 'neige soufflée', wind_affected: 'neige ventée', wind_crust: 'croûte ventée', sun_crust: 'croûte de soleil', wet: 'neige mouillée', rain_crust: 'croûte de pluie', old: 'neige ancienne', thin: 'neige mince', none: 'pas de neige'};
+const Q = {powder: 3, powder_wind: 2.25, cold_old: 2, spring: 3, spring_am: 1.5, wind_slab: 1.75, wind_affected: 1.25, wind_crust: 1, sun_crust: 1, wet: 1, rain_crust: .5, old: 1.5, thin: .5, none: 0};
+const T = {powder: 'poudreuse', powder_wind: 'poudreuse, ventée par endroits', cold_old: 'neige froide', spring: 'moquette', spring_am: 'regel dur', wind_slab: 'neige soufflée', wind_affected: 'neige ventée', wind_crust: 'croûte ventée', sun_crust: 'croûte de soleil', wet: 'neige mouillée', rain_crust: 'croûte de pluie', old: 'neige ancienne', thin: 'neige mince', none: 'pas de neige'};
 const G = [['Très bon', '#1d4ed8', '#fff'], ['Bon', '#3b9ee6', '#fff'], ['Moyen', '#c8b68c', '#111'], ['Médiocre', '#966e50', '#fff'], ['Déconseillé', '#c8371e', '#fff']];
 const tag = g => `<span class="tag" style="background:${g[1]};color:${g[2]}">${g[0]}</span>`;
 const sg = q => G[q >= 2.75 ? 0 : q >= 2 ? 1 : q >= 1.25 ? 2 : 3];

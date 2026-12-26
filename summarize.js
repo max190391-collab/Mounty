@@ -8,8 +8,8 @@ const file = path.resolve(process.argv[2] || 'skicondis.html');
 const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find(p => fs.existsSync(p));
 const VIEWS = [[46.25, 7.05], [46.25, 8.55], [46.45, 9.95], [46.85, 7.3], [46.9, 8.75], [46.95, 9.85]];
 const ASP_FR = { N: 'nord', NE: 'nord-est', E: 'est', SE: 'sud-est', S: 'sud', SW: 'sud-ouest', W: 'ouest', NW: 'nord-ouest' };
-const TYPE_FR = { powder: 'poudreuse', cold_old: 'neige froide', spring: 'moquette', spring_am: 'regel dur', wind_slab: 'neige soufflée', wind_affected: 'neige ventée', wind_crust: 'neige ventée dure', sun_crust: 'croûte de soleil', wet: 'neige lourde', rain_crust: 'croûte de pluie', old: 'neige ancienne variable', thin: 'neige mince', none: 'pas de neige' };
-const Q = { powder: 3, cold_old: 2, spring: 3, spring_am: 1.5, wind_slab: 1.75, wind_affected: 1.25, wind_crust: 1, sun_crust: 1, wet: 1, rain_crust: .5, old: 1.5, thin: .5, none: 0 };
+const TYPE_FR = { powder: 'poudreuse', powder_wind: 'poudreuse ventée par endroits', cold_old: 'neige froide', spring: 'moquette', spring_am: 'regel dur', wind_slab: 'neige soufflée', wind_affected: 'neige ventée', wind_crust: 'neige ventée dure', sun_crust: 'croûte de soleil', wet: 'neige lourde', rain_crust: 'croûte de pluie', old: 'neige ancienne variable', thin: 'neige mince', none: 'pas de neige' };
+const Q = { powder: 3, powder_wind: 2.25, cold_old: 2, spring: 3, spring_am: 1.5, wind_slab: 1.75, wind_affected: 1.25, wind_crust: 1, sun_crust: 1, wet: 1, rain_crust: .5, old: 1.5, thin: .5, none: 0 };
 const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r; return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2)); };
 
 function judge(c, off) {
@@ -101,6 +101,8 @@ function judge(c, off) {
   p.on('pageerror', e => console.error('erreur page :', e.message));
   await p.goto('file://' + file);
   await p.waitForFunction(() => /stations/.test(document.getElementById('status').textContent), null, { timeout: 240000 });
+  // notes de qualité de la page, corrigées ou non par les retours
+  Object.assign(Q, await p.evaluate(() => Object.fromEntries(Object.entries(window.__sk.ST).map(([k, t]) => [k, t.q]))));
   // itinéraires swisstopo / CAS (routes.json à côté de la page ou du script)
   const rf = [path.join(path.dirname(file), 'routes.json'), path.join(process.cwd(), 'routes.json'), path.join(__dirname, 'routes.json')].find(f => fs.existsSync(f));
   if (rf) await p.evaluate(d => window.__sk.setRoutes(d), JSON.parse(fs.readFileSync(rf, 'utf8')));
