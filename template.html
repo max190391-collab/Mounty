@@ -70,6 +70,7 @@ table.trc{width:100%;border-collapse:collapse;font-size:12px}table.trc td,table.
 .gpxdrop{display:block;border:2px dashed var(--line,#bbb);border-radius:10px;padding:14px;text-align:center;cursor:pointer;margin:8px 0;font-weight:600}.gpxdrop.over{background:#f4ecdc}.gpxdrop input{display:block;margin:8px auto 0;max-width:100%}
 #shadectl{background:rgba(255,255,255,.95);color:#111;padding:7px 12px;border-radius:9px;box-shadow:0 1px 4px rgba(0,0,0,.25);width:230px;display:grid;gap:2px}#shadectl label{font-size:13px;font-weight:600}#shadectl input{width:100%;min-height:28px;accent-color:#1F3A5F}
 .skt{width:22px;height:22px;box-sizing:border-box;border-radius:6px;background:#D9A23B;border:2px solid #2B2420;color:#2B2420;font:700 11px/18px system-ui,sans-serif;text-align:center}
+.conf{display:inline-block;padding:1px 7px;border-radius:9px;font-size:12px;font-weight:600;white-space:nowrap}.conf.c0{background:#f6d5cf;color:#7a1f10}.conf.c1{background:#f5e3b5;color:#5c4300}.conf.c2{background:#cfe8d5;color:#14532d}
 .mbtn{width:40px;height:40px;display:grid;place-items:center;border-radius:9px;border:2px solid rgba(0,0,0,.22);background:#fff;color:#5b6470;cursor:pointer;position:relative;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.15)}.mbtn:hover{border-color:#1F3A5F}.mbtn.on .fillon{fill:currentColor;fill-opacity:.35}.mbtn.on{background:#1F3A5F;color:#fff;border-color:#1F3A5F}.mbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mbtn .bd{position:absolute;right:-6px;top:-6px;background:#D9A23B;color:#2B2420;font:700 10px/1 sans-serif;border-radius:8px;padding:2px 4px;border:1.5px solid #fff}.leaflet-top.leaflet-left .leaflet-control{margin-top:6px}
 .src{margin-top:6px;padding-top:5px;border-top:1px solid #ddd;font-size:11.5px;color:#555}.src a{color:#1F3A5F}
 .clist{list-style:none;padding:0;margin:6px 0}.clist li{padding:7px 0;border-bottom:1px solid var(--line,#ddd);display:flex;gap:8px;align-items:flex-start}.clist li>div{flex:1;min-width:0}.clist .mk{flex:none;width:14px;height:14px;margin-top:3px;border-radius:3px}.clist button{flex:none;min-height:30px;font-size:12.5px;padding:2px 10px}.clist img{width:100%;max-width:260px;border-radius:4px;margin-top:4px}
@@ -212,6 +213,10 @@ const ST = {
  thin:       {c: [215, 205, 185], t: 'Neige mince, cailloux', q: 0.5, d: 'Entre 15 et 40 cm estimés : skiable par endroits, gare aux pierres.'},
  none:       {c: [141, 143, 148], t: 'Pas assez de neige', q: 0, d: 'Moins de 15 cm estimés.'}
 };
+// Note corrigée par les retours de terrain (calage.json, comparaison quotidienne du calcul aux sorties publiées) :
+// au moins 8 sorties par type, correction bornée à ±0,5, ignorée si elle est minime. La note d'origine reste dans q0. Ne touche jamais au risque.
+const CAL = SNOW?.calage || null;
+for (const [k, t] of Object.entries(ST)) { t.q0 = t.q; const c = CAL?.types?.[k]; if (c && c.n >= 8 && Math.abs(c.corr) >= .1 && !['none', 'thin'].includes(k)) { t.q = Math.min(3, Math.max(0, t.q0 + Math.max(-.5, Math.min(.5, c.corr)))); t.corr = +(t.q - t.q0).toFixed(2); } }
 const FAM = {
  cold:  {c: [37, 99, 235],  t: 'Poudreuse ou neige froide', d: 'Neige fraîche, ou neige ancienne restée froide à l\'ombre : la meilleure en hiver.'},
  spring:{c: [245, 158, 11], t: 'Neige de printemps', d: 'Regel la nuit, dégel le jour : dure tôt le matin, excellente une fois ramollie.'},
@@ -668,10 +673,12 @@ function bulletinCrust(f, w, z, fresh) {
 }
 
 // ================= Point evaluation =================
+let _kf = 1, _kw = 1, _kb = true; // variantes de neige fraîche et de vent, utilisées par spread()
 function evaluate(lat, lon, z, slope, aspDeg, f) {
  const asp = sector(aspDeg);
  const d = dangerAt(f, z, asp);
- const w = nearestWx(lat, lon), wind = windAt(lat, lon, z);
+ const w = nearestWx(lat, lon); let wind = windAt(lat, lon, z);
+ if (_kw !== 1 && wind) wind = {...wind, transport: _kw > 1 ? wind.transport || wind.max * _kw >= 35 : wind.transport && wind.max * _kw >= 35};
  const b = bandIdx(z);
  // --- neige
  let hs = hsFlat(lat, lon, z);
@@ -692,6 +699,7 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
  else if (hs != null && hs < 40 && (obs == null || z < obs + 150)) type = 'thin';
 // neige fraîche mesurée aux stations proches (< 15 km, ± 400 m) : le modèle la sous-estime souvent (retour du Rauflihorn, 20/12)
  let fresh = w ? w.fresh[b] : 0; const fm = S.dayOff < 2 ? freshMeasured(lat, lon, z) : null; if (fm != null && fm > fresh) fresh = fm;
+ fresh *= _kf;
  const rain = w ? w.rain[b] : 0, after = w ? w.after[b] : 0;
  // ensoleillement réel de la pente (angle du soleil selon la saison, incidence, nuages) et bilan d'énergie de la surface
  const eh = w?.eh, alb = fresh >= 5 ? .85 : rain >= 2 ? .6 : .72, aspD = aspDeg ?? 180, sh = shadeMask(lat, lon);
@@ -713,7 +721,7 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
  const meltPast = () => eT ? anyPast(2, 60) : w && w.past.some(p => p.fmax > z + 200 || (sunny && p.sun >= 3 && p.fmax > z - 300));
  // nuit douce et venteuse (la surface gagne de la chaleur même sans soleil) : neige humide dès le matin, même à l'ombre
  const wetNow = eT ? (ePer > 220 || (!refroze && ePer > 30) || nq > 5) : meltToday && !refroze;
- const windSlabBulletin = d.probs.some(a => a.problemType === 'wind_slab');
+ const windSlabBulletin = _kb && d.probs.some(a => a.problemType === 'wind_slab');
  // au-dessus de la forêt (≈ 2000 m) le vent travaille la neige ; en haute montagne (≥ 2400 m) il touche toutes les expositions
  const windy = wind && wind.transport && z >= 2000, alpine = z >= 2400;
  if (!type) {
@@ -757,6 +765,50 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
  }
  const mu = munter(slope, d, asp, wf.length ? critX : false), risk = rrClass(mu.rr);
  return {asp, d, f, w, wind, rel, hs: hs == null ? null : Math.round(hs), type, q: ST[type].q, risk, mu, wf, fresh, rain, crust, sun: eT ? {rad: Math.round(eT.rad), flat: Math.round(flat), am: Math.round(eT.am), pm: Math.round(eT.pm), refroze} : null};
+}
+
+// Fourchette et confiance : le même point recalculé avec des entrées un peu différentes (altitude ou isotherme ±200 m,
+// neige fraîche ×0,5 et ×1,5, vent ×0,7 et ×1,4, versant ±20°, sans la plaque à vent annoncée pour toute la région), seules puis combinées.
+function spread(lat, lon, z, slope, aspDeg, f) {
+ const a0 = aspDeg ?? 180, run = (dz, da, kf, kw, kb = true) => { _kf = kf; _kw = kw; _kb = kb; try { return evaluate(lat, lon, z + dz, slope, (a0 + da + 360) % 360, f); } finally { _kf = _kw = 1; _kb = true; } };
+ const b = run(0, 0, 1, 1), all = [[b, 2], ...[[-200, 0, 1, 1], [200, 0, 1, 1], [0, -20, 1, 1], [0, 20, 1, 1], [0, 0, .5, 1], [0, 0, 1.5, 1], [0, 0, 1, .7], [0, 0, 1, 1.4], [0, 0, 1, 1, false], [-200, 0, 1.5, .7, false], [200, 0, .5, 1.4], [-200, 0, .5, 1.4], [200, 0, 1.5, .7, false]].map(v => [run(...v), 1])];
+ let km = 1e9; for (const s of SNOW?.stations || []) if (s.hs != null) km = Math.min(km, kmDist(lat, lon, s.lat, s.lon));
+ return conf(b.type, all.map(([r, n]) => [r.type, n]), km, !!b.crust || b.type === 'none');
+}
+// résume des scénarios [type, poids] : part d'accord (même famille de neige), autre type le plus probable, niveau de confiance et raisons
+// « élevée » demande en plus une preuve indépendante : croûte annoncée par le SLF, ou type de neige confirmé par les sorties publiées
+function conf(type, list, km, sure) {
+ const fam = FAM_OF[type], tot = list.reduce((s, x) => s + x[1], 0), alt = {}; let same = 0;
+ for (const [t, n] of list) if (FAM_OF[t] === fam) same += n; else alt[t] = (alt[t] || 0) + n;
+ const p = same / tot, qs = list.map(x => ST[x[0]].q), why = []; let lv = p >= .85 ? 2 : p >= .6 ? 1 : 0;
+ if (p < .85) why.push('le calcul change avec un petit écart de météo, de vent ou d\'altitude');
+ if (S.dayOff >= 2) { lv--; why.push('prévision à plus de 2 jours'); }
+ if (km > 20) { lv--; why.push('pas de station proche'); }
+ const c = CAL?.types?.[type], ok = c && c.n >= 8 && c.reussite != null;
+ if (lv === 2 && !sure && !(ok && c.reussite >= .65)) { lv = 1; why.push(fam === 'wind' ? 'neige travaillée par le vent, qui change d\'une bosse à l\'autre' : 'pas encore confirmé par assez de sorties'); }
+ if (ok && c.reussite < .5) { lv--; why.push(`calcul souvent démenti par les sorties (juste ${Math.round(c.reussite * 100)} % du temps)`); }
+ return {type, p, alt: Object.entries(alt).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 2), qmin: Math.min(...qs), qmax: Math.max(...qs), lv: Math.max(0, lv), why};
+}
+const CONF_TXT = ['faible', 'moyenne', 'élevée'];
+const confHtml = c => `<span class="conf c${c.lv}">confiance ${CONF_TXT[c.lv]}</span>`;
+const altTxt = c => c.alt.length ? 'sinon ' + c.alt.map(t => ST[t].t.toLowerCase()).join(' ou ') : '';
+// itinéraire : bas, milieu et haut (tiers de dénivelé), avec le type de neige dominant, la confiance et le risque de chaque partie
+function thirds(P) {
+ const pts = P.filter(p => p[9] && p[11] != null); if (pts.length < 3) return '';
+ const zs = pts.map(p => p[1]), lo = Math.min(...zs), hi = Math.max(...zs); if (hi - lo < 300) return '';
+ const rows = ['Bas', 'Milieu', 'Haut'].map((name, k) => {
+  const a = lo + (hi - lo) * k / 3, b = lo + (hi - lo) * (k + 1) / 3, l = pts.filter(p => p[1] >= a && (k === 2 ? p[1] <= b : p[1] < b)); if (!l.length) return '';
+  const st = Math.max(1, Math.floor(l.length / 8)), n = {}, sc = []; let kmS = 0;
+  for (let i = 0; i < l.length; i += st) { const p = l[i], c = spread(p[11], p[12], p[1], p[7] ?? 0, p[8] ?? 180, findRegion(p[12], p[11], S.features)); n[c.type] = (n[c.type] || 0) + 1; sc.push(c); }
+  // famille majoritaire, puis type le plus fréquent dans cette famille
+  const nf = {}; for (const [t, v] of Object.entries(n)) nf[FAM_OF[t]] = (nf[FAM_OF[t]] || 0) + v;
+  const fam = Object.entries(nf).sort((x, y) => y[1] - x[1])[0][0], type = Object.entries(n).filter(x => FAM_OF[x[0]] === fam).sort((x, y) => y[1] - x[1])[0][0];
+  const list = []; for (const c of sc) { list.push([c.type, c.p]); if (c.alt[0]) list.push([c.alt[0], 1 - c.p]); }
+  const c = conf(type, list, 0, true); c.lv = Math.min(c.lv, sc.reduce((m, x) => Math.max(m, x.lv), 0));
+  const rr = Math.max(...l.map(p => p[10] ?? 0));
+  return `<tr><td><b>${name}</b><br>${Math.round(a / 10) * 10}–${Math.round(b / 10) * 10} m</td><td><i style="background:${rgb(QCOL(ST[type].q))}"></i>${esc(ST[type].t)}${c.alt.length ? `<br><span class="small">${esc(altTxt(c))}</span>` : ''}</td><td>${confHtml(c)}</td><td style="color:${rr > RR_MAX[S.tol] ? '#c8371e' : 'inherit'}">${fmtRR(rr)}</td></tr>`;
+ }).reverse().join('');
+ return `<h3 style="margin:12px 0 2px">Haut, milieu, bas</h3><table class="trc"><thead><tr><th>Partie</th><th>Neige</th><th></th><th>RR max</th></tr></thead><tbody>${rows}</tbody></table><p class="small" style="margin:0">Confiance : le calcul est refait en faisant varier un peu la météo, le vent, l'altitude et le versant. Faible = la neige peut être différente sur place.</p>`;
 }
 
 function critDepth(w, b, z) {
@@ -1522,6 +1574,7 @@ async function openRoute(r, noFit, target) {
   ${st.expo > 0 ? `<b>Au-dessus</b><span style="color:#c25e00"><b>${Math.round(st.expo * 1000)} m exposés</b> : pente de ${st.expoAt.sl}° vers ${st.expoAt.z} m, RR ${fmtRR(st.expoMax)}. ${esc(st.expoAt.why || '')}</span>` : ''}</div>
   <h3 style="margin:12px 0 0">Profil</h3>${profToggle()}<div class="profbox">${profSvg(r, S.profMode)}${profLegend(S.profMode)}</div><p class="small" style="margin:0">${gpx ? 'Dans le sens de la trace.' : 'Dans le sens de la montée.'} Clique ou garde le doigt appuyé et glisse sur le profil pour lire l'altitude, la neige et le risque (repère jaune sur la carte). Neige et risque évalués tous les 150 m sur un relief lissé à environ 30 m.</p>
   ${runs.length ? `<h3 style="margin:12px 0 2px">Passages à 35° et plus</h3><ul class="small">${runs.slice(0, 8).map(x => `<li><b>${Math.round(x.smax)}°</b> vers ${Math.round(x.z)} m, versant ${ASP_FR[sector(x.as)]}, sur ≈ ${x.len} m${x.rr != null ? ` · <span style="color:${x.rr > RR_MAX[S.tol] ? '#c8371e' : 'inherit'}">RR ${fmtRR(x.rr)}${x.rr > RR_MAX[S.tol] ? ', au-dessus de ta limite' : ''}</span>` : ''}${x.type && ST[x.type] ? ` · ${esc(ST[x.type].t.toLowerCase())}` : ''}</li>`).join('')}</ul><p class="small" style="margin:0">Relief d'environ 10 m : vérifie sur la carte des pentes swisstopo et sur le terrain.</p>` : ''}
+  ${P ? thirds(P) : ''}
   ${P ? `<details style="margin-top:10px"><summary><b>Détail par tronçon</b></summary><table class="trc"><thead><tr><th>Distance</th><th>Altitude</th><th>Versant</th><th>Pente</th><th>Neige</th><th>RR</th></tr></thead><tbody>${troncons(P)}</tbody></table></details>` : ''}
   ${ptTop ? `<h3 style="margin:12px 0 2px">En haut (${Math.round(ptTop[2])} m)</h3><div class="kv"><b>Danger</b><span>${dd?.lvl ? `<span class="lvl" style="background:${LVL_COL[dd.lvl]}">${dd.lvl}${dd.sub === 'plus' ? '+' : dd.sub === 'minus' ? '−' : ''}</span> ${LVL_NAME[dd.lvl]}` : '–'}</span>
   <b>Problèmes</b><span>${probs.length ? probs.map(a => esc(PROB_FR[a.problemType] || a.problemType) + (a.aspects?.length ? ` (${a.aspects.map(x => ASP_FR[x] || x).join(' ')})` : '')).join(' · ') : '–'}</span>
@@ -1704,7 +1757,7 @@ function goHtml() {
  el.innerHTML = `${head}<h3 style="margin:14px 0 2px">${esc(d.label)}</h3><p class="small" style="margin:0 0 6px">${esc(d.note)}</p>
  <h4 style="margin:10px 0 2px">Secteurs recommandés</h4><p class="small" style="margin:0 0 4px">Trois secteurs distincts, choisis selon la neige de base mesurée, l'engagement, la météo de la journée et l'évolution matin / après-midi.</p>
  ${picks.length ? picks.map((o, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b><span class="q" style="background:${famCol(o.type)}"></span>${n + 1}. ${esc(o.region)} ${gradeTag(sectorGrade(ST[o.type]?.q ?? 0))}</b><button type="button" data-d="${k}" data-n="${n}">Voir</button></div>
-  <span class="small">Versants ${esc(o.aspFr)}, ${o.z0}–${o.z0 + 300} m · ${esc(ST[o.type]?.t || '')}</span>
+  <span class="small">Versants ${esc(o.aspFr)}, ${o.z0}–${o.z0 + 300} m · ${esc(ST[o.type]?.t || '')}${o.conf ? ` · ${confHtml(o.conf)}${o.conf.alt.length ? ' ' + esc(altTxt(o.conf)) : ''}` : ''}</span>
   <p class="small" style="margin:4px 0 0"><b>Pourquoi :</b> ${esc(o.why.join(' · '))}</p>
   ${o.cam ? `<p class="small" style="margin:2px 0 0"><b>Webcam :</b> ${esc(o.cam)}</p>` : ''}
   ${o.timing ? `<p class="small" style="margin:2px 0 0"><b>Horaire :</b> ${esc(o.timing)}</p>` : ''}
@@ -1724,12 +1777,12 @@ $('go').addEventListener('click', ev => { const br = ev.target.closest('button[d
 // Détail d'un secteur pour le résumé : neige de base mesurée, neige à venir, météo du jour
 function sectorInfo(lat, lon, z, asp) {
  const f = findRegion(lon, lat, S.features), aspDeg = ASPECTS.indexOf(asp) * 45, b = bandIdx(z);
- _noShade = true; const r = evaluate(lat, lon, z, 30, aspDeg, f), r35 = evaluate(lat, lon, z, 35, aspDeg, f), w = r.w; _noShade = false;
+ _noShade = true; const r = evaluate(lat, lon, z, 30, aspDeg, f), r35 = evaluate(lat, lon, z, 35, aspDeg, f), w = r.w, cf = spread(lat, lon, z, 30, aspDeg, f); _noShade = false;
  let base = hsFlat(lat, lon, z); if (base != null) base = Math.round(base * aspectFactor(asp, 30));
  let km = 1e9; for (const s of SNOW?.stations || []) if (s.hs != null) km = Math.min(km, kmDist(lat, lon, s.lat, s.lon));
  const kz = w ? clamp(1 + (z - w.elev) / 2500, .7, 1.5) : 1;
  const zo = zoneObs(lat, lon);
- return {type: r.type, q: r.q, hs: r.hs, base, rr: +r.mu.rr.toFixed(2), rr35: +r35.mu.rr.toFixed(2), lvl: r.d.lvl, sub: r.d.sub, probs: r.d.probs.map(a => a.problemType),
+ return {type: r.type, q: r.q, conf: {lv: cf.lv, alt: cf.alt, why: cf.why}, hs: r.hs, base, rr: +r.mu.rr.toFixed(2), rr35: +r35.mu.rr.toFixed(2), lvl: r.d.lvl, sub: r.d.sub, probs: r.d.probs.map(a => a.problemType),
   fresh: Math.round(r.fresh), fut: w ? Math.round(w.fut[b]) : 0, rain: Math.round(r.rain), km: Math.round(km), wf: r.wf,
   dw: w?.dw ? {...w.dw, wind: Math.round(w.dw.wind * kz), gust: Math.round(w.dw.gust * kz)} : null, sun: w?.today?.sun ?? null, windSrc: r.wind?.src || null, windMax: r.wind?.max ?? null,
   c2c: (SNOW?.c2c || []).map(o => ({o, d: kmDist(lat, lon, o.lat, o.lon), age: ageDays(o.date)})).filter(x => x.d <= 15 && x.age <= S.fieldDays + 1).sort((a, b) => a.age - b.age || a.d - b.d).slice(0, 5).map(({o, d, age}) => ({title: o.title, src: o.src || 'c2c', date: o.date, when: ageTxt(o.date), w: +fieldWeight(Math.max(0, age - .5) + Math.max(0, S.dayOff - 1), r.fresh).toFixed(2), cond: o.cond, snowQ: o.snowQ, glacier: o.glacier, aval: o.aval, zmax: o.zmax, km: Math.round(d), id: o.id})),
@@ -1740,7 +1793,7 @@ function sectorInfo(lat, lon, z, asp) {
    return {am: seg(7, 12), pm: seg(12, 17), pStart: first(o => o.p >= .5), wStart: first(o => o.w * kz >= 40)}; })() : null, region: f ? f.properties.regions.map(x => x.name).join(', ') : '', north: lat > 46.45};
 }
 async function setPeriod(p) { $('period').value = p; S.period = p; if (S.wx.length) { await loadWeather(); } }
-window.__sk = {scoreRoute: r => scoreRoute(r), loadRoutes: () => loadRoutes(), routeGlacierFrac: id => routeGlacierFrac(id), setGlaciers: d => setGlaciers(d), glacierFrac: p => glacierFrac(p), setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, shadeAt, shadeMask, sunHours, shadeTile, sktNear, findRegion, hsFlat};
+window.__sk = {scoreRoute: r => scoreRoute(r), loadRoutes: () => loadRoutes(), routeGlacierFrac: id => routeGlacierFrac(id), setGlaciers: d => setGlaciers(d), glacierFrac: p => glacierFrac(p), setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, spread, ST, shadeAt, shadeMask, sunHours, shadeTile, sktNear, findRegion, hsFlat};
 document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 
 // ================= Data loading =================
@@ -1872,6 +1925,7 @@ async function pointInfo(ll) {
  $('info').innerHTML = `<button type="button" class="closetab" data-close="point">Fermer</button><h2>Conditions au point ${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}</h2>
   <div class="verdict" style="background:${rgb(FAM[FAM_OF[r.type]].c)};color:${['thin', 'spring'].includes(FAM_OF[r.type]) ? '#111' : '#fff'}">${esc(FAM[FAM_OF[r.type]].t)} : ${esc(st.t.toLowerCase())}</div>
   <p class="small">${esc(st.d)}</p>
+  ${(c => `<p class="small">${confHtml(c)} ${esc([altTxt(c), c.why.join(', ')].filter(Boolean).join(' · '))}</p>`)(spread(ll.lat, ll.lng, elev, s, a, f))}
   <div class="verdict" style="background:${rgb(RISK_COL[r.risk])};color:${r.risk === 1 ? '#111' : '#fff'}">Risque résiduel ${fmtRR(r.mu.rr)} : ${esc(RISK_TXT[r.risk].split(' (')[0].toLowerCase())} ${inMargin ? '· sous ta limite' : '· au-dessus de ta limite'}</div>
   <div class="kv"><b>Altitude</b><span>${elev} m</span><b>Pente</b><span>${s.toFixed(0)}°</span><b>Exposition</b><span>${esc(ASP_FR[r.asp])}</span>
   <b>Neige estimée</b><span>${r.hs != null ? '≈ ' + r.hs + ' cm' : '–'}</span>
@@ -1918,7 +1972,7 @@ function statusLine() {
 }
 async function init() {
  readCtl(); legend(); S.dayOff = +$('dayoff').value;
- S.grid = buildSnowGrid(); drawStations(); goHtml(); if (!S.started) { showTab(GPXPAGE ? 'gpx' : CONDPAGE ? 'list' : SUMMARY?.days?.length ? 'go' : 'legend'); const m = location.hash.match(/route=(\d+)/); if (m) routeFor({id: +m[1]}).then(x => { if (x) { if (!showRoutes) { showRoutes = true; routeLabel(); } openRoute(x); } }); } S.started = true;
+ S.grid = buildSnowGrid(); drawStations(); goHtml(); if (!S.started) { showTab(GPXPAGE ? 'gpx' : CONDPAGE ? 'list' : SUMMARY?.days?.length ? 'go' : 'legend'); } const first = !S.started; S.started = true;
  $('obsview').innerHTML = obsHtml();
  setStatus('Chargement du bulletin SLF…');
  try { await loadBulletin(); } catch (e) { setStatus('Bulletin SLF indisponible (' + e.message + '). Réessaie avec Actualiser.'); return; }
@@ -1926,6 +1980,9 @@ async function init() {
  try { await loadWeather(); drawWx(); } catch (e) { S.wx = []; $('wx').innerHTML = '<p class="small">Météo indisponible : la carte n\'utilise que le bulletin et les stations.</p>'; }
  skiLayer.redraw(); overviewLayer.redraw(); drawRoutes(); onZoom();
  statusLine();
+ // lien direct vers une sortie : seulement une fois le bulletin et la météo chargés, sinon la neige et le risque affichés seraient faux
+ if (first) { const m = location.hash.match(/route=(\d+)/); if (m) routeFor({id: +m[1]}).then(x => { if (x) { if (!showRoutes) { showRoutes = true; routeLabel(); } openRoute(x); } }); }
+ else if (S.curRoute) refreshOpen();
  if (!document.querySelector('[data-pane="gpx"]').hidden) { gpxDay(); if (S.gpx) openRoute(S.gpx, false, 'gpxinfo'); }
  const age = SNOW ? (Date.now() - new Date(SNOW.built)) / 36e5 : null;
  if (!SNOW || age > 36) $('info').insertAdjacentHTML('beforebegin', `<div class="warn">${SNOW ? `Les mesures des stations datent de ${Math.round(age)} h.` : 'Aucune mesure de station intégrée.'} Régénère le fichier avec build_snow.py pour une hauteur de neige à jour.</div>`);

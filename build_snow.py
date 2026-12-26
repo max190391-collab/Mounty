@@ -163,6 +163,13 @@ def main():
         data['cams'] = lst
     except Exception as e:
         print('liste des webcams indisponible :', e, file=sys.stderr)
+    # justesse du calcul par type de neige, mesurée sur les sorties publiées ; facultatif
+    try:
+        data['calage'] = json.loads((HERE / 'calage.json').read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        print('calage.json illisible :', e, file=sys.stderr)
     tpl = (HERE / 'template.html').read_text(encoding='utf-8')
     blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     html = tpl.replace('/*SNOWDATA*/null', blob)
