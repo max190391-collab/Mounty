@@ -1,52 +1,29 @@
 {
- "date": "2026-12-26T10:10:00Z",
+ "date": "2026-12-27T10:15:00Z",
  "zones": [
   {
-   "name": "Jura (Chasseron, Tête de Ran, Chasseral)",
-   "lat": 47.0,
-   "lon": 6.8,
-   "r_km": 30,
-   "snowN": 1200,
-   "snowS": 1400,
-   "windAbove": 1500,
-   "note": "Grand beau au-dessus du stratus ; couche mince, bosses d'herbe sur les crêtes vers 1500-1600 m."
+   "name": "Jura (Les Rasses)",
+   "lat": 46.9,
+   "lon": 6.6,
+   "r_km": 25,
+   "note": "Brouillard sur les crêtes ; couche mince mais continue à 1566 m, quelques touffes d'herbe."
   },
   {
    "name": "Chablais (Portes du Soleil)",
    "lat": 46.18,
    "lon": 6.82,
    "r_km": 20,
-   "snowN": 1200,
-   "snowS": 1500,
-   "windAbove": 2100,
-   "note": "Grand beau, neige tracée ; herbe et rochers à nu sur les arêtes vers 2100 m."
-  },
-  {
-   "name": "Préalpes vaudoises et fribourgeoises (Naye, La Berra)",
-   "lat": 46.55,
-   "lon": 7.08,
-   "r_km": 25,
-   "snowN": 1250,
-   "snowS": 1550,
-   "note": "Grand beau ; versants sud verts jusque vers 1500 m, neige tassée et tracée à 1600 m."
-  },
-  {
-   "name": "Diablerets (Glacier 3000)",
-   "lat": 46.33,
-   "lon": 7.2,
-   "r_km": 15,
-   "snowN": 1250,
+   "snowN": 1300,
    "snowS": 1600,
-   "note": "Grand beau, bonne couche en altitude."
+   "windAbove": 2100,
+   "note": "Couvert, bonne visibilité ; pentes blanches, herbe et rochers à nu sur les arêtes vers 2100 m."
   },
   {
-   "name": "Val de Bagnes, Entremont (Verbier, Liddes)",
-   "lat": 46.07,
-   "lon": 7.23,
+   "name": "Préalpes fribourgeoises (La Berra)",
+   "lat": 46.65,
+   "lon": 7.15,
    "r_km": 20,
-   "snowN": 1400,
-   "snowS": 1800,
-   "note": "Grand beau, bien enneigé au-dessus de 2000 m ; versants sud bruns en bas."
+   "note": "Brouillard ; couche continue et arbres poudrés à 1634 m."
   },
   {
    "name": "Saanenland (Gstaad)",
@@ -54,91 +31,97 @@
    "lon": 7.32,
    "r_km": 20,
    "snowN": 1200,
-   "snowS": 1600,
-   "note": "Fond de vallée blanc à l'ombre ; versants sud tachés de brun jusque vers 1700 m."
+   "snowS": 1500,
+   "note": "Couvert ; un peu de neige fraîche, fond de vallée et versants blancs dès 1400 m."
   },
   {
    "name": "Crans-Montana",
    "lat": 46.34,
    "lon": 7.48,
-   "r_km": 20,
-   "snowN": 1400,
-   "snowS": 1700,
-   "note": "Grand beau, soleil direct sur les pentes sud."
+   "r_km": 15,
+   "note": "Brouillard ; herbe et terre qui percent sur les bosses vers 2270 m."
   },
   {
-   "name": "Gemmi, Kandersteg",
+   "name": "Kandersteg, Gemmi",
    "lat": 46.45,
    "lon": 7.66,
    "r_km": 20,
-   "snowN": 1600,
-   "snowS": 1800,
-   "note": "Grand beau ; couche mince et trouée vers 1700 m à Oeschinen, belle couche à la Gemmi (2350 m)."
+   "snowN": 1700,
+   "snowS": 1900,
+   "note": "Quelques flocons à la Gemmi ; à Oeschinen (1680 m), couche mince, trouée de cailloux."
   },
   {
    "name": "Zermatt",
    "lat": 45.99,
    "lon": 7.72,
    "r_km": 20,
-   "snowN": 1700,
-   "snowS": 2200,
-   "note": "Grand beau ; herbe qui perce au soleil à Schönbiel (2700 m), couche mince au sud."
+   "snowS": 2400,
+   "note": "Nuages bas ; herbe au soleil et couche mince à Schönbiel (2700 m), blanc au Gornergrat (3100 m)."
   },
   {
-   "name": "Oberland (Brienzer Rothorn, Marbachegg, Jungfrau)",
-   "lat": 46.72,
-   "lon": 7.98,
-   "r_km": 25,
-   "snowN": 1350,
-   "snowS": 1700,
-   "note": "Grand beau ; à Marbachegg (1470 m) neige trouée, versants sud verts ; belle couche en haute altitude."
+   "name": "Emmental, Sörenberg (Marbachegg)",
+   "lat": 46.8,
+   "lon": 7.92,
+   "r_km": 20,
+   "snowN": 1300,
+   "snowS": 1500,
+   "note": "Couvert, visibilité bonne ; blanc dès 1400 m après un peu de neige, belle couche au Brienzer Rothorn."
   },
   {
    "name": "Saas (Hohsaas)",
    "lat": 46.14,
    "lon": 7.99,
    "r_km": 15,
-   "snowN": 1700,
-   "snowS": 2100,
    "windAbove": 3000,
-   "note": "Grand beau ; arêtes et moraines soufflées, cailloux visibles vers 3000 m."
+   "note": "Nuages et vent ; arêtes et moraines soufflées, cailloux visibles vers 3000-3200 m."
   },
   {
-   "name": "Aletsch, Belalp, Simplon",
-   "lat": 46.38,
+   "name": "Simplon",
+   "lat": 46.25,
+   "lon": 8.03,
+   "r_km": 12,
+   "snowN": 1700,
+   "snowS": 1900,
+   "note": "Belle couche continue au col (2000 m), route noire ; rochers visibles sur les bosses."
+  },
+  {
+   "name": "Aletsch, Belalp",
+   "lat": 46.4,
    "lon": 8.04,
-   "r_km": 20,
-   "snowN": 1500,
-   "snowS": 1800,
-   "note": "Grand beau, bonne couche vers 2600 m ; herbe qui perce au soleil au Simplon."
-  },
-  {
-   "name": "Grimsel",
-   "lat": 46.55,
-   "lon": 8.28,
    "r_km": 15,
-   "snowN": 1500,
-   "snowS": 1700,
-   "note": "Grand beau, bien enneigé, rochers visibles sur les bosses."
+   "note": "Jour blanc, bonne couche vers 2650 m, pierriers à peine couverts au-dessus."
   },
   {
-   "name": "Suisse centrale (Rigi, Wildspitz, Titlis)",
-   "lat": 47.0,
-   "lon": 8.5,
-   "r_km": 25,
-   "snowN": 1350,
-   "snowS": 1650,
+   "name": "Grimsel (Oberaar)",
+   "lat": 46.55,
+   "lon": 8.26,
+   "r_km": 12,
+   "windAbove": 2300,
+   "note": "Neige faible et vent ; accumulations derrière le barrage, bosses dégarnies à 2300 m."
+  },
+  {
+   "name": "Suisse centrale (Rigi, Wildspitz)",
+   "lat": 47.05,
+   "lon": 8.55,
+   "r_km": 20,
    "windAbove": 1550,
-   "note": "Grand beau au-dessus du stratus ; herbe à nu sur les crêtes vers 1550 m (Wildspitz), très bon au Titlis."
+   "note": "Brouillard givrant ; couche mince à 1580 m, herbe visible sur la crête."
   },
   {
-   "name": "Andermatt, Surselva, Glaris",
-   "lat": 46.8,
-   "lon": 8.85,
-   "r_km": 25,
-   "snowN": 1350,
-   "snowS": 1600,
-   "note": "Grand beau, belle couche lisse à Braunwald (1900 m) et à Disentis (2200 m)."
+   "name": "Schächental (Weissenboden)",
+   "lat": 46.9,
+   "lon": 8.76,
+   "r_km": 15,
+   "snowN": 1400,
+   "note": "Couvert ; bonne couche continue à 1720 m."
+  },
+  {
+   "name": "Glaris (Braunwald)",
+   "lat": 46.94,
+   "lon": 8.98,
+   "r_km": 15,
+   "windAbove": 1900,
+   "note": "Neige soufflée visible à Gumen (1900 m) ; couche lisse, rochers à nu sur les bosses."
   },
   {
    "name": "Tessin (Monte Tamaro, Pizzo Matro)",
@@ -147,53 +130,47 @@
    "r_km": 30,
    "snowN": 1450,
    "snowS": 1800,
-   "note": "Grand beau ; versants sud bruns jusque vers 1700 m."
+   "note": "Couvert, bonne visibilité ; versants nord blancs, versants sud bruns jusque vers 1700 m."
   },
   {
-   "name": "San Bernardino, Rheinwald",
+   "name": "San Bernardino, Splügen",
    "lat": 46.5,
-   "lon": 9.24,
+   "lon": 9.28,
    "r_km": 20,
-   "snowN": 1400,
-   "snowS": 1600,
-   "note": "Grand beau, belle couche."
+   "snowN": 1450,
+   "snowS": 1650,
+   "note": "Couvert ; belle couche continue vers 2150-2300 m, arêtes rocheuses."
   },
   {
    "name": "Flumserberg, Flims-Laax",
    "lat": 47.0,
    "lon": 9.25,
    "r_km": 20,
-   "snowN": 1250,
-   "snowS": 1500,
-   "windAbove": 2500,
-   "note": "Grand beau, bonne couche ; crêtes soufflées à Cassons (2500 m)."
+   "windAbove": 2200,
+   "note": "Brouillard ; crêtes soufflées, herbe ou rochers à nu dès 2200 m."
   },
   {
-   "name": "Alpstein (Kronberg, Säntis)",
+   "name": "Alpstein (Kronberg)",
    "lat": 47.29,
    "lon": 9.33,
-   "r_km": 20,
-   "snowN": 1300,
-   "snowS": 1650,
-   "note": "Grand beau ; herbe à nu au sud vers 1650 m, Säntis blanc et givré."
+   "r_km": 15,
+   "windAbove": 1650,
+   "note": "Brouillard ; couche mince et herbe à nu près du sommet (1660 m)."
   },
   {
    "name": "Rätikon (Malbun)",
    "lat": 47.1,
    "lon": 9.62,
-   "r_km": 15,
-   "snowN": 1300,
-   "snowS": 1600,
-   "note": "Grand beau, bonne couche, surface dure par endroits."
+   "r_km": 12,
+   "note": "Brouillard ; bonne couche lisse vers 2000 m."
   },
   {
-   "name": "Lenzerheide, Arosa",
-   "lat": 46.77,
-   "lon": 9.62,
-   "r_km": 20,
-   "snowN": 1400,
-   "snowS": 1700,
-   "note": "Grand beau, bonne couche, versants sud tachés vers 1600 m."
+   "name": "Lenzerheide (Parpaner Rothorn)",
+   "lat": 46.74,
+   "lon": 9.6,
+   "r_km": 15,
+   "windAbove": 2800,
+   "note": "Trouées dans les nuages ; arêtes rocheuses dégarnies vers 2850 m."
   },
   {
    "name": "Bregaglia, Haute-Engadine, Albula",
@@ -201,18 +178,18 @@
    "lon": 9.75,
    "r_km": 25,
    "snowN": 1600,
-   "snowS": 1800,
-   "note": "Soleil, voile de nuages au sud ; bonne couche."
+   "snowS": 1850,
+   "note": "Couvert ; couche correcte dès 1800 m, un peu de neige fraîche à Preda, bosses dégarnies à 2170 m."
   },
   {
    "name": "Basse-Engadine (Scuol)",
    "lat": 46.8,
    "lon": 10.29,
    "r_km": 20,
-   "snowN": 1300,
+   "snowN": 1350,
    "snowS": 1450,
-   "note": "Soleil à Ftan au-dessus du brouillard ; pentes sud blanches dès 1500 m."
+   "note": "Couvert ; fine couche fraîche, pentes sud blanches dès 1450 m."
   }
  ],
- "summary": "Grand beau partout au-dessus d'une mer de stratus. La limite skiable est remontée avec le redoux : 1200-1500 m au nord, 1500-1800 m au sud, jusqu'à 2200 m au sud vers Zermatt. Crêtes soufflées ou à nu vers 1500 m (Jura, Suisse centrale), 2100 m (Chablais), 2500 m (Flims) et 3000 m (Saas). Pas de neige détrempée visible à 11 h, mais plein soleil sur les pentes sud."
+ "summary": "Temps couvert, brouillard sur beaucoup de crêtes et un peu de neige fraîche. Limite skiable visible : 1200-1500 m au nord, 1450-1900 m au sud ; 1700 m à Kandersteg et 2400 m au sud vers Zermatt. Crêtes soufflées dès 1900-2300 m (Braunwald, Chablais, Flumserberg, Grimsel) et 3000 m (Saas). Aucune neige mouillée visible. Verbier, Vichères et le Jura neuchâtelois étaient dans le brouillard."
 }
