@@ -38,7 +38,8 @@ for r,k,D in sorted(J,key=lambda t:t[0]):
     for p,h in D.items():
         for t,v in h.items():X.setdefault((p,k),{})[t]=v
 Z=ZoneInfo('Europe/Zurich');d0=dt.datetime.now(Z).replace(hour=0,minute=0,second=0,microsecond=0,tzinfo=None)-dt.timedelta(days=3)
-T=[d0+dt.timedelta(hours=i) for i in range(7*24)];U=[t.replace(tzinfo=Z).astimezone(dt.timezone.utc).strftime('%Y%m%d%H%M') for t in T];out=[];mq=0
+# 3 jours passés, puis jusqu'à 4 jours après le bulletin du soir
+T=[d0+dt.timedelta(hours=i) for i in range(9*24)];U=[t.replace(tzinfo=Z).astimezone(dt.timezone.utc).strftime('%Y%m%d%H%M') for t in T];out=[];mq=0
 for (la,lo),p in zip(P,S):
     h={'time':[t.strftime('%Y-%m-%dT%H:%M') for t in T]};q=(p[0],p[1])
     for k in V:h[k]=[X.get((q,k),{}).get(u) for u in U]

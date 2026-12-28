@@ -21,9 +21,12 @@ let map,box,topoL,grisL,snowL,raiL,avaL,reliefG,G={},A=[],openF,IT=null,slopeP=n
 const img=src=>new Promise((y,n)=>{const i=new Image;i.onload=()=>y(i);i.onerror=n;i.src=src});
 
 // ---------- neige du jour (trame au zoom 11) ----------
-let ras=null;
-function raster(){return ras??=(async()=>{const s=C.live.ski,w=s.w/2,h=s.h/2,q=[];for(let i=0;i<4;i++){const im=await img(`live/ski_${i}.webp`),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const D=g.getImageData(0,0,w,h).data,o=new Uint16Array(w*h);for(let k=0;k<o.length;k++)o[k]=D[k*4]<<8|D[k*4+1];q.push(o)}
- return(x,y)=>{x=Math.floor(x)-s.x*256;y=Math.floor(y)-s.y*256;return x<0||y<0||x>=s.w||y>=s.h?0:q[(y>=h?2:0)+(x>=w?1:0)][(y%h)*w+x%w]}})().catch(e=>{ras=null;throw e})}
+// Un seul jour en mémoire (60 Mo) : celui choisi dans la page. Sans trame pour ce jour, celle du bulletin reste affichée, avec sa date.
+let ras=null,jr=0;
+C.jourD=()=>C.live&&(C.live.jours||C.live.days)[jr];C.tendance=()=>jr>0;
+C.jour=d=>{const j=Math.max(0,(C.live?.jours||[]).indexOf(d));if(!C.live||j===jr)return false;jr=j;ras=null;apply();return true};
+function raster(){const j0=jr;return ras??=(async()=>{const s=C.live.ski,w=s.w/2,h=s.h/2,q=[],j=jr;for(let i=0;i<4;i++){const im=await img(`live/ski_${j?j+'_':''}${i}.webp`),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const D=g.getImageData(0,0,w,h).data,o=new Uint16Array(w*h);for(let k=0;k<o.length;k++)o[k]=D[k*4]<<8|D[k*4+1];q.push(o)}
+ return(x,y)=>{x=Math.floor(x)-s.x*256;y=Math.floor(y)-s.y*256;return x<0||y<0||x>=s.w||y>=s.h?0:q[(y>=h?2:0)+(x>=w?1:0)][(y%h)*w+x%w]}})().catch(e=>{if(j0===jr)ras=null;throw e})}
 const dec=v=>v>>8?{t:TY[(v>>8&15)-1],sl:v>>12,rr:v&3,h:v>>2&3}:null,hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const HATCH=(()=>{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.strokeStyle='#d70000';g.lineWidth=2.4;g.beginPath();for(const d of[-8,0,8]){g.moveTo(d-1,9);g.lineTo(d+9,-1)}g.stroke();return c})();
 function shade(v,mode){const d=dec(v);if(!d||!d.sl)return null;if(mode==='ski')return d.sl===3?null:Q[d.t]?qual(d.t)[1]:'#8d8f94';if(mode==='typ')return fam(d.t)[0];if(mode==='ris')return RK[d.rr][0];return HT[d.h][0]}
@@ -129,18 +132,19 @@ C.netAt=async ll=>{ // segment du réseau sous le doigt
 // ---------- légende, choix ----------
 const sw=(c,t,x='')=>`<span><i style="background:${c}${x}"></i>${t}</span>`;
 function legend(){
- const m=set.col,d=C.live?`Neige du ${day(C.live.days[0],{day:'numeric',month:'long'})}`:'',z=map.getZoom();let h='';
+ const m=set.col,d=C.live?`Neige du ${day(C.jourD(),{day:'numeric',month:'long'})}`:'',z=map.getZoom();let h='';
  if(!['non','pen','ava'].includes(m)&&!C.live)h=C.liveOff?'<span>L’état de la neige ne se charge pas.</span>':'<span>Chargement de la neige du jour…</span>';
  else if(m==='ski')h=`<b>${d}</b>`+QC.map(c=>sw(c[1],c[2])).join('')+sw('#8d8f94','Pas assez de neige')+'<span><i style="background:repeating-linear-gradient(135deg,#d70000 0 2px,#fff 2px 5px)"></i>Risque au-dessus de 1</span>';
- else if(m==='typ')h=`<b>${d}</b>`+FAM.map(f=>sw(f[0],f[1])).join('');else if(m==='ris')h=`<b>Risque résiduel, ${C.live?day(C.live.days[0],{day:'numeric',month:'long'}):''}</b>`+RK.map(r=>sw(r[0],r[1])).join('');else if(m==='hau')h=`<b>${d}</b>`+HT.map(r=>sw(r[0],r[1])).join('');
+ else if(m==='typ')h=`<b>${d}</b>`+FAM.map(f=>sw(f[0],f[1])).join('');else if(m==='ris')h=`<b>Risque résiduel, ${C.live?day(C.jourD(),{day:'numeric',month:'long'}):''}</b>`+RK.map(r=>sw(r[0],r[1])).join('');else if(m==='hau')h=`<b>${d}</b>`+HT.map(r=>sw(r[0],r[1])).join('');
  else if(m==='ava')h='<b>Terrain avalancheux</b>'+AVA.map(a=>sw(a[0],a[1])).reverse().join('')+'<span>Calcul sur le relief et la forêt seuls : il ne dit rien de la neige du jour.</span>';
  else if(m==='pen')h='<b>Raideur</b>'+C.SC.map(s=>sw(s[1],s[2])).join('')+'<span>Repérage à 10 m, plus fin près des descentes</span>';
  if(C.desOn?.()==='ski')h+='<b>Randonnées, par but</b>'+[['#15803d','Très bon'],['#3b9ee6','Bon'],['#c8b68c','Moyen'],['#966e50','Médiocre'],['#c8371e','Déconseillé']].map(v=>sw(v[0],v[1],';border-radius:50%;width:16px')).join('');if(C.desOn?.()==='raide')h+='<b>Pente raide</b>'+[['#3f7cc0','4.1'],['#7a3b8f','4.2 et 4.3'],['#b23a2a','5.1 et plus']].map(v=>sw(v[0],v[1],';border-radius:50%;width:16px')).join('');if(set.iti)h+='<b>Tracés, comme sur la carte swisstopo</b>'+(z<C.zMin?'<span>Zoome davantage pour les voir.</span>':z<11?'<span>Zoome davantage pour distinguer les types.</span>':'')+TR.map((t,i)=>[t,i]).sort((a,b)=>[0,2,1][a[1]]-[0,2,1][b[1]]).map(([t,i])=>`<span><svg width="44" height="10" aria-hidden="true"><path d="M3 5H41" style="stroke:#fff8e7;stroke-width:8"/><path d="M3 5H41" style="stroke:#2b2420;stroke-width:${i===1?4:3};stroke-linecap:${i===2?'butt':'round'}${t[1]?';stroke-dasharray:'+t[1]:''}"/></svg>${t[0]}</span>`).join('')+'<span><svg width="44" height="18" aria-hidden="true"><path d="M3 9H41" style="stroke:#fff8e7;stroke-width:8"/><path d="M3 9H41" style="stroke:#2b2420;stroke-width:3;stroke-dasharray:9 5"/><path d="M30 9 17 2V16z" style="fill:#2b2420;stroke:#fff8e7;stroke-width:1.500"/></svg>Flèche : tracé de montée ou de descente</span>';
- if(set.som||set.cab)h+='<b>Touche-les pour ouvrir</b>'+(z<C.zMin?'<span>Zoome davantage pour les voir.</span>':'')+(set.som?`<span><i class="lg km">${PIC}</i>Sommet et ses topos</span><span><i class="lg km kl">${COL}</i>Col et ses topos</span>`:'')+(set.cab?`<span><i class="lg kh">${CAB}</i>Cabane et ses infos</span>`:'');$('mleg').innerHTML=h;
+ if(set.som||set.cab)h+='<b>Touche-les pour ouvrir</b>'+(z<C.zMin?'<span>Zoome davantage pour les voir.</span>':'')+(set.som?`<span><i class="lg km">${PIC}</i>Sommet et ses topos</span><span><i class="lg km kl">${COL}</i>Col et ses topos</span>`:'')+(set.cab?`<span><i class="lg kh">${CAB}</i>Cabane et ses infos</span>`:'');$('mleg').innerHTML=(C.avantLeg?.()||'')+h;
 }
 function apply(){
  const gris=set.base==='gris';(gris?topoL:grisL).remove();(gris?grisL:topoL).addTo(map);box.classList.toggle('teinte',set.col!=='non');const s=['ski','typ','ris','hau'].includes(set.col)&&C.live;if(s){snowL.addTo(map);snowL.redraw()}else snowL.remove();for(const[k,l]of[['pen',raiL],['ava',avaL]])set.col===k?l.addTo(map):l.remove();slopes();legend();
 }
+Object.assign(C,{RK,QC,FAM,fond:()=>L.tileLayer(WMTS('farbe','{z}','{x}','{y}'),{detectRetina:true,maxNativeZoom:18,maxZoom:18})});
 C.go=(p,z=13)=>{map.setView(p,Math.max(map.getZoom(),z),{animate:false})};
 // Neige dominante dans un rayon de m mètres (part de la surface), pour ne pas juger un sommet sur sa seule crête
 C.around=async(p,m=500)=>{const at=await raster(),q=map.project(p,11),k=Math.round(m/(40075017*Math.cos(p.lat*Math.PI/180)/(2**11*256))),N={};let n=0;for(let y=-k;y<=k;y++)for(let x=-k;x<=k;x++){if(x*x+y*y>k*k)continue;const d=dec(at(q.x+x,q.y+y));if(d){N[d.t]=(N[d.t]||0)+1;n++}}const[t,c]=Object.entries(N).sort((a,b)=>b[1]-a[1])[0]||[];return t?{t,part:c/n}:null};

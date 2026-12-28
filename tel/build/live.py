@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Données du jour de la version téléphone (tel/). usage, à la racine du dépôt, après build_snow.py : python3 tel/build/live.py sortie/ [--sans-cams]
-Écrit live.json (neige, danger, stations, sorties), ski_0..3.webp (carte de skiabilité), retours.json, hist.json (météo mesurée depuis 7 jours), cams.json et cams_N.jpg.
+Écrit live.json (neige, danger, stations, sorties), ski_0..3.webp et ski_J_0..3.webp (carte de skiabilité de chaque jour), retours.json, hist.json (météo mesurée depuis 7 jours), cams.json et cams_N.jpg.
 1) meteo.py : prévisions locales MétéoSuisse  2) retours.py : sorties Camptocamp et Skitour  3) historique.py : stations SLF  4) webcams Roundshot  5) live.js : moteur de Mounty (skicondis.html)."""
 import json,os,sys,shutil,subprocess,io,tempfile,datetime as dt,math
 from concurrent.futures import ThreadPoolExecutor
@@ -48,8 +48,11 @@ def main():
     if his.wait():print('météo mesurée des 7 derniers jours indisponible')
     if met.wait():sys.exit('échec de meteo.py')
     subprocess.run(['node',os.path.join(ICI,'live.js'),W,DATA,OUT],check=True,timeout=900)
-    d=json.load(open(W+'/live0.json'));s=d['ski'];a=np.fromfile(W+'/ski.bin',np.uint8).reshape(s['h'],s['w'],2);a=np.dstack([a,a[...,:1]*0]);H,L=a.shape[0]//2,a.shape[1]//2
-    for q in range(4):Image.fromarray(a[q//2*H:(q//2+1)*H,q%2*L:(q%2+1)*L]).save(f'{OUT}/ski_{q}.webp','webp',lossless=True,method=4)
+    d=json.load(open(W+'/live0.json'));s=d['ski']
+    def trame(j): # premier jour : ski_0 à ski_3 ; jours suivants : ski_J_0 à ski_J_3, chargés par la page si on choisit ce jour
+        a=np.fromfile(f'{W}/ski_{j}.bin',np.uint8).reshape(s['h'],s['w'],2);a=np.dstack([a,a[...,:1]*0]);H,L=a.shape[0]//2,a.shape[1]//2
+        for q in range(4):Image.fromarray(a[q//2*H:(q//2+1)*H,q%2*L:(q%2+1)*L]).save(f"{OUT}/ski_{f'{j}_' if j else ''}{q}.webp",'webp',lossless=True,method=4)
+    with ThreadPoolExecutor(4) as ex:list(ex.map(trame,range(len(d['jours']))))
     h=open(page,encoding='utf-8').read();sn,_=json.JSONDecoder().raw_decode(h[h.index('const SNOW = ')+13:]);ok=lambda la,lo:min(km((la,lo),x['p']) for x in A)<25
     d['st']=[{k:x[k] for k in('code','name','lat','lon','z','type','date','hs','hn24','hn72','ta','wMax','gMax','wFrom','wNow','wTransportH') if x.get(k) is not None} for x in sn['stations'] if ok(x['lat'],x['lon'])]
     # sans les retours personnels de Max (décision du 28/12/2026)
