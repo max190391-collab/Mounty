@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Mounty</title>
+<meta name="description" content="Conditions de ski de randonnée et de pente raide en Suisse : neige, risque d’avalanche, itinéraires, horaire. Aide à la préparation, pas un outil officiel.">
+<link rel="icon" href="badge.svg"><meta name="theme-color" content="#1f3a5f">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="app.css"></head><body>
+<div id="app">
+<div id="mapbox"><div id="map" role="application" aria-label="Carte de la neige et des courses"></div></div>
+<div id="tl"><button class="mb" id="bfind" type="button" aria-label="Chercher un lieu ou une course"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button><button class="mb sos" id="bsos" type="button">SOS</button><button class="mb" id="bgps" type="button" aria-label="Ma position" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.500"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
+<div id="tr"><button class="mb" id="blay" type="button" aria-label="Couches"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" stroke-linejoin="round"/></svg><i id="nlay"></i></button></div>
+<div id="br"><button id="bdan" type="button" hidden></button><button class="mb" id="bin" type="button" aria-label="Zoomer">+</button><button class="mb" id="bout" type="button" aria-label="Dézoomer">−</button></div>
+<button id="pill" type="button" aria-expanded="false" aria-controls="mleg"><span id="pt"></span><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button><div id="mleg" hidden></div><button id="hint" type="button" hidden></button>
+<section id="sheet" hidden aria-live="polite"><button id="grab" type="button" aria-label="Agrandir ou réduire le volet"></button><button class="x" id="sx" type="button" aria-label="Fermer">×</button><div id="sb"></div></section>
+<section class="page" id="p-ou" hidden><header><h1>Où aller</h1></header><div class="pb" id="oub"></div></section>
+<section class="page" id="p-sortie" hidden><header><h1>Ma sortie</h1></header><div class="pb" id="sob"></div></section>
+<section class="page" id="p-cond" hidden><header><h1>Conditions</h1></header><div class="pb" id="cob"></div></section>
+<section class="page" id="p-fiche" hidden><header><button class="back" type="button" data-back>Retour</button></header><div class="pb" id="fib"></div></section>
+<section class="page" id="p-couches" hidden><header><h1>Couches</h1><button class="x" type="button" data-back aria-label="Fermer">×</button></header><div class="pb">
+<h2>Vues</h2><p class="mu">Une vue règle d’un coup la couleur et les repères. Tu peux ensuite ajuster plus bas. En gris : sans effet dans la zone affichée.</p><div class="pre" id="pre"></div>
+<div id="mpan">
+<fieldset><legend>Couleur de la carte</legend><p class="mu">Une seule à la fois.</p>
+<label class="ly" data-ly="ski"><span>Qualité de la neige<small>De médiocre à excellente, hachurée si le risque dépasse ta limite</small><i class="bar" data-bar="ski" aria-hidden="true"></i><small class="st" hidden></small></span><input type="radio" name="col" value="ski"></label>
+<label class="ly" data-ly="typ"><span>Type de neige<small>Poudreuse, printemps, ventée, croûtée, humide</small><i class="bar" data-bar="typ" aria-hidden="true"></i><small class="st" hidden></small></span><input type="radio" name="col" value="typ"></label>
+<label class="ly" data-ly="ris"><span>Risque d’avalanche<small>Selon le danger, la pente et le versant</small><i class="bar" data-bar="ris" aria-hidden="true"></i><small class="st" hidden></small></span><input type="radio" name="col" value="ris"></label>
+<label class="ly" data-ly="hau"><span>Hauteur de neige<small>De moins de 40 cm à plus de 150 cm</small><i class="bar" data-bar="hau" aria-hidden="true"></i><small class="st" hidden></small></span><input type="radio" name="col" value="hau"></label>
+<label class="ly" data-ly="pen"><span>Raideur des pentes<small>De 30° à plus de 50°</small><i class="bar" data-bar="pen" aria-hidden="true"></i><small class="st" hidden></small></span><input type="radio" name="col" value="pen"></label>
+<label class="ly" data-ly="non"><span>Aucune<small>La carte swisstopo dans ses couleurs</small><small class="st" hidden></small></span><input type="radio" name="col" value="non"></label></fieldset>
+<fieldset><legend>Courses</legend>
+<label class="ly" data-ly="iti"><span>Itinéraires de randonnée<small>Tracés de swisstopo et du Club alpin</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="iti"></label>
+<label class="ly" data-ly="cdes"><span>Pente raide, dès 4.1<small>Un point par descente, selon tes filtres de « Où aller »</small><small class="st" hidden></small></span><input class="sw" type="checkbox" id="cdes"></label>
+<label class="ly" data-ly="som"><span>Sommets et cols<small>Avec la liste de leurs topos</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="som"></label>
+<label class="ly" data-ly="cab"><span>Cabanes et refuges<small>Places, téléphone et liens</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="cab"></label></fieldset>
+<fieldset><legend>Repères</legend>
+<label class="ly" data-ly="dan"><span>Danger par région<small>Bulletin du SLF</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="dan"></label>
+<label class="ly" data-ly="sor"><span>Sorties et profils récents<small>Retours de terrain et coupes de neige</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="sor"></label>
+<label class="ly" data-ly="sta"><span>Stations neige et vent<small>Mesures du SLF</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="sta"></label>
+<label class="ly" data-ly="cam"><span>Webcams<small>Dernière image et lien</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="cam"></label></fieldset>
+<fieldset><legend>Fond</legend>
+<label class="ly"><span>Carte swisstopo</span><input type="radio" name="base" value="topo"></label>
+<label class="ly"><span>Carte swisstopo en gris</span><input type="radio" name="base" value="gris"></label></fieldset></div>
+<h2>Réglages</h2>
+<label class="rg"><span>Rythme de montée <b id="v-pace"></b></span><input type="range" id="pace" min="300" max="800" step="50"></label><p class="mu">Utilisé pour l’horaire. Il se règle aussi dans chaque fiche.</p>
+<label class="ly" for="gros"><span>Grands boutons, pour les gants</span><input class="sw" type="checkbox" id="gros"></label>
+<p class="mu">Risque calculé pour deux personnes espacées, avec une limite de 1 (Munter).</p>
+<h2>Sources</h2><p class="mu">Carte et relief swisstopo ; itinéraires et hébergements d’hiver swisstopo et Club alpin suisse ; danger, stations et profils SLF ; météo MétéoSuisse ; webcams Roundshot ; topos, traces et sorties <a href="https://www.camptocamp.org">Camptocamp</a> (CC BY-SA et CC BY-NC-ND) et <a href="https://skitour.fr">Skitour</a> (CC BY-SA). Neige et risque calculés par Mounty.</p><p class="mu">Aide à la préparation, pas un outil officiel. Lis toujours le bulletin complet du SLF et observe sur le terrain. <a href="../methode.html">Méthode de calcul</a></p><p class="mu" id="maj"></p>
+</div></section>
+<nav id="tabs" aria-label="Pages">
+<a href="#carte"><svg viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" stroke-linejoin="round"/></svg>Carte</a>
+<a href="#ou"><svg viewBox="0 0 24 24"><path d="m2 20 7-13 4 7 2-3 7 9z" stroke-linejoin="round"/></svg>Où aller</a>
+<a href="#sortie"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Ma sortie</a>
+<a href="#cond"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/></svg>Conditions</a></nav>
+<div id="toast" role="status" hidden></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="engine.js"></script><script src="carte.js"></script><script src="app.js"></script></body></html>
