@@ -12,6 +12,7 @@ const LV=['','#ccff66','#ffff00','#ff9900','#ff0000','#9e0000'],PB={new_snow:'ne
 const SN={excellent:'excellente',good:'bonne',average:'moyenne',poor:'mauvaise',awful:'très mauvaise'},KD=['du nord','du nord-est','de l’est','du sud-est','du sud','du sud-ouest','de l’ouest','du nord-ouest'];
 const lvl=v=>v.l?v.l+(v.s>0?'+':v.s<0?'−':''):'inconnu',fam=t=>FAM.find(f=>f[2].includes(t));
 const day=(s,o={weekday:'long',day:'numeric',month:'long'})=>new Date(s.length>10?s:s+'T12:00:00Z').toLocaleDateString('fr-CH',{...o,timeZone:'Europe/Zurich'}),clock=s=>new Date(s).toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Zurich'}).replace(':',' h ');
+const WMTS=(c,z,x,y)=>`https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-${c}/default/current/3857/${z}/${x}/${y}.jpeg`;
 const C={live:null,cams:[],TN,PB,SN,KD,lvl,fam,qual,day,clock,Q};
 const set=C.set={base:'topo',col:'ski',cam:false,sor:false,sta:false,dan:false,iti:true,som:true,cab:true};try{Object.assign(set,JSON.parse(localStorage.getItem('mounty-tel-carte')||'{}'))}catch(e){}
 const keep=()=>{try{localStorage.setItem('mounty-tel-carte',JSON.stringify(set))}catch(e){}};
@@ -62,6 +63,9 @@ const at=C.camPic=c=>`<span class="cam" role="img" aria-label="Webcam ${esc(c.n)
 const pop=(m,f)=>m.on('click',()=>C.sheet(f())); // maquette téléphone : tout s'ouvre dans le volet du bas
 C.camCap=(c,d)=>`<b>${esc(c.n)}</b><br>${c.z} m${d?', '+d:''},  image du ${esc(day(c.t.slice(0,10),{day:'numeric',month:'long'}))} à ${esc(c.t.slice(11,16).replace(':',' h '))}<br><a href="${esc(c.u)}">Voir en direct chez Roundshot</a>`;
 C.staTxt=s=>[s.hs!=null&&`${s.hs} cm de neige`,s.hn24!=null&&`${s.hn24} cm en 24 h`,s.hn72!=null&&`${s.hn72} cm en 3 jours`,s.ta!=null&&`${nf(s.ta)} °C`,s.wMax!=null&&`vent moyen jusqu’à ${s.wMax} km/h${s.wFrom!=null?', venu '+KD[Math.round(s.wFrom/45)%8]:''}`,s.gMax!=null&&`rafales ${s.gMax} km/h`].filter(Boolean).join(', ');
+ // Tuiles du fond choisi à moins de r km de p ; au-delà du dernier niveau, sw.js agrandit la tuile parente
+ C.tuiles=(p,r)=>{const c=C.set.base==='gris'?'grau':'farbe',U=[],dx=r/111.3/Math.cos(p[0]*Math.PI/180),dy=r/111.3,X=(l,z)=>Math.floor((l+180)/360*2**z),Y=(l,z)=>Math.floor((1-Math.asinh(Math.tan(l*Math.PI/180))/Math.PI)/2*2**z);
+  for(let z=9;z<=16;z++)for(let x=X(p[1]-dx,z);x<=X(p[1]+dx,z);x++)for(let y=Y(p[0]+dy,z);y<=Y(p[0]-dy,z);y++)U.push(WMTS(c,z,x,y));return U};
 C.outTxt=o=>[o.cond&&`conditions ${({excellent:'excellentes',good:'bonnes',average:'moyennes',poor:'mauvaises',awful:'très mauvaises'})[o.cond]||o.cond}`,o.snowQ&&`neige ${SN[o.snowQ]||o.snowQ}`,o.upSnow&&`skis aux pieds dès ${o.upSnow} m`].filter(Boolean).join(', ')||'pas de note de neige';
 C.outLink=o=>o.id?`<a href="${o.src==='skitour'?'https://skitour.fr/sorties/':'https://www.camptocamp.org/outings/'}${encodeURIComponent(o.id)}">Lire la sortie</a>`:'';C.proLink=p=>`<a href="https://snow-maps-sds.slf.ch/public/sds/profile/v2/${encodeURIComponent(p[0])}/fr/pdf">Ouvrir le profil</a>`;
 C.stab=s=>({STRONG:'stabilité plutôt bonne',MEDIUM:'stabilité moyenne',WEAK:'stabilité faible'})[s]||'stabilité non notée';
@@ -146,7 +150,7 @@ C.routes=()=>(IT??=fetch('../routes.json').then(r=>r.json()));
 C.start=async o=>{
  map=o.map;A=o.A;box=$('mapbox');Object.assign(C,{lv95:o.lv95,patch:o.patch,scol:o.scol,SC:o.SC,top:o.top});
  for(const[n,z,e]of[['relief',210,1],['topo',220,1],['snow',300,.62],['pen',310,.62],['reg',350,.8]]){const p=map.createPane(n);p.style.zIndex=z;p.style.opacity=e;p.style.pointerEvents='none';if(n==='snow'||n==='pen')p.classList.add('mul')}
- C.rr=L.canvas({pane:'reg'});{const p=map.createPane('net');p.style.zIndex=360;p.style.pointerEvents='none';netR=L.canvas({pane:'net'})}[topoL,grisL]=['farbe','grau'].map(c=>L.tileLayer(`https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-${c}/default/current/3857/{z}/{x}/{y}.jpeg`,{pane:'topo',detectRetina:true,maxNativeZoom:18,maxZoom:18}));snowL=new Snow({pane:'snow',keepBuffer:1});raiL=new Rai({pane:'pen',keepBuffer:1});for(const k of['iti','dan','but','sta','sor','cam'])G[k]=L.layerGroup().addTo(map);
+ C.rr=L.canvas({pane:'reg'});{const p=map.createPane('net');p.style.zIndex=360;p.style.pointerEvents='none';netR=L.canvas({pane:'net'})}[topoL,grisL]=['farbe','grau'].map(c=>L.tileLayer(WMTS(c,'{z}','{x}','{y}'),{pane:'topo',detectRetina:true,maxNativeZoom:18,maxZoom:18}));snowL=new Snow({pane:'snow',keepBuffer:1});raiL=new Rai({pane:'pen',keepBuffer:1});for(const k of['iti','dan','but','sta','sor','cam'])G[k]=L.layerGroup().addTo(map);
  const P=$('mpan');for(const i of P.querySelectorAll('input')){if(i.type==='radio')i.checked=set[i.name]===i.value;else i.checked=set[i.name];i.onchange=()=>{set[i.name]=i.type==='radio'?i.value:i.checked;keep();if(i.name==='base'||i.name==='col')apply();else{points();legend()}C.onSet?.()}}
  const far=()=>box.classList.toggle('far',map.getZoom()<9.75);far();map.on('zoomend',()=>{far();legend()});map.on('moveend',()=>{slopes();iti();buts();if(set.dan)points()});map.on('click',async e=>{const h=await C.netAt(e.latlng);h?C.onRoute(h):point(e)});
  new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
