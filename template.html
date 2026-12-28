@@ -1796,7 +1796,7 @@ function sectorInfo(lat, lon, z, asp) {
    return {am: seg(7, 12), pm: seg(12, 17), pStart: first(o => o.p >= .5), wStart: first(o => o.w * kz >= 40)}; })() : null, region: f ? f.properties.regions.map(x => x.name).join(', ') : '', north: lat > 46.45};
 }
 async function setPeriod(p) { $('period').value = p; S.period = p; if (S.wx.length) { await loadWeather(); } }
-window.__sk = {scoreRoute: r => scoreRoute(r), loadRoutes: () => loadRoutes(), routeGlacierFrac: id => routeGlacierFrac(id), setGlaciers: d => setGlaciers(d), glacierFrac: p => glacierFrac(p), setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, spread, ST, shadeAt, shadeMask, sunHours, shadeTile, sktNear, findRegion, hsFlat};
+window.__sk = {listRoutes: () => (ROUTES || []).filter(r => r.url && r.tgt && !/Keine Routeninfo/i.test(r.name)).map(r => r.id), scoreRoute: r => scoreRoute(r), loadRoutes: () => loadRoutes(), routeGlacierFrac: id => routeGlacierFrac(id), setGlaciers: d => setGlaciers(d), glacierFrac: p => glacierFrac(p), setRoutes: d => setRoutes(d), routeStats: ids => routeStats(ids), routesNear: (a, b, k) => routesNear(a, b, k), setFieldDays: n => { S.fieldDays = n; _c2cC.clear(); }, map, S, showTab, runBest, setDay, sectorInfo, setPeriod, evaluate, spread, ST, shadeAt, shadeMask, sunHours, shadeTile, sktNear, findRegion, hsFlat};
 document.querySelector('.tabs').addEventListener('click', ev => { const b = ev.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 
 // ================= Data loading =================
