@@ -42,8 +42,20 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: python3 prep_avalanches.py
+      - uses: actions/cache@v4
+        with:
+          path: tel/build/retours_cache.json
+          key: retours-${{ github.run_id }}
+          restore-keys: retours-
+      - name: Données du jour de la version téléphone (tel/)
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          pip install --quiet numpy pillow
+          npm install --no-save --silent playwright-core
+          python3 tel/build/live.py _tel_live
       - name: Préparer le site
-        run: mkdir -p _site && cp skicondis.html _site/carte.html && cp skicondis.html _site/gpx.html && cp skicondis.html _site/conditions.html && cp site/* _site/ && cp routes.json glaciers.json _site/ && cp -r brand _site/ && cp brand/favicon.ico _site/ && (cp summary.json _site/ || true) && (cp avalanches_hist.json _site/ || true)
+        run: mkdir -p _site && cp skicondis.html _site/carte.html && cp skicondis.html _site/gpx.html && cp skicondis.html _site/conditions.html && cp site/* _site/ && cp routes.json glaciers.json _site/ && cp -r brand _site/ && cp brand/favicon.ico _site/ && (cp summary.json _site/ || true) && (cp avalanches_hist.json _site/ || true) && cp -r tel/site _site/tel && (cp -r _tel_live _site/tel/live || true)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Données du jour de la version téléphone (tel/). usage, à la racine du dépôt, après build_snow.py : python3 tel/build/live.py sortie/ [--sans-cams]
+Écrit live.json (neige, danger, stations, sorties), ski_0..3.webp (carte de skiabilité), retours.json, cams.json et cams_N.jpg.
+1) meteo.py : prévisions locales MétéoSuisse  2) retours.py : sorties Camptocamp et Skitour  3) webcams Roundshot  4) live.js : moteur de Mounty (skicondis.html)."""
+import json,os,sys,shutil,subprocess,io,tempfile,datetime as dt,math
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+from PIL import Image
+ICI=os.path.dirname(os.path.abspath(__file__));RAC=os.path.join(ICI,'..','..');DATA=os.path.join(ICI,'..','site','data.json')
+OUT=os.path.abspath(sys.argv[1]);W=tempfile.mkdtemp();os.makedirs(OUT,exist_ok=True)
+A=[x for x in json.load(open(DATA)) if x['k']=='r'];km=lambda a,b:math.hypot((a[0]-b[0])*111.2,(a[1]-b[1])*76.4)
+def cams():
+    sys.path.insert(0,RAC);import fetch_webcams as F
+    C,meta=F.load_cams();now=dt.datetime.now(dt.timezone.utc).astimezone(__import__('zoneinfo').ZoneInfo('Europe/Zurich')).replace(tzinfo=None);L=[]
+    for i,c in C.items():
+        g,x=c.get('cam',{}),meta.get(i);la,lo,z=g.get('latitude'),g.get('longitude'),g.get('altitude') or 0
+        if not x or la is None or z<1000 or x.get('status')!='working':continue
+        try:t=dt.datetime.strptime(x['date'],'%d.%m.%Y %H:%M')
+        except Exception:continue
+        if (now-t).total_seconds()>4*3600:continue
+        d=min(km((la,lo),a['p']) for a in A)
+        if d<14:L.append(dict(i=i,n=x['name'],p=[round(la,5),round(lo,5)],z=round(z),u=x['link'],t=t.strftime('%Y-%m-%dT%H:%M'),d=d))
+    best={} # une par case d'environ 7 km, la plus haute
+    for c in L:
+        k=(int(c['p'][0]/.065),int(c['p'][1]/.09))
+        if k not in best or c['z']>best[k]['z']:best[k]=c
+    def f(c):
+        try:
+            _,u=F.get(f"{F.BACKEND}/cams/{c['i']}/thumbnail",binary=True);d,_=F.get(u.replace('_thumbnail','_quarter'),binary=True);im=Image.open(io.BytesIO(d)).convert('RGB')
+            if np.asarray(im.resize((32,16))).mean()<35:return None # nuit
+            w,h=im.size;r=max(960/w,400/h);im=im.resize((math.ceil(w*r),math.ceil(h*r)));a,b=(im.width-960)//2,(im.height-400)//2;return c,im.crop((a,b,a+960,b+400))
+        except Exception as e:print('webcam',c['i'],e);return None
+    with ThreadPoolExecutor(8) as ex:G=[x for x in ex.map(f,sorted(best.values(),key=lambda c:c['p'][1])) if x]
+    if len(G)<10:print('trop peu de webcams de jour, images précédentes gardées');return
+    N=16
+    for s in range(0,len(G),N):
+        S=Image.new('RGB',(1920,3200))
+        for j,(c,im) in enumerate(G[s:s+N]):S.paste(im,(j%2*960,j//2*400));c['s']=[s//N,j];del c['d']
+        S.save(f'{OUT}/cams_{s//N}.jpg',quality=62)
+    json.dump([c for c,_ in G],open(OUT+'/cams.json','w'),ensure_ascii=False,separators=(',',':'));print(len(L),'webcams proches,',len(G),'images,',math.ceil(len(G)/N),'planches')
+def main():
+    page=os.path.join(RAC,'skicondis.html');shutil.copy(page,W);lance=lambda f,*a:subprocess.Popen([sys.executable,os.path.join(ICI,f),*a])
+    met,ret=lance('meteo.py',W),lance('retours.py',page,OUT+'/retours.json')
+    if '--sans-cams' not in sys.argv:
+        try:cams()
+        except Exception as e:print('webcams indisponibles :',e)
+    if ret.wait():print('retours de terrain indisponibles')
+    if met.wait():sys.exit('échec de meteo.py')
+    subprocess.run(['node',os.path.join(ICI,'live.js'),W,DATA,OUT],check=True,timeout=900)
+    d=json.load(open(W+'/live0.json'));s=d['ski'];a=np.fromfile(W+'/ski.bin',np.uint8).reshape(s['h'],s['w'],2);a=np.dstack([a,a[...,:1]*0]);H,L=a.shape[0]//2,a.shape[1]//2
+    for q in range(4):Image.fromarray(a[q//2*H:(q//2+1)*H,q%2*L:(q%2+1)*L]).save(f'{OUT}/ski_{q}.webp','webp',lossless=True,method=4)
+    h=open(page,encoding='utf-8').read();sn,_=json.JSONDecoder().raw_decode(h[h.index('const SNOW = ')+13:]);ok=lambda la,lo:min(km((la,lo),x['p']) for x in A)<25
+    d['st']=[{k:x[k] for k in('code','name','lat','lon','z','type','date','hs','hn24','hn72','ta','wMax','gMax','wFrom','wNow','wTransportH') if x.get(k) is not None} for x in sn['stations'] if ok(x['lat'],x['lon'])]
+    # sans les retours personnels de Max (décision du 28/12/2026)
+    d['c2c']=[{k:v for k,v in x.items() if v not in(None,[],'')} for x in sn['c2c'] if x.get('src')!='perso' and ok(x['lat'],x['lon'])];d['prof']=[x for x in sn.get('profiles',[]) if ok(x[1],x[2])]
+    d['at']=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ');json.dump(d,open(OUT+'/live.json','w'),ensure_ascii=False,separators=(',',':'))
+    print({k:len(d[k]) for k in('r','reg','st','c2c','prof')},[(f,os.path.getsize(OUT+'/'+f)//1000) for f in sorted(os.listdir(OUT))])
+if __name__=='__main__':main()
