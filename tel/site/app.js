@@ -197,7 +197,9 @@ function here(ll,note='',R=[]){ // toutes les courses sous le doigt
  const q=map.latLngToContainerPoint(ll),pres=(L,p,f)=>L.map(x=>[q.distanceTo(map.latLngToContainerPoint(p(x))),x]).filter(v=>v[0]<26).sort((a,b)=>a[0]-b[0]).slice(0,8).map(v=>f(v[1])),N=ui.pts==='raide'?pres(A.filter(pass),posX,rowR):ui.pts==='ski'&&!note&&!R.length?pres(pool().filter(passS),posQ,q=>rowS(q)):[];
  const n=N.length+R.length;sheet(`<h2>${n?`${n} course${n>1?'s':''} ici`:'Tracé sans topo'}</h2>`+note+R.join('')+N.join(''));L.circleMarker(ll,{radius:16,color:'#d11f7a',weight:4,fill:false,interactive:false}).addTo(hot);if(!note||R.length||N.length)lift(ll);
 }
-const lift=ll=>{const h=map.getSize().y,y=map.latLngToContainerPoint(ll).y;if(y>h*.42)map.panBy([0,y-h*.3])};
+// place prise par le volet : en bas sur un téléphone debout, à droite sur un écran large ou tourné (même condition dans app.css)
+const large=matchMedia('(min-width:700px),(orientation:landscape) and (max-height:560px)'),marges=()=>large.matches?{paddingTopLeft:[70,20],paddingBottomRight:[$('sheet').offsetWidth+70,20]}:{paddingTopLeft:[70,30],paddingBottomRight:[70,map.getSize().y*.45]};
+const lift=ll=>{const s=map.getSize(),p=map.latLngToContainerPoint(ll);if(large.matches){const w=s.x-$('sheet').offsetWidth;if(p.x>w-50)map.panBy([p.x-w/2,0])}else if(p.y>s.y*.42)map.panBy([0,p.y-s.y*.3])};
 const line=r=>r[6].map(g=>[...Array(g.length/2)].map((_,i)=>[g[i*2],g[i*2+1]])),trait=r=>L.polyline(line(r),{color:'#d11f7a',weight:9,opacity:.5,interactive:false}).addTo(hot);
 const rowI=r=>{const q=pool().find(y=>y.id===r[0]),p=PASS[r[0]];return q?rowS(q):`<div class="it"><b>${esc(r[2]||'?')}</b><strong>${esc(r[3]||r[1])}${r[4]?', '+r[4]+' m':''}</strong><small>${esc(r[1])}${p?'<br>'+pas(p):''}<br><a href="${esc(r[5])}">Topo du Club alpin</a></small></div>`};
 const lk=k=>k<1?r10(k*1000)+' m':nf(k)+' km',pas=p=>[p[0]&&lk(p[0])+' avec prudence accrue',p[1]&&lk(p[1])+' à pied'].filter(Boolean).join(', ');
@@ -246,8 +248,8 @@ document.addEventListener('click',e=>{
  if('back' in d)return history.length>1?history.back():go('carte');
  if(t.id==='more'){shown+=12;return results()}
  if(t.id==='liste'){ui.lieu='carte';shown=12;save();return go('ou')}
- if(t.id==='surcarte'){const P=trouve().filter(v=>dedans(v[1],v[0])).map(v=>v[1]);montre(ui.act);go('carte');return void setTimeout(()=>{map.invalidateSize();if(ui.lieu!=='carte'&&P.length)map.fitBounds(L.latLngBounds(P),{paddingTopLeft:[70,20],paddingBottomRight:[70,map.getSize().y*.42],maxZoom:13,animate:false});dots();filt()},60)}
- if(t.id==='see'){const x=cur.x,q=cur.q,p=x?x.s?.p||x.p:null;if(x&&ui.pts!=='raide')montre('raide');go('carte');setTimeout(()=>{map.invalidateSize();if(x)map.setView(p,14,{animate:false});else map.fitBounds([[q.bb[0],q.bb[1]],[q.bb[2],q.bb[3]]],{paddingTopLeft:[70,30],paddingBottomRight:[70,$('app').clientHeight*.5],animate:false});dots();if(x)here(L.latLng(p));else if(IT[q.id]){if(!K.set.iti||K.set.col==='pen'){K.set.iti=true;if(K.set.col==='pen')K.set.col='ski';K.redraw();chrome()}sheet('<h2>La course sur la carte</h2>'+rowS(q));trait(IT[q.id])}},60)}
+ if(t.id==='surcarte'){const P=trouve().filter(v=>dedans(v[1],v[0])).map(v=>v[1]);montre(ui.act);go('carte');return void setTimeout(()=>{map.invalidateSize();filt();if(ui.lieu!=='carte'&&P.length)map.fitBounds(L.latLngBounds(P),{...marges(),maxZoom:13,animate:false});dots()},60)}
+ if(t.id==='see'){const x=cur.x,q=cur.q,p=x?x.s?.p||x.p:null;if(x&&ui.pts!=='raide')montre('raide');go('carte');setTimeout(()=>{map.invalidateSize();if(!x)sheet('<h2>La course sur la carte</h2>'+rowS(q));if(x)map.setView(p,14,{animate:false});else map.fitBounds([[q.bb[0],q.bb[1]],[q.bb[2],q.bb[3]]],{...marges(),animate:false});dots();if(x)here(L.latLng(p));else if(IT[q.id]){if(!K.set.iti||K.set.col==='pen'){K.set.iti=true;if(K.set.col==='pen')K.set.col='ski';K.redraw();chrome()}sheet('<h2>La course sur la carte</h2>'+rowS(q));trait(IT[q.id])}},60)}
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&(e.target.dataset?.ori||e.target.dataset?.m)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}if(e.key==='Escape')sheet()});
 document.addEventListener('input',e=>{
