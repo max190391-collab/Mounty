@@ -30,7 +30,7 @@ function judge(c, off) {
   if (drop.length) return { drop };
   // qualité : le meilleur moment de la journée
   const qa = Q[am.type] ?? 1, qp = Q[pm.type] ?? 1;
-  let q = Math.max(qa, qp), timing = '';
+  let q = Math.max(qa, qp), timing = '', horaire = ''; // horaire : conseil dû à la météo seule, valable quel que soit le versant
   if (qa >= qp + .5) timing = pm.type === 'wet' ? 'Tôt : la neige devient lourde l\'après-midi, être redescendu vers 13 h.' : 'Plutôt le matin.';
   else if (qp >= qa + .5 && ['spring_am', 'sun_crust'].includes(am.type) && pm.type === 'spring') timing = 'Pas trop tôt : la croûte de regel ramollit en fin de matinée (10 h 30 à 11 h).';
   if (!timing) q = qa; // sans horaire particulier, on juge la neige du matin
@@ -74,12 +74,12 @@ function judge(c, off) {
   const e = am.evo;
   if (e) {
     const fr = x => String(x).replace('.', ',');
-    if (e.pm.p >= 2 && e.am.p < 1) { score -= .3; timing = `Le matin seulement : ${e.pm.rain ? 'pluie' : 'neige'} dès ${e.pStart ?? 12} h environ (${fr(e.pm.p)} mm l'après-midi).`; }
-    else if (e.am.p >= 2 && e.pm.p < 1) { timing = timing || `Plutôt l'après-midi : précipitations le matin (${fr(e.am.p)} mm), puis accalmie.`; }
+    if (e.pm.p >= 2 && e.am.p < 1) { score -= .3; timing = `Le matin seulement : ${e.pm.rain ? 'pluie' : 'neige'} dès ${e.pStart ?? 12} h environ (${fr(e.pm.p)} mm l'après-midi).`; horaire = timing; }
+    else if (e.am.p >= 2 && e.pm.p < 1) { timing = timing || `Plutôt l'après-midi : précipitations le matin (${fr(e.am.p)} mm), puis accalmie.`; horaire = `Plutôt l'après-midi : précipitations le matin (${fr(e.am.p)} mm), puis accalmie.`; }
     if (e.pm.w >= 30 && e.pm.w >= e.am.w + 15) { score -= .3; warn.push(`le vent forcit l'après-midi (${e.am.w} puis ${e.pm.w} km/h${e.wStart ? `, dès ${e.wStart} h` : ''}) : transport de neige, nouvelles plaques`); }
     if (e.pm.f - e.am.f >= 400) { score -= .3; warn.push(`réchauffement dans la journée (0 °C de ${e.am.f} à ${e.pm.f} m) : neige qui s'alourdit, être hors des pentes raides ensoleillées tôt`); }
     if (e.pm.rain && !e.am.rain) warn.push('la pluie remonte jusqu\'à cette altitude l\'après-midi');
-    if (e.am.c >= 85 && e.pm.c < 60) timing = timing || 'Partir plus tard : éclaircies l\'après-midi, visibilité mauvaise le matin.';
+    if (e.am.c >= 85 && e.pm.c < 60) { const t = 'Partir plus tard : éclaircies l\'après-midi, visibilité mauvaise le matin.'; timing = timing || t; horaire = horaire || t; }
     // après une nuit de chutes, les éclaircies prévues arrivent souvent 2 à 3 h plus tard (retour du Rauflihorn, 20/12)
     if (am.fresh >= 8 && e.am.c >= 60 && e.pm.c < 60) warn.push('éclaircie annoncée après une nuit de chutes : compter 2 à 3 h de retard, visibilité réduite en fin de matinée');
     if (e.am.c < 60 && e.pm.c >= 85) warn.push('le ciel se couvre l\'après-midi : visibilité en baisse');
@@ -90,7 +90,7 @@ function judge(c, off) {
   if (am.fresh >= 10) why.push(`${am.fresh} cm frais en 72 h`);
   why.push(`danger ${am.lvl}${am.sub === 'plus' ? '+' : am.sub === 'minus' ? '−' : ''}, RR ${am.rr.toFixed(2).replace('.', ',')} à 30°${am.rr35 <= 1 ? ', 35° encore acceptable' : ''}`);
   const cam = am.obs?.note && !off ? `${am.obs.name} : ${am.obs.note}` : '';
-  return { score, why, warn, timing, cam };
+  return { score, why, warn, timing, cam, horaire };
 }
 
 (async () => {
@@ -112,7 +112,7 @@ function judge(c, off) {
   else console.error('glaciers.json absent : glaciers non pris en compte');
   await p.evaluate(() => window.__sk.setFieldDays(7)); // l'analyse lit 7 jours, chaque retour pondéré par son âge
   await p.evaluate(() => { const o = document.getElementById('overviewLayer'); window.__sk.map.eachLayer(l => { if (l.createTile && l.options.minZoom === 8) window.__sk.map.removeLayer(l); }); });
-  const days = [];
+  const days = [], toutes = await p.evaluate(() => window.__sk.listRoutes()), cours = { days: [], sect: [], c: {} }; // courses.json : toutes les courses du portail CAS, pour la version téléphone
   const maxOff = await p.evaluate(() => window.__sk.S.maxOff ?? 1);
   for (let off = 0; off <= maxOff; off++) {
     await p.evaluate(o => window.__sk.setPeriod('am').then(() => window.__sk.setDay(o)), off);
@@ -132,7 +132,7 @@ function judge(c, off) {
     const pmI = await info(L);
     await p.evaluate(() => window.__sk.setPeriod('am'));
     const drops = {}, ok = [];
-    L.forEach((c, k) => { c.am = amI[k]; c.pm = pmI[k]; const j = judge(c, off); if (j.drop) j.drop.forEach(d => drops[d] = (drops[d] || 0) + 1); else ok.push({ ...c, ...j }); });
+    L.forEach((c, k) => { c.am = amI[k]; c.pm = pmI[k]; const j = judge(c, off); c.avis = j.drop ? { drop: j.drop } : { score: j.score, warn: j.warn.filter(w => !/^Ton retour|^danger /.test(w)), horaire: j.horaire }; if (j.drop) j.drop.forEach(d => drops[d] = (drops[d] || 0) + 1); else ok.push({ ...c, ...j }); });
     ok.sort((a, b) => b.score - a.score);
     // glaciers et part de bonne neige sur les itinéraires complets (retour de Max, 21/12) : on affine les 40 premiers
     const early = [10, 11, 0].includes(new Date(Date.now() + off * 864e5).getMonth());
@@ -191,9 +191,24 @@ function judge(c, off) {
       for (const gap of [20, 10]) for (const r of cand) { if (routes.length >= 3) break; if (routes.includes(r) || routes.some(x => km(x.ctr, r.ctr) < gap)) continue; routes.push(r); }
       console.error(`jour +${off} itinéraires : ${st.length} notés, ${cand.length} retenus ; ${routes.map(r => r.name + ' (' + r.total.toFixed(2) + (r.expo > 0 ? ', expo ' + Math.round(r.expo * 1000) + ' m' : '') + ')').join(' | ')}`);
     }
+    if (rf) {
+      const t0 = Date.now(), T = (await p.evaluate(l => Promise.all([...Array(12)].map((_, i) => window.__sk.routeStats(l.filter((_, j) => j % 12 === i)))), toutes)).flat() /* 12 à la fois : les tuiles de relief s'attendent moins */, num = new Map(), S = [];
+      for (const r of T) {
+        if (!r.km || r.km < 2) continue;
+        // météo et engagement : secteur le plus proche en distance et en altitude (100 m comptent comme 1 km)
+        const ctr = { lat: (r.bb[0] + r.bb[2]) / 2, lon: (r.bb[1] + r.bb[3]) / 2 }; let sd = null, m = 20;
+        for (const c of L) { if (Math.abs(c.lat - ctr.lat) > .2) continue; const d = km(c, ctr) + Math.abs(c.z - (r.zMax - 300)) / 100; if (d < m) { m = d; sd = c; } }
+        const av = sd?.avis; let k = -1; if (sd) { k = num.get(sd); if (k === undefined) { num.set(sd, k = S.length); S.push(av.drop ? { d: av.drop } : { w: av.warn, h: av.horaire }); } }
+        const total = r.score + .6 * (av?.score ?? 1) - 1.5 * r.rrMax - 1.5 * Math.max(0, (r.expoMax || 0) - 1) - Math.min(1.5, (r.expo || 0) * 3) - (r.rrMax > 1 || r.good < .3 || (r.expoMax || 0) > 2 ? 3 : 0) - (av?.drop ? 5 : 0);
+        (cours.c[r.id] ??= [Math.round(r.dplus), Math.round(r.zMax)])[2 + off] = [Math.round(r.good * 100), Math.round(r.mid * 100), +r.rrMax.toFixed(2), +(r.expoMax || 0).toFixed(1), k, Math.round(total * 100)];
+      }
+      cours.sect.push(S);
+      console.error(`jour +${off} : ${T.length} courses notées pour la version téléphone en ${Math.round((Date.now() - t0) / 1000)} s`);
+    }
     const meta = await p.evaluate(() => ({ day: window.__sk.S.day.toISOString(), valid: window.__sk.S.valid?.endTime || null }));
     const lbl = new Date(meta.day).toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Zurich' });
     const tot = L.length, dl = Object.entries(drops).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([d, n]) => `${d} (${Math.round(n / tot * 100)} %)`);
+    cours.days.push(meta.day.slice(0, 10));
     days.push({ date: meta.day.slice(0, 10), label: lbl,
       note: off > 1 ? 'Tendance : météo et neige prévues par MeteoSuisse, mais le danger d\'avalanche de ce jour-là n\'est pas encore connu (celui du bulletin en cours est repris). Sert à repérer un secteur, pas à décider.' : off ? 'Projection : météo et neige prévues, danger du bulletin en cours relevé si de fortes chutes sont attendues. À revoir après le bulletin de 17 h.' : `Bulletin valable jusqu'au ${new Date(meta.valid).toLocaleString('fr-CH', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' })}.`,
       elsewhere: dl.length ? `Sur ${tot} secteurs examinés, écartés surtout pour : ${dl.join(', ')}.` : '',
@@ -208,6 +223,7 @@ function judge(c, off) {
   try {
     const lite = { ...summary, days: days.map(d => ({ ...d, picks: d.picks.map(({ pts, ...o }) => o), pool: (d.pool || []).slice(0, 60) })) };
     fs.writeFileSync(path.join(path.dirname(file), 'summary.json'), JSON.stringify(lite));
+    if (Object.keys(cours.c).length) fs.writeFileSync(path.join(path.dirname(file), 'courses.json'), JSON.stringify(cours));
   } catch (e) { console.error('summary.json : ' + e.message); }
   const html = fs.readFileSync(file, 'utf8');
   if (!html.includes('/*SUMMARY*/null')) throw new Error('emplacement du résumé absent');

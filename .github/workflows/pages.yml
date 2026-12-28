@@ -55,7 +55,7 @@ jobs:
           npm install --no-save --silent playwright-core
           python3 tel/build/live.py _tel_live
       - name: Préparer le site
-        run: mkdir -p _site && cp skicondis.html _site/carte.html && cp skicondis.html _site/gpx.html && cp skicondis.html _site/conditions.html && cp site/* _site/ && cp routes.json glaciers.json _site/ && cp -r brand _site/ && cp brand/favicon.ico _site/ && (cp summary.json _site/ || true) && (cp avalanches_hist.json _site/ || true) && cp -r tel/site _site/tel && (cp -r _tel_live _site/tel/live || true)
+        run: mkdir -p _site && cp skicondis.html _site/carte.html && cp skicondis.html _site/gpx.html && cp skicondis.html _site/conditions.html && cp site/* _site/ && cp routes.json glaciers.json _site/ && cp -r brand _site/ && cp brand/favicon.ico _site/ && (cp summary.json _site/ || true) && (cp courses.json _site/ || true) && (cp avalanches_hist.json _site/ || true) && cp -r tel/site _site/tel && (cp -r _tel_live _site/tel/live || true)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

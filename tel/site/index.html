@@ -9,7 +9,7 @@
 <div id="app">
 <div id="mapbox"><div id="map" role="application" aria-label="Carte de la neige et des courses"></div></div>
 <div id="tl"><button class="mb" id="bfind" type="button" aria-label="Chercher un lieu ou une course"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button><button class="mb sos" id="bsos" type="button">SOS</button><button class="mb" id="bgps" type="button" aria-label="Ma position" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.500"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
-<div id="tr"><button class="mb" id="blay" type="button" aria-label="Couches"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" stroke-linejoin="round"/></svg><i id="nlay"></i></button></div>
+<div id="tr"><button class="mb" id="blay" type="button" aria-label="Couches"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" stroke-linejoin="round"/></svg><i id="nlay"></i></button><button class="mb" id="bfil" type="button" aria-label="Filtrer les courses sur la carte" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div>
 <div id="br"><button id="bdan" type="button" hidden></button><button class="mb" id="bin" type="button" aria-label="Zoomer">+</button><button class="mb" id="bout" type="button" aria-label="Dézoomer">−</button></div>
 <button id="pill" type="button" aria-expanded="false" aria-controls="mleg"><span id="pt"></span><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button><div id="mleg" hidden></div><button id="hint" type="button" hidden></button>
 <section id="sheet" hidden aria-live="polite"><button id="grab" type="button" aria-label="Agrandir ou réduire le volet"></button><button class="x" id="sx" type="button" aria-label="Fermer">×</button><div id="sb"></div></section>
@@ -29,7 +29,8 @@
 <label class="ly" data-ly="non"><span>Aucune<small>La carte swisstopo dans ses couleurs</small><small class="st" hidden></small></span><input type="radio" name="col" value="non"></label></fieldset>
 <fieldset><legend>Courses</legend>
 <label class="ly" data-ly="iti"><span>Itinéraires de randonnée<small>Tracés de swisstopo et du Club alpin</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="iti"></label>
-<label class="ly" data-ly="cdes"><span>Pente raide, dès 4.1<small>Un point par descente, selon tes filtres de « Où aller »</small><small class="st" hidden></small></span><input class="sw" type="checkbox" id="cdes"></label>
+<label class="ly" data-ly="cran"><span>Randonnées à ski notées<small>Un point par but, selon tes filtres</small><small class="st" hidden></small></span><input class="sw" type="checkbox" id="cran"></label>
+<label class="ly" data-ly="cdes"><span>Pente raide, dès 4.1<small>Un point par descente, selon tes filtres. Remplace les randonnées notées</small><small class="st" hidden></small></span><input class="sw" type="checkbox" id="cdes"></label>
 <label class="ly" data-ly="som"><span>Sommets et cols<small>Avec la liste de leurs topos</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="som"></label>
 <label class="ly" data-ly="cab"><span>Cabanes et refuges<small>Places, téléphone et liens</small><small class="st" hidden></small></span><input class="sw" type="checkbox" name="cab"></label></fieldset>
 <fieldset><legend>Repères</legend>
