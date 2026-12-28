@@ -32,18 +32,25 @@ function verdict(x,k=ui.day){ // même règle que l'outil pente raide
 const snow=v=>v?`<span class="sn" style="--c:${K.fam(v.t)[0]}">${esc(K.TN[v.t])}</span>`:'Neige non calculée';
 const demi=q=>q.good+(q.mid||0)/2; // une neige moyenne (soufflée, regel) compte pour moitié
 const part=q=>`${q.good} % de bonne neige${q.mid>=10?`, ${q.mid} % de moyenne`:''}`;
-const good=q=>q.ko?['Déconseillé','#c8371e']:q.rrMax>1||q.expoMax>2?['Risque trop élevé','#c8371e']:demi(q)>=70&&q.good>=50?['Très bon','#15803d']:demi(q)>=50?['Bon','#3b9ee6']:demi(q)>=30?['Moyen','#c8b68c']:['Médiocre','#966e50'];
+// Deux questions à part : comment est la neige là où il y en a, et où elle commence. La note vient de la neige, puis baisse si on ne skie qu'une partie de la montée.
+const NC={powder:'poudreuse',powder_wind:'poudreuse ventée',cold_old:'neige froide',spring:'neige de printemps',spring_am:'regel dur',wind_slab:'neige soufflée',wind_affected:'neige ventée',wind_crust:'neige ventée dure',sun_crust:'croûte regelée',wet:'neige lourde',rain_crust:'croûte de pluie',old:'neige ancienne'};
+const haut=q=>Math.max(q.zMax,q.talt||0),aski=q=>q.zs==null?0:haut(q)-q.zs,apied=q=>q.dplus-aski(q),r50=v=>Math.round(v/50)*50;
+const nature=q=>q.nat==null?part(q):q.zs==null?'pas assez de neige':q.nat.split(' ').map(t=>NC[t]||t).join(' et ').replace('poudreuse et poudreuse ventée','poudreuse, ventée par endroits').replace('poudreuse ventée et poudreuse','poudreuse, ventée par endroits');
+const depuis=q=>q.nat==null||q.zs==null?'':apied(q)<50?'Neige dès le départ':`Neige dès ${r50(q.zs)} m environ : ${r50(apied(q))} m à pied, ${r50(aski(q))} m à ski`;
+const NOTES=[['Très bon','#15803d'],['Bon','#3b9ee6'],['Moyen','#c8b68c'],['Médiocre','#966e50']];
+const palier=q=>{const v=q.nat==null?q:{good:q.gs,mid:q.ms},d=demi(v),n=d>=70&&v.good>=50?0:d>=50?1:d>=30?2:3,p=q.dplus?aski(q)/q.dplus:1;return q.nat==null?n:q.zs==null||aski(q)<300?3:Math.max(n,p<.5?2:p<.75?1:0)};
+const good=q=>q.ko?['Déconseillé','#c8371e']:q.rrMax>1||q.expoMax>2?['Risque trop élevé','#c8371e']:NOTES[palier(q)];
 const ou1=(p,m)=>[...new Set([K.regAt(...p)?.n,MA.m[m]?.[0]].filter(Boolean))].map(esc).join(', ');
 const row=(id,t,h,s,x='')=>`<button type="button" class="it" data-o="${id}"><b>${t}</b><strong>${esc(h)}</strong><i aria-hidden="true">›</i><small>${s}${x?'<br>'+x:''}</small></button>`;
 const rowR=x=>{const v=LI(x),d=verdict(x);return row('r'+x.i,RT[x.r],name(x),`${x.e?'E'+x.e+' · ':''}+${r10(climb(x).u)} m · ${esc(ori(x))}<br>${ou1(x.p,MA.r[x.i])}`,(v?snow(v)+'<br>':'')+(d.no?`<span class="no">${d.t}</span>`:d.t))};
-const rowS=(q,t)=>{const g=good(q);return row('s'+q.id,esc(q.diff||'?'),t||q.tgt+(q.talt?', '+q.talt+' m':''),`+${r10(q.dplus)} m · risque ${nf(q.rrMax,2)}${q.hut?' · depuis une cabane':''}<br>${q.p?ou1(q.p,q.m):esc(q.region||'')}`,`<span class="sn" style="--c:${g[1]}">${g[0]}${q.ko?' : '+esc(q.ko[0]):', '+part(q)}</span>`)};
+const rowS=(q,t)=>{const g=good(q);return row('s'+q.id,esc(q.diff||'?'),t||q.tgt+(q.talt?', '+q.talt+' m':''),`+${r10(q.dplus)} m · risque ${nf(q.rrMax,2)}${q.hut?' · depuis une cabane':''}<br>${q.p?ou1(q.p,q.m):esc(q.region||'')}`,`<span class="sn" style="--c:${g[1]}">${g[0]}${q.ko?' : '+esc(q.ko[0]):', '+nature(q)}</span>${depuis(q)?`<br>${depuis(q)}`:''}`)};
 // Courses du Club alpin du jour choisi, les meilleures d'abord. courses.json les note toutes ; sans lui, les 60 premières du résumé.
 const POOL={},HUTTE=/h(ü|ue)tte|cabane|capanna|rifugio|biwak|bivacco|bivouac|refuge/i;
 function pool(){
  const d=S?.days[ui.day];if(!d)return[];const k=CO?CO.days.indexOf(d.date):-1;if(k<0)return d.pool;if(POOL[k])return POOL[k];const L=[],P=new Map(d.pool.map(q=>[q.id,q]));
  for(const id in CO.c){const r=IT[id],c=CO.c[id],v=c[2+k];if(!r||!v)continue;const e=CO.sect[k][v[4]],o=P.get(+id),g=r[6][0];r.b4??=r[6].flat().reduce((b,x,i)=>{const j=i%2;b[j]=Math.min(b[j],x);b[j+2]=Math.max(b[j+2],x);return b},[99,99,-99,-99]);
-  L.push({id:+id,name:r[1],diff:r[2],tgt:r[3],talt:r[4],url:r[5],bb:r.b4,p:g.slice(-2),m:MA.c[id],dplus:c[0],zMax:c[1],good:v[0],mid:v[1],rrMax:v[2],expoMax:v[3],total:v[5],ko:e?.d,warn:e?.w||[],timing:e?.h||o?.timing||'',hut:HUTTE.test(r[1])})}
- return POOL[k]=L.sort((a,b)=>b.total-a.total);
+  L.push({id:+id,name:r[1],diff:r[2],tgt:r[3],talt:r[4],url:r[5],bb:r.b4,p:g.slice(-2),m:MA.c[id],dplus:c[0],zMax:c[1],good:v[0],mid:v[1],rrMax:v[2],expoMax:v[3],total:v[5],gs:v[6],ms:v[7],zs:v[8],nat:v[9],ko:e?.d,warn:e?.w||[],timing:e?.h||o?.timing||'',hut:HUTTE.test(r[1])})}
+ return POOL[k]=L.map(q=>[noteS(q),q]).sort((a,b)=>a[0]-b[0]||b[1].total-a[1].total).map(v=>v[1]);
 }
 const seg=(n,L,v)=>`<div class="seg" role="group">${L.map(([k,t])=>`<button type="button" data-${n}="${k}" aria-pressed="${String(k)===String(v)}">${t}</button>`).join('')}</div>`;
 const dayseg=()=>{const L=days();if(ui.day>=L.length)ui.day=0;return seg('day',L.map((d,i)=>[i,up(dj(d,{weekday:'short',day:'numeric'}))]),ui.day)};
@@ -85,7 +92,7 @@ function results(){
  el.innerHTML=(n?`<div class="tete"><p><b>${n} ${mot}</b>, triées par note<br>${ui.lieu==null?'Suisse et abords':esc(up(lieux()))}</p><button class="b" type="button" id="surcarte">Voir sur la carte</button></div>`:`<p>${T.length&&ui.lieu!=null?`Rien ici avec ces filtres, mais ${T.length} ailleurs.</p><p><button class="b" style="width:100%" type="button" data-lieu="">Chercher partout</button>`:'Rien avec ces filtres. Élargis la montée'+(raide?', la cotation, l’exposition ou les versants.':' ou la difficulté.')}</p>`)+L.slice(0,shown).map(raide?rowR:q=>rowS(q)).join('')+(n>shown?'<p><button class="b" style="width:100%" type="button" id="more">En voir plus</button></p>':'');
 }
 function ou(){
- $('oub').innerHTML=seg('act',[['ski','Randonnée'],['raide','Pente raide']],ui.act)+dayseg()+filters()+`<h2>Où ?</h2>${seg('lieu',[['','Partout'],['carte','Zone de la carte']],ui.lieu??'')}<div id="mm"></div><p class="mu leg">${GQ.map(g=>`<span><i style="background:${g[1]}"></i>${g[0]}</span>`).join('')}${ui.act==='raide'?'<span><i style="background:#8d95a0"></i>Non calculé</span>':''}</p><p class="mu">Touche un massif. Chiffre : nombre de courses. Couleur : ses trois meilleures.</p><div id="res"></div>`;results();
+ $('oub').innerHTML=seg('act',[['ski','Randonnée'],['raide','Pente raide']],ui.act)+dayseg()+filters()+`<h2>Où ?</h2>${seg('lieu',[['','Partout'],['carte','Zone de la carte']],ui.lieu??'')}<div id="mm"></div><p class="mu leg">${GQ.map(g=>`<span><i style="background:${g[1]}"></i>${g[0]}</span>`).join('')}${ui.act==='raide'?'<span><i style="background:#8d95a0"></i>Non calculé</span>':''}</p><p class="mu">Touche un massif. Chiffre : nombre de courses. Couleur : ses trois meilleures.${ui.act==='raide'?'':' La note juge la neige là où il y en a, puis baisse si une bonne part de la montée se fait à pied.'}</p><div id="res"></div>`;results();
 }
 // Les mêmes filtres, au-dessus de la carte : les points changent pendant le réglage
 function filt(){
@@ -151,9 +158,9 @@ function fiche(){
   <h2>L’horaire</h2>${P?slider(ui.dep??P.dep):''}<div id="hor">${horR()}</div>
   ${b.length?`<h2>La neige du haut en bas</h2><ul class="ps">${b.map((q,i)=>`<li><b style="font-size:16px">${q[0]} m</b><span>${snow({t:TY[q[1]]})}</span></li>`).join('')}</ul>${v.v?.[0]?`<p class="mu">Vent récent : ${v.v[0]} km/h, ${esc(v.v[2])}. ${v.d?`0 °C vers ${v.d.fz} m, rafales ${v.d.gust} km/h.`:''}</p>`:''}`:''}
   ${v?.p?.length?`<h2>Ce que vise le bulletin</h2><p>${up(v.p.map(y=>K.PB[y]||y).join(', '))}, sur ce versant et à cette altitude. Région ${esc(v.g)}.</p>`:''}${retours(p,x)}${near(p)}`;}
- else{const q=cur.q,g=good(q),L=S.days.map((d,i)=>[i,up(dj(d.date,{weekday:'short',day:'numeric'})),d.pool.some(y=>y.id===q.id)]).filter(v=>v[2]),p=[(q.bb[0]+q.bb[2])/2,(q.bb[1]+q.bb[3])/2];cur.q=pool().find(y=>y.id===q.id)||q;cur.date=S.days[ui.day].date;
+ else{const q=cur.q=pool().find(y=>y.id===cur.q.id)||cur.q,g=good(q),L=S.days.map((d,i)=>[i,up(dj(d.date,{weekday:'short',day:'numeric'})),CO?.days.includes(d.date)?CO.c[q.id]?.[2+CO.days.indexOf(d.date)]:d.pool.some(y=>y.id===q.id)]).filter(v=>v[2]),p=[(q.bb[0]+q.bb[2])/2,(q.bb[1]+q.bb[3])/2];cur.date=S.days[ui.day].date;
   el.innerHTML=`<h1>${esc(q.tgt)}</h1><p>${esc(q.name)}</p><div class="ch"><span>${esc(q.diff||'?')}</span><span>${q.p?ou1(q.p,q.m):esc(q.region||'')}</span></div>${seg('day',L,ui.day)}
-  <div class="vd ${q.ko||q.rrMax>1||q.expoMax>2?'no':q.rrMax<=.5?'go':'mid'}"><b>${g[0]} : ${q.ko?esc(q.ko.join(', ')):part(q)}</b>${q.ko?part(q)+'. ':''}Risque ${nf(q.rrMax,2)} au plus sur le tracé, pour une limite de 1.${q.expoMax>1?' Une pente au-dessus du tracé peut partir : ne traîne pas dessous.':''}</div>
+  <div class="vd ${q.ko||q.rrMax>1||q.expoMax>2?'no':q.rrMax<=.5?'go':'mid'}"><b>${g[0]} : ${q.ko?esc(q.ko.join(', ')):nature(q)}</b>${q.ko?up(nature(q))+'. ':''}${q.nat==null||q.zs==null?'':`${depuis(q)}. ${q.gs} % de bonne neige${q.ms>=10?` et ${q.ms} % de moyenne`:''} sur la partie enneigée. `}Risque ${nf(q.rrMax,2)} au plus sur le tracé, pour une limite de 1.${q.expoMax>1?' Une pente au-dessus du tracé peut partir : ne traîne pas dessous.':''}</div>
   <div class="big3"><div><b>+${r10(q.dplus)} m</b>montée</div><div><b>${q.talt||q.zMax} m</b>sommet</div><div><b>${len(q)?nf(len(q))+' km':'?'}</b>de tracé</div></div>${acts('s'+q.id,q.url,'Topo CAS')}${PASS[q.id]?`<p><b>Sur le tracé :</b> ${pas(PASS[q.id])}, d’après swisstopo.</p>`:''}
   ${avaH(q.id)}<h2>L’horaire</h2>${slider(ui.dep??8.5)}<div id="hor">${horS()}</div>${q.warn?.length?`<h2>Attention</h2>${q.warn.map(w=>`<p>${esc(up(String(w)))}.</p>`).join('')}`:''}${q.timing?`<p>${esc(up(q.timing))}.</p>`:''}${retours(p)}${near(p)}`;}
 }

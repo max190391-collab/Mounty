@@ -200,7 +200,7 @@ function judge(c, off) {
         for (const c of L) { if (Math.abs(c.lat - ctr.lat) > .2) continue; const d = km(c, ctr) + Math.abs(c.z - (r.zMax - 300)) / 100; if (d < m) { m = d; sd = c; } }
         const av = sd?.avis; let k = -1; if (sd) { k = num.get(sd); if (k === undefined) { num.set(sd, k = S.length); S.push(av.drop ? { d: av.drop } : { w: av.warn, h: av.horaire }); } }
         const total = r.score + .6 * (av?.score ?? 1) - 1.5 * r.rrMax - 1.5 * Math.max(0, (r.expoMax || 0) - 1) - Math.min(1.5, (r.expo || 0) * 3) - (r.rrMax > 1 || r.good < .3 || (r.expoMax || 0) > 2 ? 3 : 0) - (av?.drop ? 5 : 0);
-        (cours.c[r.id] ??= [Math.round(r.dplus), Math.round(r.zMax)])[2 + off] = [Math.round(r.good * 100), Math.round(r.mid * 100), +r.rrMax.toFixed(2), +(r.expoMax || 0).toFixed(1), k, Math.round(total * 100)];
+        (cours.c[r.id] ??= [Math.round(r.dplus), Math.round(r.zMax)])[2 + off] = [Math.round(r.good * 100), Math.round(r.mid * 100), +r.rrMax.toFixed(2), +(r.expoMax || 0).toFixed(1), k, Math.round(total * 100), Math.round(r.goodS * 100), Math.round(r.midS * 100), r.zSnow, r.natures.join(' ')];
       }
       cours.sect.push(S);
       console.error(`jour +${off} : ${T.length} courses notées pour la version téléphone en ${Math.round((Date.now() - t0) / 1000)} s`);
