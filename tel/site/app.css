@@ -77,3 +77,4 @@ fieldset{border:0;padding:0;margin:0}legend{font:600 19px/1.2 Fredoka,sans-serif
 #hint{right:auto;max-width:300px}.big #hint{display:none}
 .pb>*,.page>header>*{max-width:720px}.pb{padding-left:max(18px,calc((100% - 720px)/2));padding-right:max(18px,calc((100% - 720px)/2))}
 .page>header{min-height:52px}#mm{max-width:560px}}
+.pre button:last-child:nth-child(odd){grid-column:span 2}
