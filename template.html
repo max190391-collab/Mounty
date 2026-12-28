@@ -1095,9 +1095,19 @@ async function terrainAbove(la, lo, z, f) {
  }
  return worst;
 }
+// La neige là où il y en a : qualité sur la partie enneigée, neiges dominantes, et altitude où elle commence
+// (la limite qui range le mieux les passages, enneigés au-dessus, sans neige ou trop mince en dessous)
+function neigeDuTrace(alt, natures, good, mid) {
+ const km = alt.reduce((s, a) => s + (a[2] ? a[1] : 0), 0), L = Object.entries(natures).sort((a, b) => b[1] - a[1]);
+ if (!km) return {snowKm: 0, zSnow: null, goodS: 0, midS: 0, natures: []};
+ alt.sort((a, b) => a[0] - b[0]);
+ let faux = alt.reduce((s, a) => s + (a[2] ? 0 : a[1]), 0), min = faux, zSnow = alt[0][0];
+ alt.forEach((a, i) => { faux += a[2] ? a[1] : -a[1]; if (faux < min - 1e-9) { min = faux; zSnow = alt[i + 1] ? alt[i + 1][0] : a[0]; } });
+ return {snowKm: km, zSnow: Math.round(zSnow), goodS: good / km, midS: mid / km, natures: L.filter((x, i) => !i || (i === 1 && x[1] / km >= .25)).map(x => x[0])};
+}
 async function scoreRoute(r) {
  if (r.key === S.renderKey) return r.segs;
- const segs = [], expoSegs = []; let good = 0, mid = 0, bad = 0, total = 0, rrMax = 0, zMax = 0, worst = null, expo = 0, expoMax = 0, expoAt = null, zMin = 1e9; const prof = [];
+ const segs = [], expoSegs = []; let good = 0, mid = 0, bad = 0, total = 0, rrMax = 0, zMax = 0, worst = null, expo = 0, expoMax = 0, expoAt = null, zMin = 1e9; const prof = [], alt = [], natures = {};
  const cands = S.features.filter(f => !(f.bb[2] < r.bb[1] || f.bb[0] > r.bb[3] || f.bb[3] < r.bb[0] || f.bb[1] > r.bb[2]));
  for (const l of r.lines) {
   let prev = null, cum = 0; const pl = []; prof.push(pl);
@@ -1112,6 +1122,7 @@ async function scoreRoute(r) {
      try {
       const [zz, sl, as] = await demAt(m[0], m[1]);
       const res = evaluate(m[0], m[1], zz, Math.max(sl, 5), as, findRegion(m[1], m[0], cands));
+      { const nu = res.type === 'none' || res.type === 'thin'; alt.push([zz, len, !nu]); if (!nu) natures[res.type] = (natures[res.type] || 0) + len; }
       zMax = Math.max(zMax, zz); zMin = Math.min(zMin, zz); pl.push([cum + len / 2, Math.round(zz), col, 0, null, null, null, Math.round(sl), as, null, null, m[0], m[1]]);
       if (res.type === 'none' || res.type === 'thin') { col = '#8d8f94'; bad += len; }
       else if (res.mu.rr > RR_MAX[S.tol]) { col = '#c8371e'; bad += len; }
@@ -1133,6 +1144,7 @@ async function scoreRoute(r) {
  r.expoSegs = expoSegs; r.prof = prof;
  const topZ = Math.max(zMax, r.talt || 0), main = prof.reduce((m, x) => x.length > m.length ? x : m, []);
  r.stats = {zMin: zMin < 1e9 ? Math.round(zMin) : null, dplus: zMin < 1e9 ? Math.round(topZ - zMin) : null, len: main.length ? +main[main.length - 1][0].toFixed(1) : 0, expo, expoMax, expoAt, good: total ? good / total : 0, mid: total ? mid / total : 0, bad: total ? bad / total : 0, rrMax, zMax: Math.round(zMax), km: total, worst: worst ? ST[worst.type].t : ''};
+ Object.assign(r.stats, neigeDuTrace(alt, natures, good, mid));
  r.score = r.stats.good * 3 + r.stats.mid - r.stats.bad * 2 - Math.max(0, rrMax - RR_MAX[S.tol]) * 2 - Math.min(2, expo * 3);
  r.key = S.renderKey; r.segs = segs; return segs;
 }
