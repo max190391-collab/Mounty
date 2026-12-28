@@ -1,10 +1,10 @@
 // Test de la version téléphone : node tel/test/tel.js [dossier du site, défaut _site]   (après avoir préparé _site comme dans pages.yml)
 // Pixel 7 émulé, position GPS simulée. Tuiles swisstopo remplacées par un aplat : le test ne dépend que du site.
-const {chromium,devices}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS='1';const {chromium,devices}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
 const SITE=path.resolve(process.argv[2]||'_site'),OUT=process.env.CAPTURES,MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml'};
 const lib=f=>fs.readFileSync(path.join(__dirname,'..','build','leaflet',f));let ko=0,n=0;const ok=(c,t)=>{console.log((c?'ok  ':'KO  ')+t);if(!c)ko++};
 const srv=http.createServer((q,r)=>{let f=path.join(SITE,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,b)=>{r.writeHead(e?404:200,{'content-type':MIME[path.extname(f)]||'application/octet-stream'});r.end(b)})}).listen(0);
-(async()=>{const U=`http://localhost:${srv.address().port}/tel/`,b=await chromium.launch(),c=await b.newContext({...devices['Pixel 7'],locale:'fr-CH',geolocation:{latitude:46.36,longitude:7.37,accuracy:12},permissions:['geolocation']}),tuiles=[];
+(async()=>{const U=`http://localhost:${srv.address().port}/tel/`,b=await chromium.launch(),c=await b.newContext({...devices['Pixel 7'],locale:'fr-CH',geolocation:{latitude:46.36,longitude:7.37,accuracy:12},permissions:['geolocation'],serviceWorkers:'block'}),tuiles=[];
 const PIX=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP88OXPfwAJpQPi8nVnGAAAAABJRU5ErkJggg==','base64');
 await c.route(/cdnjs/,r=>{const s=/css$/.test(r.request().url());r.fulfill({body:lib(s?'leaflet.css':'leaflet.js'),contentType:s?'text/css':'text/javascript'})});
 await c.route(/fonts\.g/,r=>r.abort());await c.route(/wmts\.geo\.admin/,r=>{tuiles.push(r.request().url());r.fulfill({body:PIX,contentType:'image/png'})});
@@ -19,6 +19,23 @@ await aller('couches');await p.waitForTimeout(700);await vue('couches');ok(await
 for(const c of['ski','typ','ris','hau','pen']){await p.evaluate(c=>{Carte.set.col=c;Carte.redraw()},c);await p.waitForTimeout(300)}
 await aller('ou');await p.waitForTimeout(500);await vue('où aller');const nb=()=>p.evaluate(()=>parseInt(document.querySelector('#res .mu').textContent)||0);ok(await nb()>0,'randonnées : '+await nb());
 await p.click('[data-act=raide]');await p.waitForTimeout(300);ok(await nb()>0,'pentes raides : '+await nb());await p.locator('#res .it').first().tap();await p.waitForTimeout(500);await vue('fiche');ok(await p.locator('#hor li').count()>=3,'horaire');
+// points clés et âge des retours, sur toutes les descentes
+const Q=await p.evaluate(()=>{const J=u=>{const q=new XMLHttpRequest;q.open('GET',u,false);q.send();return JSON.parse(q.responseText)},D=J('data.json').filter(x=>x.k==='r'),L=J('live/live.json'),H=J('live/retours.json').r,o={n:0,vide:0,mauvais:[],age:[0,0,0,0]};Terrain.hist=J('live/hist.json');
+ for(const x of D){const k=Terrain.points(x,L.r[x.i]?.[0],L.days[0],plan);o.n++;if(k.K.length<4||!k.T.length)o.vide++;if(/undefined|NaN|null/.test(JSON.stringify([k.K,k.T,k.top,k.note])))o.mauvais.push(x.i)}for(const r of H)o.age[Terrain.valid({i:'t'+(r.i||r.k),p:r.p,z:r.z||1800},r.d).s]++;return o});
+ok(Q.n>1500&&!Q.vide&&!Q.mauvais.length,'points clés : '+Q.n+' descentes'+(Q.mauvais.length?', texte cassé '+Q.mauvais.slice(0,5):''));ok(Q.age[0]+Q.age[1]&&Q.age[2],'âge des retours, valable/incertain/dépassé/inconnu : '+Q.age.join('/'));
+const ouvrir=i=>p.evaluate(i=>{const b=document.createElement('button');b.dataset.o='r'+i;document.body.append(b);b.click();b.remove()},i);
+const cas=await p.evaluate(async()=>{const r={},w=t=>new Promise(f=>setTimeout(f,t)),b=document.createElement('button');document.body.append(b);for(const i of Object.keys(Carte.live.r).slice(0,300)){b.dataset.o='r'+i;b.click();await w(4);const t=document.querySelector('#fib .vd b')?.textContent||'';const k=/^Au-dessus/.test(t)?'cond':/^Non/.test(t)?'non':/^Neige ou/.test(t)?'inconnu':'ok';r[k]??=i}b.remove();return r});console.log('    cas du jour :',JSON.stringify(cas));
+for(const[k,i]of Object.entries(cas)){await ouvrir(i);await p.waitForTimeout(300);const n=await p.locator('.pc').count(),h=await p.innerText('#fib');ok(k==='non'?!n:n>=4&&/Signaux d’arrêt/.test(h)&&/Plan B/.test(h)===(k==='cond'),'points clés, cas « '+k+' » : '+n);if(n){await p.locator('.pc summary').first().tap();await p.locator('.pc').first().scrollIntoViewIfNeeded()}await vue('points clés '+k)}
+
 await aller('cond');await vue('conditions');await aller('sortie');await vue('ma sortie');
 const L=JSON.stringify(await(await p.request.get(U+'live/live.json')).json())+JSON.stringify(await(await p.request.get(U+'live/retours.json')).json());ok(!/"perso"|"m":1/.test(L),'aucun retour personnel publié');
-ok(!err.length,'aucune erreur'+(err.length?' : '+err.slice(0,5).join(' | '):''));await b.close();srv.close();process.exit(ko?1:0)})();
+ok(!err.length,'aucune erreur'+(err.length?' : '+err.slice(0,5).join(' | '):''));await c.close();
+// sans réseau : deuxième contexte, avec sw.js
+{const c=await b.newContext({...devices['Pixel 7'],locale:'fr-CH'});let net=true;const cors={'access-control-allow-origin':'*'};
+await c.route(/cdnjs/,r=>{const s=/css$/.test(r.request().url());net?r.fulfill({headers:cors,body:lib(s?'leaflet.css':'leaflet.js'),contentType:s?'text/css':'text/javascript'}):r.abort()});await c.route(/fonts\.g/,r=>r.abort());await c.route(/wmts\.geo\.admin/,r=>net?r.fulfill({headers:cors,body:fs.readFileSync(path.join(SITE,'tel/relief/1.png')),contentType:'image/png'}):r.abort());await c.route(/localhost/,r=>net?r.continue():r.abort());
+const p=await c.newPage(),err=[];p.on('pageerror',e=>err.push(e.message));await p.goto(U);await p.evaluate(()=>navigator.serviceWorker.ready);await p.waitForFunction(()=>navigator.serviceWorker.controller&&window.Carte?.live,null,{timeout:30000});
+await p.evaluate(()=>{const u=JSON.parse(localStorage.getItem('mounty-tel')||'{}');u.keep='r45242';localStorage.setItem('mounty-tel',JSON.stringify(u))});await p.reload();await p.waitForFunction(()=>window.Carte?.live&&window.__m);await p.evaluate(()=>{location.hash='sortie'});await p.tap('#zone');await p.waitForFunction(()=>!document.querySelector('#zone')&&/enregistrée/.test(document.querySelector('#zt')?.textContent),null,{timeout:60000});
+const z=await p.evaluate(async()=>(await(await caches.open('mounty-zone')).keys()).length);ok(z>50&&z<700,'carte de la course enregistrée : '+z+' tuiles');
+net=false;await c.setOffline(true);await p.goto('about:blank');await p.goto(U+'#sortie');await p.waitForFunction(()=>window.Carte?.live&&Carte.som.length&&window.__m,null,{timeout:30000});ok(/enregistrée/.test(await p.innerText('#sob')),'page rouverte sans réseau');
+const t=await p.evaluate(async()=>{const r=[];for(const d of[0,1]){const u=Carte.tuiles([46.05,6.95],1).filter(u=>/\/16\//.test(u))[0],m=u.match(/^(.*\/)(\d+)\/(\d+)\/(\d+)/),v=await fetch(d?`${m[1]}17/${m[3]*2}/${m[4]*2}.jpeg`:`${m[1]}15/${m[3]>>1}/${m[4]>>1}.jpeg`).then(r=>r.ok,()=>false);r.push(v)}return r});ok(z&&t.every(Boolean),'tuiles sans réseau, au niveau enregistré et au-delà : '+t);ok(!err.length,'aucune erreur sans réseau '+err.slice(0,3).join(' | '));await c.close()}
+await b.close();srv.close();process.exit(ko?1:0)})();

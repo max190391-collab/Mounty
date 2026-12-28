@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Données du jour de la version téléphone (tel/). usage, à la racine du dépôt, après build_snow.py : python3 tel/build/live.py sortie/ [--sans-cams]
-Écrit live.json (neige, danger, stations, sorties), ski_0..3.webp (carte de skiabilité), retours.json, cams.json et cams_N.jpg.
-1) meteo.py : prévisions locales MétéoSuisse  2) retours.py : sorties Camptocamp et Skitour  3) webcams Roundshot  4) live.js : moteur de Mounty (skicondis.html)."""
+Écrit live.json (neige, danger, stations, sorties), ski_0..3.webp (carte de skiabilité), retours.json, hist.json (météo mesurée depuis 7 jours), cams.json et cams_N.jpg.
+1) meteo.py : prévisions locales MétéoSuisse  2) retours.py : sorties Camptocamp et Skitour  3) historique.py : stations SLF  4) webcams Roundshot  5) live.js : moteur de Mounty (skicondis.html)."""
 import json,os,sys,shutil,subprocess,io,tempfile,datetime as dt,math
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -40,11 +40,12 @@ def cams():
     json.dump([c for c,_ in G],open(OUT+'/cams.json','w'),ensure_ascii=False,separators=(',',':'));print(len(L),'webcams proches,',len(G),'images,',math.ceil(len(G)/N),'planches')
 def main():
     page=os.path.join(RAC,'skicondis.html');shutil.copy(page,W);lance=lambda f,*a:subprocess.Popen([sys.executable,os.path.join(ICI,f),*a])
-    met,ret=lance('meteo.py',W),lance('retours.py',page,OUT+'/retours.json')
+    met,ret,his=lance('meteo.py',W),lance('retours.py',page,OUT+'/retours.json'),lance('historique.py',OUT+'/hist.json')
     if '--sans-cams' not in sys.argv:
         try:cams()
         except Exception as e:print('webcams indisponibles :',e)
     if ret.wait():print('retours de terrain indisponibles')
+    if his.wait():print('météo mesurée des 7 derniers jours indisponible')
     if met.wait():sys.exit('échec de meteo.py')
     subprocess.run(['node',os.path.join(ICI,'live.js'),W,DATA,OUT],check=True,timeout=900)
     d=json.load(open(W+'/live0.json'));s=d['ski'];a=np.fromfile(W+'/ski.bin',np.uint8).reshape(s['h'],s['w'],2);a=np.dstack([a,a[...,:1]*0]);H,L=a.shape[0]//2,a.shape[1]//2
@@ -53,6 +54,7 @@ def main():
     d['st']=[{k:x[k] for k in('code','name','lat','lon','z','type','date','hs','hn24','hn72','ta','wMax','gMax','wFrom','wNow','wTransportH') if x.get(k) is not None} for x in sn['stations'] if ok(x['lat'],x['lon'])]
     # sans les retours personnels de Max (décision du 28/12/2026)
     d['c2c']=[{k:v for k,v in x.items() if v not in(None,[],'')} for x in sn['c2c'] if x.get('src')!='perso' and ok(x['lat'],x['lon'])];d['prof']=[x for x in sn.get('profiles',[]) if ok(x[1],x[2])]
+    d['cal']=sn.get('calage') and {k:sn['calage'].get(k) for k in('n','reussite','types')} # justesse du calcul : calage.json
     d['at']=dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ');json.dump(d,open(OUT+'/live.json','w'),ensure_ascii=False,separators=(',',':'))
     print({k:len(d[k]) for k in('r','reg','st','c2c','prof')},[(f,os.path.getsize(OUT+'/'+f)//1000) for f in sorted(os.listdir(OUT))])
 if __name__=='__main__':main()

@@ -79,7 +79,7 @@ table.trc{width:100%;border-collapse:collapse;font-size:12px}table.trc td,table.
 .rf input{width:76px}
 .prof{width:100%;height:auto;display:block;margin:6px 0}
 .warn{background:#fff3cd;color:#5c4400;border-radius:8px;padding:6px 10px;font-size:13px;margin:8px 0}
-@media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:auto 62vh auto}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+@media(max-width:900px){nav.site{flex:1 1 100%;flex-wrap:wrap;margin-left:-8px}body{grid-template-columns:1fr;grid-template-rows:auto 62vh auto}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
  body.gpxpage,body.condpage{grid-template-rows:auto auto 60vh}.gpxpage aside,.condpage aside{grid-row:2;border-top:0;border-bottom:1px solid var(--line)}.gpxpage #map,.condpage #map{grid-row:3}}
 /* page GPX (gpx.html) : même moteur que la carte, seul l'onglet GPX est proposé ; sur la carte, pas d'onglet GPX */
 body:not(.condpage) .tabs [data-tab="list"],.condpage .tabs [data-tab="go"],.condpage .tabs [data-tab="best"],.condpage .tabs [data-tab="routes"],.condpage .tabs [data-tab="gpx"],body:not(.gpxpage) .tabs [data-tab="gpx"],.gpxpage .tabs [data-tab="go"],.gpxpage .tabs [data-tab="best"],.gpxpage .tabs [data-tab="routes"],.gpxpage .tabs [data-tab="cond"]{display:none}
@@ -92,7 +92,7 @@ body:not(.condpage) .tabs [data-tab="list"],.condpage .tabs [data-tab="go"],.con
 <body>
 <header>
  <h1><a href="index.html" style="display:contents"><img src="brand/mounty-badge.svg" alt="Accueil Mounty"></a><span class="wm">Moun<b>ty</b></span><small>Trouve la bonne neige, choisis ton risque</small></h1>
- <nav class="site" aria-label="Pages"><a href="index.html">Accueil</a><a href="carte.html" aria-current="page">Carte</a><a href="conditions.html">Conditions</a><a href="gpx.html">GPX</a><a href="aide.html">Aide</a><a href="methode.html">Méthode</a></nav>
+ <nav class="site" aria-label="Pages"><a href="index.html">Accueil</a><a href="carte.html" aria-current="page">Carte</a><a href="tel/">Téléphone</a><a href="conditions.html">Conditions</a><a href="gpx.html">GPX</a><a href="aide.html">Aide</a><a href="methode.html">Méthode</a></nav>
  <div class="ctl">
   <label for="mode">Carte</label>
   <select id="mode"><option value="ski">Où skier (neige × risque)</option><option value="snow">Type de neige</option><option value="risk">Risque avalanche</option><option value="hs">Hauteur de neige</option></select>

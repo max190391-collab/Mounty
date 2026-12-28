@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><title>Mounty</title>
 <meta name="description" content="Conditions de ski de randonnée et de pente raide en Suisse : neige, risque d’avalanche, itinéraires, horaire. Aide à la préparation, pas un outil officiel.">
-<link rel="icon" href="badge.svg"><meta name="theme-color" content="#1f3a5f">
+<link rel="icon" href="badge.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="../brand/icon-180.png"><meta name="theme-color" content="#1f3a5f">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -44,6 +44,7 @@
 <label class="rg"><span>Rythme de montée <b id="v-pace"></b></span><input type="range" id="pace" min="300" max="800" step="50"></label><p class="mu">Utilisé pour l’horaire. Il se règle aussi dans chaque fiche.</p>
 <label class="ly" for="gros"><span>Grands boutons, pour les gants</span><input class="sw" type="checkbox" id="gros"></label>
 <p class="mu">Risque calculé pour deux personnes espacées, avec une limite de 1 (Munter).</p>
+<h2>Autres pages</h2><p><a href="../carte.html">Carte détaillée, pour l’ordinateur</a>, <a href="../gpx.html">analyse d’une trace GPX</a>, <a href="../aide.html">aide</a>, <a href="../methode.html">méthode et limites</a>.</p>
 <h2>Sources</h2><p class="mu">Carte et relief swisstopo ; itinéraires et hébergements d’hiver swisstopo et Club alpin suisse ; danger, stations et profils SLF ; météo MétéoSuisse ; webcams Roundshot ; topos, traces et sorties <a href="https://www.camptocamp.org">Camptocamp</a> (CC BY-SA et CC BY-NC-ND) et <a href="https://skitour.fr">Skitour</a> (CC BY-SA). Neige et risque calculés par Mounty.</p><p class="mu">Aide à la préparation, pas un outil officiel. Lis toujours le bulletin complet du SLF et observe sur le terrain. <a href="../methode.html">Méthode de calcul</a></p><p class="mu" id="maj"></p>
 </div></section>
 <nav id="tabs" aria-label="Pages">
@@ -53,4 +54,4 @@
 <a href="#cond"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/></svg>Conditions</a></nav>
 <div id="toast" role="status" hidden></div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="engine.js"></script><script src="carte.js"></script><script src="app.js"></script></body></html>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script src="engine.js"></script><script src="terrain.js"></script><script src="carte.js"></script><script src="app.js"></script></body></html>
