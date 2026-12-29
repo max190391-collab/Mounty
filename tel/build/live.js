@@ -26,7 +26,7 @@ const TY=['none','powder','cold_old','spring','spring_am','wind_slab','wind_affe
 const srv=http.createServer((q,r)=>{const f=path.join(W,path.basename(q.url.split('?')[0]));fs.existsSync(f)?r.end(/skicondis\.html$/.test(f)?rapide(fs.readFileSync(f,'utf8')):fs.readFileSync(f)):(r.statusCode=404,r.end())}).listen(0);
 // les données sont téléchargées par curl (le navigateur n'a pas toujours le certificat du proxy)
 // essais : 0 pour Open-Meteo, car curl attendrait la fin du quota (parfois des heures) avant de recommencer
-const get=(u,essais=3)=>new Promise(k=>require('child_process').execFile('curl',['-s','--fail','--retry',String(essais),'--retry-max-time','120','--max-time','60',u],{encoding:'buffer',maxBuffer:1e9},(e,o)=>k(e?null:o)));
+const get=(u,essais=6)=>new Promise(k=>require('child_process').execFile('curl',['-s','--fail',...(essais?['--retry',String(essais),'--retry-all-errors','--retry-delay','1']:[]),'--retry-max-time','120','--max-time','60',u],{encoding:'buffer',maxBuffer:1e9},(e,o)=>k(e?null:o)));
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROME||['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].find(f=>fs.existsSync(f))}),p=await b.newPage();p.on('pageerror',e=>console.error('page',e.message));
 await p.route('**/*',async r=>{const u=r.request().url();if(u.startsWith('http://localhost'))return r.continue();if(/cdnjs.*leaflet\.min\.(js|css)/.test(u))return r.fulfill({body:lib(/css/.test(u)?'leaflet.css':'leaflet.js'),contentType:/css/.test(u)?'text/css':'text/javascript'});
 
