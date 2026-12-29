@@ -3,8 +3,12 @@
 const {chromium}=require(require.resolve('playwright-core',{paths:[process.cwd(),__dirname]})),fs=require('fs'),path=require('path'),http=require('http');
 const [W,DATA,OUT]=process.argv.slice(2),{execFileSync}=require('child_process');
 const lib=f=>fs.readFileSync(path.join(__dirname,'leaflet',f));
-const METEO=JSON.parse(fs.readFileSync(path.join(W,'meteo.json')));
-// météo : prévisions locales MétéoSuisse préparées par meteo.py, servies au moteur sous la forme qu'il attend
+const METEO=(()=>{try{return JSON.parse(fs.readFileSync(path.join(W,'meteo.json')))}catch(e){return[]}})();
+// météo : les réponses d'Open-Meteo reçues par summarize.js (openmeteo.json, moins de 3 h), pour que la carte et les notes des courses partent des mêmes prévisions ; à défaut, la même demande refaite.
+// Les prévisions locales de MétéoSuisse ne servent qu'en secours : la somme de leurs heures sous-estime la neige d'une journée (31/12/2026 : 4,5 mm contre 8,7 pour leur propre total du jour).
+const OMF=path.join(__dirname,'..','..','openmeteo.json'),OM=(()=>{try{return Date.now()-fs.statSync(OMF).mtimeMs<108e5?JSON.parse(fs.readFileSync(OMF)):{}}catch(e){return{}}})();let source='ICON-CH1 et CH2';
+const prevu=async u=>{if(OM[u])return OM[u];const d=await get(u);try{if(d&&!JSON.parse(d).error)return d}catch(e){}source='prévisions locales, en secours';return meteo(u)};
+// secours : prévisions locales MétéoSuisse préparées par meteo.py, servies au moteur sous la forme qu'il attend
 const meteo=u=>{const q=new URL(u).searchParams,la=q.get('latitude').split(',').map(Number),lo=q.get('longitude').split(',').map(Number),
  // plusieurs modèles demandés : Open-Meteo ajoute le nom du modèle à chaque variable, le moteur s'y attend
  nom=/,/.test(q.get('models')||'')?x=>({...x,hourly:Object.fromEntries(Object.entries(x.hourly).map(([k,v])=>[k==='time'?k:k+'_meteoswiss_icon_ch2',v]))}):x=>x;return JSON.stringify(la.map((a,i)=>METEO.reduce((m,x)=>{const d=Math.abs(x.p[0]-a)+Math.abs(x.p[1]-lo[i]);return d<m[0]?[d,x.d]:m},[9])[1]).map(nom))};
@@ -28,7 +32,7 @@ const get=u=>new Promise(k=>require('child_process').execFile('curl',['-s','--fa
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROME||['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].find(f=>fs.existsSync(f))}),p=await b.newPage();p.on('pageerror',e=>console.error('page',e.message));
 await p.route('**/*',async r=>{const u=r.request().url();if(u.startsWith('http://localhost'))return r.continue();if(/cdnjs.*leaflet\.min\.(js|css)/.test(u))return r.fulfill({body:lib(/css/.test(u)?'leaflet.css':'leaflet.js'),contentType:/css/.test(u)?'text/css':'text/javascript'});
 
- if(/open-meteo/.test(u))return r.fulfill({body:meteo(u),headers:{'access-control-allow-origin':'*'},contentType:'application/json'});
+ if(/open-meteo/.test(u))return r.fulfill({body:await prevu(u),headers:{'access-control-allow-origin':'*'},contentType:'application/json'});
  if(/aws\.slf\.ch|terrarium/.test(u)){const d=await get(u);return d?r.fulfill({body:d,headers:{'access-control-allow-origin':'*'},contentType:/png/.test(u)?'image/png':'application/json'}):r.abort()}return r.abort()});
 await p.goto(`http://localhost:${srv.address().port}/skicondis.html`);await p.waitForFunction(()=>window.__sk&&__sk.S.wx.length&&__sk.S.features.length&&__sk.S.wind.length,null,{timeout:90000});
 const KL=(()=>{try{return JSON.parse(fs.readFileSync(path.join(__dirname,'couloir.json')))}catch(e){return{}}})(),GE=Object.fromEntries(JSON.parse(fs.readFileSync(DATA)).filter(x=>x.kl).map(x=>[x.i,x.kl.g]));
@@ -49,11 +53,11 @@ const out=await p.evaluate(async([R,KL,GE,TY])=>{const{S,evaluate,findRegion,set
  await setDay(0);
  // archive pour l'apprentissage : type calculé ce jour-là par région, 8 versants, altitudes de 1400 à 3400 m
  o.grille=S.features.map(f=>{const c=(f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates).map(q=>q[0]).sort((a,b)=>b.length-a.length)[0];let x=0,y=0,A=0;for(let i=1;i<c.length;i++){const w=c[i-1][0]*c[i][1]-c[i][0]*c[i-1][1];A+=w;x+=(c[i-1][0]+c[i][0])*w;y+=(c[i-1][1]+c[i][1])*w}x/=3*A;y/=3*A;let t='';for(let z=1400;z<=3400;z+=200)for(let a=0;a<360;a+=45)t+=TY.indexOf(evaluate(y,x,z,35,a,f).type).toString(16);return{n:f.properties.regions[0].name,p:[+y.toFixed(3),+x.toFixed(3)],t}});
- o.ce=!!S.crust?.size;const P=S.features[0].properties;o.pub=P.publicationTime;o.valid=P.validTime;o.model='MétéoSuisse, prévisions locales';
+ o.ce=!!S.crust?.size;const P=S.features[0].properties;o.pub=P.publicationTime;o.valid=P.validTime;
  const LV={low:1,moderate:2,considerable:3,high:4,very_high:5};
  o.reg=S.features.map(f=>{let l=0,s=0;for(const d of f.properties.dangerRatings||[]){const v=LV[d.mainValue]||0;if(v>l){l=v;s=d.customData?.CH?.subdivision==='plus'?1:d.customData?.CH?.subdivision==='minus'?-1:0}}const Q=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;return{n:f.properties.regions[0].name,l,s,g:Q.map(q=>{const r=q[0],k=Math.max(1,Math.floor(r.length/60));return r.filter((_,i)=>i%k===0).flatMap(c=>[+c[1].toFixed(4),+c[0].toFixed(4)])}),pr:(f.properties.avalancheProblems||[]).map(a=>[a.problemType,(a.aspects||[]).join(' '),a.elevation?.lowerBound||null,a.elevation?.upperBound||null])}});
  return o},[R,KL,GE,TY]);
-console.log('jours',out.days,'descentes',Object.keys(out.r).length,out.pub);
+out.model='MétéoSuisse, '+source;console.log(out.model,Object.keys(OM).length,'jours',out.days,'descentes',Object.keys(out.r).length,out.pub);
 // carte : relief z11, un octet par pixel utile ; R = type de neige (0 = rien) + 16 x classe de pente, G = classe de risque + 4 x classe de hauteur
 const Z=11,X0=1061,X1=1084,Y0=715,Y1=733; // 6.6 à 10.6 E, 45.8 à 47.4 N
 fs.mkdirSync(OUT,{recursive:true});out.jours=[];const nj=await p.evaluate(()=>__sk.S.maxOff??1);

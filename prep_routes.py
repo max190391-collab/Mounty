@@ -52,10 +52,11 @@ def dp(pts, tol):
     stack = [(0, len(pts) - 1)]
     while stack:
         a, c = stack.pop(); (x1, y1), (x2, y2) = pts[a], pts[c]
-        dx, dy = x2 - x1, y2 - y1; L = math.hypot(dx, dy) or 1e-9
+        dx, dy = x2 - x1, y2 - y1; L = math.hypot(dx, dy)
         best, bi = 0, -1
         for i in range(a + 1, c):
-            d = abs(dy * (pts[i][0] - x1) - dx * (pts[i][1] - y1)) / L
+            # boucle ou aller-retour fermé : distance au point de départ, sinon tout le morceau disparaît
+            d = abs(dy * (pts[i][0] - x1) - dx * (pts[i][1] - y1)) / L if L > 1 else math.hypot(pts[i][0] - x1, pts[i][1] - y1)
             if d > best: best, bi = d, i
         if best > tol: keep[bi] = True; stack += [(a, bi), (bi, c)]
     return [p for p, k in zip(pts, keep) if k]

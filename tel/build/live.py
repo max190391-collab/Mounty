@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
 """Données du jour de la version téléphone (tel/). usage, à la racine du dépôt, après build_snow.py : python3 tel/build/live.py sortie/ [--sans-cams]
 Écrit live.json (neige, danger, stations, sorties), ski_0..3.webp et ski_J_0..3.webp (carte de skiabilité de chaque jour), retours.json, hist.json (météo mesurée depuis 7 jours), cams.json et cams_N.jpg.
-1) meteo.py : prévisions locales MétéoSuisse  2) retours.py : sorties Camptocamp et Skitour  3) historique.py : stations SLF  4) webcams Roundshot  5) live.js : moteur de Mounty (skicondis.html)."""
-import json,os,sys,shutil,subprocess,io,tempfile,datetime as dt,math
+1) meteo.py : prévisions locales MétéoSuisse, en secours d'Open-Meteo  2) retours.py : sorties Camptocamp et Skitour  3) historique.py : stations SLF  4) webcams Roundshot  5) live.js : moteur de Mounty (skicondis.html)."""
+import json,os,sys,shutil,urllib.request,subprocess,io,tempfile,datetime as dt,math
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 ICI=os.path.dirname(os.path.abspath(__file__));RAC=os.path.join(ICI,'..','..');DATA=os.path.join(ICI,'..','site','data.json')
 OUT=os.path.abspath(sys.argv[1]);W=tempfile.mkdtemp();os.makedirs(OUT,exist_ok=True)
 A=[x for x in json.load(open(DATA)) if x['k']=='r'];km=lambda a,b:math.hypot((a[0]-b[0])*111.2,(a[1]-b[1])*76.4)
+def precedentes(): # la nuit : reprend les dernières images de jour, déjà en ligne (chacune porte sa date)
+    U=os.environ.get('MOUNTY','https://max190391-collab.github.io/Mounty')+'/tel/live/';lire=lambda f:urllib.request.urlopen(urllib.request.Request(U+f,headers={'User-Agent':'ski-conditions'}),timeout=60).read()
+    c=lire('cams.json');n=max(x['s'][0] for x in json.loads(c))+1;P=[lire(f'cams_{i}.jpg') for i in range(n)]
+    for i,d in enumerate(P):open(f'{OUT}/cams_{i}.jpg','wb').write(d)
+    open(OUT+'/cams.json','wb').write(c);print('nuit : images de jour précédentes gardées')
+def jour(t,la=46.8,lo=8.2): # le soleil est-il levé ? (à quelques minutes près)
+    n=t.timetuple().tm_yday;d=math.radians(-23.44*math.cos(2*math.pi*(n+10)/365));h=math.radians((t.hour+t.minute/60+lo/15-12)*15);a=math.radians(la);return math.sin(a)*math.sin(d)+math.cos(a)*math.cos(d)*math.cos(h)>.03
 def cams():
+    if not jour(dt.datetime.now(dt.timezone.utc)):return precedentes()
     sys.path.insert(0,RAC);import fetch_webcams as F
     C,meta=F.load_cams();now=dt.datetime.now(dt.timezone.utc).astimezone(__import__('zoneinfo').ZoneInfo('Europe/Zurich')).replace(tzinfo=None);L=[]
     for i,c in C.items():
@@ -31,7 +39,7 @@ def cams():
             w,h=im.size;r=max(960/w,400/h);im=im.resize((math.ceil(w*r),math.ceil(h*r)));a,b=(im.width-960)//2,(im.height-400)//2;return c,im.crop((a,b,a+960,b+400))
         except Exception as e:print('webcam',c['i'],e);return None
     with ThreadPoolExecutor(8) as ex:G=[x for x in ex.map(f,sorted(best.values(),key=lambda c:c['p'][1])) if x]
-    if len(G)<10:print('trop peu de webcams de jour, images précédentes gardées');return
+    if len(G)<10:return precedentes()
     N=16
     for s in range(0,len(G),N):
         S=Image.new('RGB',(1920,3200))
@@ -46,7 +54,7 @@ def main():
         except Exception as e:print('webcams indisponibles :',e)
     if ret.wait():print('retours de terrain indisponibles')
     if his.wait():print('météo mesurée des 7 derniers jours indisponible')
-    if met.wait():sys.exit('échec de meteo.py')
+    if met.wait():print('prévisions de secours indisponibles')
     subprocess.run(['node',os.path.join(ICI,'live.js'),W,DATA,OUT],check=True,timeout=900)
     d=json.load(open(W+'/live0.json'));s=d['ski']
     def trame(j): # premier jour : ski_0 à ski_3 ; jours suivants : ski_J_0 à ski_J_3, chargés par la page si on choisit ce jour

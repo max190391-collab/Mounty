@@ -18,7 +18,7 @@ Le risque est exprimé avec la méthode de réduction de Munter (risque résidue
 - `template.html` : la page (Leaflet). Le bulletin et la météo se chargent en direct dans le navigateur.
 - `build_snow.py` : récupère les mesures des stations SLF (leur API ne se lit pas depuis un navigateur), ajoute `observations.json` s'il existe, et écrit `skicondis.html`.
 - `fetch_webcams.py` : télécharge un panorama récent d'environ 45 webcams d'altitude, pour la consultation quotidienne.
-- `.github/workflows/pages.yml` : regénère et publie la page sur GitHub Pages chaque jour à 7 h 50 et à 17 h 40 (heure d'hiver de Zurich), et à chaque modification.
+- `.github/workflows/pages.yml` : regénère et publie la page sur GitHub Pages après chaque nouveau bulletin du SLF et au moins toutes les 4 h en journée (`tel/build/verifier.py` décide), et à chaque modification.
 - `tel/` : la version téléphone, servie sous `/tel/`. `tel/site` contient la page et ses données fixes (relief, raideur, réseau d'itinéraires swisstopo, sommets, cabanes) ; `tel/build/live.py` calcule chaque jour la neige et le risque avec le moteur de `skicondis.html`. `node tel/test/tel.js` la teste au format d'un téléphone.
 
 Données : SLF, MeteoSuisse via Open-Meteo, swisstopo, Terrain Tiles (AWS), Roundshot, Camptocamp (CC BY-SA et CC BY-NC-ND), Skitour (CC BY-SA).
