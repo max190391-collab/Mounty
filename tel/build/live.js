@@ -34,7 +34,7 @@ await p.route('**/*',async r=>{const u=r.request().url();if(u.startsWith('http:/
  if(/aws\.slf\.ch|terrarium/.test(u)){const d=await get(u);return d?r.fulfill({body:d,headers:{'access-control-allow-origin':'*'},contentType:/png/.test(u)?'image/png':'application/json'}):r.abort()}return r.abort()});
 await p.goto(`http://localhost:${srv.address().port}/skicondis.html`);await p.waitForFunction(()=>window.__sk&&__sk.S.wx.length&&__sk.S.features.length&&__sk.S.wind.length,null,{timeout:90000});
 const KL=(()=>{try{return JSON.parse(fs.readFileSync(path.join(__dirname,'couloir.json')))}catch(e){return{}}})(),GE=Object.fromEntries(JSON.parse(fs.readFileSync(DATA)).filter(x=>x.kl).map(x=>[x.i,x.kl.g]));
-const R=JSON.parse(fs.readFileSync(DATA)).filter(x=>x.k==='r'&&x.s).map(x=>[x.i,x.s.p[0],x.s.p[1],x.s.z,x.s.a,x.r]);
+const R=JSON.parse(fs.readFileSync(DATA)).filter(x=>x.k==='r'&&(x.s||x.ap&&x.o)).map(x=>x.s?[x.i,x.s.p[0],x.s.p[1],x.s.z,x.s.a,x.r]:[x.i,x.p[0],x.p[1],x.z-150,{N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315}[x.o[0]],x.r]); // ap : pente non placée, 150 m sous le but, premier versant du topo (prep_raides.py)
 const out=await p.evaluate(async([R,KL,GE,TY])=>{const{S,evaluate,findRegion,setDay,setPeriod,shadeAt}=__sk;for(const[,la,lo]of shadeAt?R:[])await shadeAt(la,lo).catch(()=>{});const o={days:[],r:{}};await setPeriod('am');
  const parois=h=>T=>{let m=0;T.forEach((t,i)=>{const a=((t.az*180/Math.PI+360)%360)/10,j=Math.floor(a)%36,u=(h.charCodeAt(j)-48)*1.5,v=(h.charCodeAt((j+1)%36)-48)*1.5;if(Math.asin(t.se)*180/Math.PI<u+(v-u)*(a%1))m|=1<<i});return m};
  // vent dans la forme réelle du terrain : [type corrigé, 0 rien / 1 neige déposée / 2 neige arrachée / 3 vent canalisé dans le couloir]
@@ -59,9 +59,9 @@ out.model='MétéoSuisse, '+source;console.log(out.model,Object.keys(OM).length,
 // carte : relief z11, un octet par pixel utile ; R = type de neige (0 = rien) + 16 x classe de pente, G = classe de risque + 4 x classe de hauteur
 const Z=11,X0=1061,X1=1084,Y0=715,Y1=733; // 6.6 à 10.6 E, 45.8 à 47.4 N
 // Topos Camptocamp et Skitour (topos.json), sans tracé connu : neige et risque tous les 100 m du départ au but, sur les versants du topo (les huit s'il n'en dit rien).
-// Neige jugée à 28°. Risque : le plus élevé trouvé, à la raideur de la cotation (1.x sous 30°, 2.x 30 à 35°, 3.x 35 à 40°). Mêmes règles que scoreRoute et neigeDuTrace dans template.html.
+// Neige jugée à 28°. Risque : le plus élevé trouvé, à la raideur de la cotation (1.x sous 30°, 2.x 30 à 35°, 3.x et sans cotation 35 à 40°). Mêmes règles que scoreRoute et neigeDuTrace dans template.html.
 // Par course et par jour, comme courses.json : [bonne %, moyenne %, risque, bonne % sur la partie enneigée, moyenne % idem, altitude où la neige commence, natures]
-const TP=(()=>{try{const F=path.join(path.dirname(path.resolve(DATA)),'topos.json'),B=JSON.parse(fs.readFileSync(path.join(path.dirname(F),'sommets.json')));return JSON.parse(fs.readFileSync(F)).map(t=>{const g=Array.isArray(t[1])?t[1]:[0,B[t[1]][1],B[t[1]][2],B[t[1]][3]];return[t[0],g[2],g[3],Math.max(g[1],t[5]+100),t[5],+t[3][0],t[6]]})}catch(e){console.error('topos',e.message);return[]}})();
+const TP=(()=>{try{const F=path.join(path.dirname(path.resolve(DATA)),'topos.json'),B=JSON.parse(fs.readFileSync(path.join(path.dirname(F),'sommets.json')));return JSON.parse(fs.readFileSync(F)).map(t=>{const g=Array.isArray(t[1])?t[1]:[0,B[t[1]][1],B[t[1]][2],B[t[1]][3]];return[t[0],g[2],g[3],Math.max(g[1],t[5]+100),t[5],+t[3][0]||3,t[6]]})}catch(e){console.error('topos',e.message);return[]}})();
 const topos={days:[],c:{}},topo=j=>p.evaluate(async T=>{const{S,evaluate,findRegion,shadeAt}=__sk,D={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315},R={};window.__carte=true;
  if(!window.__ombre){window.__ombre=true;for(let i=0;i<T.length;i+=40)await Promise.all(T.slice(i,i+40).map(t=>shadeAt(t[1],t[2]).catch(()=>{})))}
  for(const[id,la,lo,top,bas,deg,o]of T){const f=findRegion(lo,la,S.features);if(!f)continue;const A=o?o.split(' ').map(k=>D[k]):Object.values(D),pas=Math.max(100,(top-bas)/30),alt=[],nat={};let g=0,m=0,rr=0,n=0;
