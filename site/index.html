@@ -32,7 +32,7 @@ const tag = g => `<span class="tag" style="background:${g[1]};color:${g[2]}">${g
 const sg = q => G[q >= 2.75 ? 0 : q >= 2 ? 1 : q >= 1.25 ? 2 : 3];
 const rg = r => r.rrMax > 1 || (r.expoMax || 0) > 2 ? G[4] : G[note(r)];
 // même règle que la carte (routeGrade) et la version téléphone (palier)
-const note = r => { const g = r.gs ?? r.good, d = g + (r.gs != null ? r.ms || 0 : r.mid || 0) / 2, n = d >= 70 && g >= 50 ? 0 : d >= 50 && g >= 30 ? 1 : d >= 30 ? 2 : 3; if (r.gs == null) return n; const ski = r.zs == null ? 0 : Math.max(r.zMax, r.talt || 0) - r.zs, p = r.dplus ? ski / r.dplus : 1; return ski < 300 ? 3 : Math.max(n, p < .5 ? 2 : p < .75 ? 1 : 0); };
+const note = r => { const g = r.gs ?? r.good, d = g + (r.gs != null ? r.ms || 0 : r.mid || 0) / 2, n = d >= 70 && g >= 50 ? 0 : d >= 50 && g >= 30 ? 1 : d >= 30 ? 2 : 3; if (r.gs == null) return n; return r.zs == null || Math.max(r.zMax, r.talt || 0) - r.zs < 300 ? 3 : n; };
 const km = (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 76);
 const hut = /(hütte|huette|cabane|capanna|rifugio|biwak|bivouac|bivacco)/i;
 fetch('summary.json').then(r => r.json()).then(S => {

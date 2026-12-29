@@ -1740,13 +1740,12 @@ const GRADES = [['Très bon', '#1d4ed8', '#fff'], ['Bon', '#3b9ee6', '#fff'], ['
 const gradeRank = g => GRADES.indexOf(g);
 const gradeTag = g => `<span class="tag" style="background:${g[1]};color:${g[2]};border-color:${g[1]}">${g[0]}</span>`;
 // itinéraire : même règle que la version téléphone (palier dans tel/site/app.js). La neige est jugée là où il y en a (gs, ms, en %),
-// puis la note baisse si une bonne part de la montée se fait à pied (zs : altitude où la neige commence)
+// la marche à pied ne baisse pas la note, elle est dite à côté (zs : altitude où la neige commence) ; moins de 300 m à skier : Médiocre
 function routeGrade(r) {
  if (r.rrMax > RR_MAX[S.tol] || (r.expoMax || 0) > 2) return GRADES[4];
  const g = r.gs ?? r.good, d = g + (r.gs != null ? r.ms || 0 : r.mid || 0) / 2, n = d >= 70 && g >= 50 ? 0 : d >= 50 && g >= 30 ? 1 : d >= 30 ? 2 : 3;
  if (r.gs == null) return GRADES[n];
- const ski = r.zs == null ? 0 : Math.max(r.zMax, r.talt || 0) - r.zs, p = r.dplus ? ski / r.dplus : 1;
- return GRADES[ski < 300 ? 3 : Math.max(n, p < .5 ? 2 : p < .75 ? 1 : 0)];
+ return GRADES[r.zs == null || Math.max(r.zMax, r.talt || 0) - r.zs < 300 ? 3 : n];
 }
 const neigeTxt = r => r.gs == null ? `${r.good} % de bonne neige` : r.zs == null ? 'pas assez de neige' : `${r.gs} % de bonne neige${r.ms >= 10 ? ` et ${r.ms} % de moyenne` : ''} sur la partie enneigée, qui commence vers ${Math.round(r.zs / 50) * 50} m`;
 const deStats = (s, talt) => ({good: Math.round(s.good * 100), mid: Math.round(s.mid * 100), gs: Math.round(s.goodS * 100), ms: Math.round(s.midS * 100), zs: s.zSnow, zMax: s.zMax, dplus: s.dplus, talt, rrMax: s.rrMax, expo: s.expo, expoMax: s.expoMax});
@@ -1782,7 +1781,7 @@ function goHtml() {
   ${o.warn.length ? `<p class="small" style="margin:2px 0 0;color:var(--acc)"><b>Attention :</b> ${esc(o.warn.join(' · '))}</p>` : ''}</div>`).join('') : '<p>Aucun secteur ne réunit assez de neige, un risque acceptable et une météo correcte. Journée à éviter ou à garder pour une sortie très douce.</p>'}
  ${d.elsewhere ? `<p class="small">${esc(d.elsewhere)}</p>` : ''}
  <h4 style="margin:14px 0 2px">Itinéraires recommandés</h4>${rfHtml()}
- ${routes.length ? `<p class="small" style="margin:0 0 4px">Les 5 meilleurs selon tes critères, même moins bons, classés par appréciation (neige là où il y en a, puis note plus basse si une bonne part de la montée se fait à pied ; Déconseillé = passage au-dessus de ta limite ou terrain chargé au-dessus), puis par note (météo et engagement du secteur, marge de risque).</p>${routes.map((r, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b>${n + 1}. ${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''} ${gradeTag(routeGrade(r))}</b><button type="button" data-d="${k}" data-rt="${n}">Voir</button></div>
+ ${routes.length ? `<p class="small" style="margin:0 0 4px">Les 5 meilleurs selon tes critères, même moins bons, classés par appréciation (neige de la descente, là où il y en a ; la marche à pied est dite à côté ; Déconseillé = passage au-dessus de ta limite ou terrain chargé au-dessus), puis par note (météo et engagement du secteur, marge de risque).</p>${routes.map((r, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b>${n + 1}. ${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''} ${gradeTag(routeGrade(r))}</b><button type="button" data-d="${k}" data-rt="${n}">Voir</button></div>
   <span class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')}${r.dplus != null ? ` · ≈ ${r.dplus} m ${isDesc(r.name) ? 'de descente' : 'D+'}` : ''} · ${esc(findRegion((r.bb[1] + r.bb[3]) / 2, (r.bb[0] + r.bb[2]) / 2, S.features)?.properties.regions[0].name || r.region)}</span>
   <p class="small" style="margin:4px 0 0"><b>Le long du tracé :</b> ${neigeTxt(r)} · risque max RR ${fmtRR(r.rrMax)} sur les passages raides${r.expo > 0 ? ` · <b style="color:#c25e00">exposé au terrain au-dessus sur ${r.expo} m</b> (RR ${fmtRR(r.expoMax)})` : ''}</p>
   ${r.timing ? `<p class="small" style="margin:2px 0 0"><b>Horaire :</b> ${esc(r.timing)}</p>` : ''}
