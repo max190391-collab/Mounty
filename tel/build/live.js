@@ -3,15 +3,12 @@
 const {chromium}=require(require.resolve('playwright-core',{paths:[process.cwd(),__dirname]})),fs=require('fs'),path=require('path'),http=require('http');
 const [W,DATA,OUT]=process.argv.slice(2),{execFileSync}=require('child_process');
 const lib=f=>fs.readFileSync(path.join(__dirname,'leaflet',f));
-const METEO=(()=>{try{return JSON.parse(fs.readFileSync(path.join(W,'meteo.json')))}catch(e){return[]}})();
 // météo : les réponses d'Open-Meteo reçues par summarize.js (openmeteo.json, moins de 3 h), pour que la carte et les notes des courses partent des mêmes prévisions ; à défaut, la même demande refaite.
 // Les prévisions locales de MétéoSuisse ne servent qu'en secours : la somme de leurs heures sous-estime la neige d'une journée (31/12/2026 : 4,5 mm contre 8,7 pour leur propre total du jour).
 const OMF=path.join(__dirname,'..','..','openmeteo.json'),OM=(()=>{try{return Date.now()-fs.statSync(OMF).mtimeMs<108e5?JSON.parse(fs.readFileSync(OMF)):{}}catch(e){return{}}})();let source='ICON-CH1 et CH2';
-const prevu=async u=>{if(OM[u])return OM[u];const d=await get(u);try{if(d&&!JSON.parse(d).error)return d}catch(e){}source='prévisions locales, en secours';return meteo(u)};
+const prevu=async u=>{if(OM[u])return OM[u];const d=await get(u,0);try{if(d&&!JSON.parse(d).error)return d}catch(e){}source='prévisions locales, en secours';return meteo(u)};
 // secours : prévisions locales MétéoSuisse préparées par meteo.py, servies au moteur sous la forme qu'il attend
-const meteo=u=>{const q=new URL(u).searchParams,la=q.get('latitude').split(',').map(Number),lo=q.get('longitude').split(',').map(Number),
- // plusieurs modèles demandés : Open-Meteo ajoute le nom du modèle à chaque variable, le moteur s'y attend
- nom=/,/.test(q.get('models')||'')?x=>({...x,hourly:Object.fromEntries(Object.entries(x.hourly).map(([k,v])=>[k==='time'?k:k+'_meteoswiss_icon_ch2',v]))}):x=>x;return JSON.stringify(la.map((a,i)=>METEO.reduce((m,x)=>{const d=Math.abs(x.p[0]-a)+Math.abs(x.p[1]-lo[i]);return d<m[0]?[d,x.d]:m},[9])[1]).map(nom))};
+const meteo=require('./secours.js')(W);
 // Bilan d'énergie du moteur : pour la carte (window.__carte), résultats gardés par pas de 50 m, 4° de pente et 15° d'orientation.
 // Les descentes, elles, sont calculées sans arrondi. Sans la fonction surfEnergy dans la page, rien ne change.
 // localDay (mise en forme de date, lente) est appelée à chaque pixel par sunTable : gardée en mémoire.
@@ -28,7 +25,8 @@ function surfEnergy0(`)
 const TY=['none','powder','cold_old','spring','spring_am','wind_slab','wind_affected','wind_crust','sun_crust','wet','rain_crust','old','thin','powder_wind'];
 const srv=http.createServer((q,r)=>{const f=path.join(W,path.basename(q.url.split('?')[0]));fs.existsSync(f)?r.end(/skicondis\.html$/.test(f)?rapide(fs.readFileSync(f,'utf8')):fs.readFileSync(f)):(r.statusCode=404,r.end())}).listen(0);
 // les données sont téléchargées par curl (le navigateur n'a pas toujours le certificat du proxy)
-const get=u=>new Promise(k=>require('child_process').execFile('curl',['-s','--fail','--retry','3','--max-time','60',u],{encoding:'buffer',maxBuffer:1e9},(e,o)=>k(e?null:o)));
+// essais : 0 pour Open-Meteo, car curl attendrait la fin du quota (parfois des heures) avant de recommencer
+const get=(u,essais=3)=>new Promise(k=>require('child_process').execFile('curl',['-s','--fail','--retry',String(essais),'--retry-max-time','120','--max-time','60',u],{encoding:'buffer',maxBuffer:1e9},(e,o)=>k(e?null:o)));
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROME||['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].find(f=>fs.existsSync(f))}),p=await b.newPage();p.on('pageerror',e=>console.error('page',e.message));
 await p.route('**/*',async r=>{const u=r.request().url();if(u.startsWith('http://localhost'))return r.continue();if(/cdnjs.*leaflet\.min\.(js|css)/.test(u))return r.fulfill({body:lib(/css/.test(u)?'leaflet.css':'leaflet.js'),contentType:/css/.test(u)?'text/css':'text/javascript'});
 

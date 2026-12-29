@@ -61,6 +61,15 @@ def main():
         a=np.fromfile(f'{W}/ski_{j}.bin',np.uint8).reshape(s['h'],s['w'],2);a=np.dstack([a,a[...,:1]*0]);H,L=a.shape[0]//2,a.shape[1]//2
         for q in range(4):Image.fromarray(a[q//2*H:(q//2+1)*H,q%2*L:(q%2+1)*L]).save(f"{OUT}/ski_{f'{j}_' if j else ''}{q}.webp",'webp',lossless=True,method=4)
     with ThreadPoolExecutor(4) as ex:list(ex.map(trame,range(len(d['jours']))))
+    # passages des randonnées où la carte dépasse un risque de 1 : {course: {jour: [mètres, altitude]}}
+    d['px']={};n=2**s['z']*256;T=[np.fromfile(f'{W}/ski_{j}.bin',np.uint8).reshape(s['h'],s['w'],2)[...,1]&3 for j in range(len(d['jours']))]
+    for k in range(128):
+        for i,v in json.load(open(os.path.join(ICI,'..','site','profils',f'{k}.json'))).items():
+            if i[0]!='s':continue
+            a=np.array(v[0]).reshape(-1,2).cumsum(0)/1e5;x=((a[:,1]+180)/360*n-s['x']*256).astype(int);y=((1-np.arcsinh(np.tan(np.radians(a[:,0])))/math.pi)/2*n-s['y']*256).astype(int);ok_=(x>=0)&(y>=0)&(x<s['w'])&(y<s['h']);l=np.hypot(np.diff(a[:,0])*111195,np.diff(a[:,1])*76400).mean()
+            for j,t in enumerate(T):
+                r=np.where(ok_,t[y.clip(0,s['h']-1),x.clip(0,s['w']-1)],0);m=np.flatnonzero(r>=2)
+                if len(m):d['px'].setdefault(i[1:],{})[j]=[max(50,int(round(len(m)*l/50)*50)),int(np.median(np.array(v[1])[m]))]
     h=open(page,encoding='utf-8').read();sn,_=json.JSONDecoder().raw_decode(h[h.index('const SNOW = ')+13:]);ok=lambda la,lo:min(km((la,lo),x['p']) for x in A)<25
     d['st']=[{k:x[k] for k in('code','name','lat','lon','z','type','date','hs','hn24','hn72','ta','wMax','gMax','wFrom','wNow','wTransportH') if x.get(k) is not None} for x in sn['stations'] if ok(x['lat'],x['lon'])]
     # sans les retours personnels de Max (décision du 28/12/2026)

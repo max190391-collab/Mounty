@@ -228,7 +228,7 @@ const FAM = {
 };
 const FAM_OF = {powder: 'cold', powder_wind: 'cold', cold_old: 'cold', spring: 'spring', spring_am: 'spring', wind_slab: 'wind', wind_crust: 'wind', wind_affected: 'wind', sun_crust: 'crust', rain_crust: 'crust', old: 'crust', wet: 'wet', thin: 'thin', none: 'thin'};
 const ST_ORDER = ['powder', 'spring', 'powder_wind', 'cold_old', 'wind_slab', 'wind_affected', 'spring_am', 'old', 'wind_crust', 'sun_crust', 'wet', 'rain_crust', 'thin', 'none'];
-const QCOL = q => q >= 2.75 ? [29, 78, 216] : q >= 2 ? [59, 158, 230] : q >= 1.25 ? [200, 182, 140] : [150, 110, 80];
+const QCOL = q => q >= 2.75 ? [29, 78, 216] : q >= 2 ? [59, 158, 230] : q >= 1.25 ? [200, 182, 140] : [122, 79, 51];
 const QTXT = q => q >= 2.75 ? 'Excellente' : q >= 2 ? 'Bonne' : q >= 1.25 ? 'Moyenne' : 'Médiocre';
 
 
@@ -1209,9 +1209,9 @@ async function drawRoutes() {
   for (const r of [...vis].sort((a, b) => hasInfo(a) - hasInfo(b))) drawRouteLine(r, pop);
   for (const r of vis) if (hasInfo(r)) await scoreRoute(r);
   for (const r of vis) for (const [a, b] of r.expoSegs || []) L.polyline([a, b], {renderer: routeRenderer, color: '#ff8c00', weight: 5, opacity: 1, interactive: false}).addTo(routeLayer);
-  const top = vis.filter(r => r.stats && r.stats.km > .5 && r.url && !/Keine Routeninfo/i.test(r.name || '') && rfOk(r.diff, r.stats.dplus, r.name)).map(r => (r.grade = routeGrade({good: r.stats.good * 100, rrMax: r.stats.rrMax, expo: r.stats.expo, expoMax: r.stats.expoMax}), r)).sort((a, c) => gradeRank(a.grade) - gradeRank(c.grade) || c.score - a.score).slice(0, 10);
+  const top = vis.filter(r => r.stats && r.stats.km > .5 && r.url && !/Keine Routeninfo/i.test(r.name || '') && rfOk(r.diff, r.stats.dplus, r.name)).map(r => (r.grade = routeGrade(deStats(r.stats, r.talt)), r)).sort((a, c) => gradeRank(a.grade) - gradeRank(c.grade) || c.score - a.score).slice(0, 10);
   S.topRoutes = top;
-  $('routelist').innerHTML = top.length ? top.map((r, n) => `<div class="top"><span><b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}` : ''} ${gradeTag(r.grade)} · ${esc(r.diff || '–')}${r.stats.dplus != null ? ` · ≈ ${r.stats.dplus} m ${isDesc(r.name) ? 'de descente' : 'D+'}` : ''}<br><span class="small">${Math.round(r.stats.good * 100)} % bonne neige · ${Math.round(r.stats.mid * 100)} % moyenne · ${Math.round(r.stats.bad * 100)} % médiocre, sans neige ou trop risquée · RR max ${fmtRR(r.stats.rrMax)}${r.stats.expo > 0 ? ` · <b style="color:#c25e00">terrain au-dessus sur ${Math.round(r.stats.expo * 1000)} m</b>` : ''}</span></span><button type="button" data-r="${n}">Voir</button></div>`).join('') : '<p class="small">Aucun itinéraire dans cette zone.</p>';
+  $('routelist').innerHTML = top.length ? top.map((r, n) => `<div class="top"><span><b>${esc(r.name)}</b>${r.tgt ? ` → ${esc(r.tgt)}` : ''} ${gradeTag(r.grade)} · ${esc(r.diff || '–')}${r.stats.dplus != null ? ` · ≈ ${r.stats.dplus} m ${isDesc(r.name) ? 'de descente' : 'D+'}` : ''}<br><span class="small">${neigeTxt(deStats(r.stats, r.talt))} · RR max ${fmtRR(r.stats.rrMax)}${r.stats.expo > 0 ? ` · <b style="color:#c25e00">terrain au-dessus sur ${Math.round(r.stats.expo * 1000)} m</b>` : ''}</span></span><button type="button" data-r="${n}">Voir</button></div>`).join('') : '<p class="small">Aucun itinéraire dans cette zone.</p>';
  }, 250);
 }
 $('routelist').addEventListener('click', ev => { const b = ev.target.closest('button[data-r]'); if (!b) return; const r = S.topRoutes[+b.dataset.r]; openRoute(r); });
@@ -1736,17 +1736,20 @@ if (GPXPAGE) {
 }
 // ================= Où aller : résumé calculé à chaque mise à jour du site =================
 // appréciation : Très bon, Bon, Moyen, Médiocre, Déconseillé (mêmes couleurs que la qualité de neige)
-const GRADES = [['Très bon', '#1d4ed8', '#fff'], ['Bon', '#3b9ee6', '#fff'], ['Moyen', '#c8b68c', '#111'], ['Médiocre', '#966e50', '#fff'], ['Déconseillé', '#c8371e', '#fff']];
+const GRADES = [['Très bon', '#1d4ed8', '#fff'], ['Bon', '#3b9ee6', '#fff'], ['Moyen', '#c8b68c', '#111'], ['Médiocre', '#7a4f33', '#fff'], ['Déconseillé', '#c8371e', '#fff']];
 const gradeRank = g => GRADES.indexOf(g);
 const gradeTag = g => `<span class="tag" style="background:${g[1]};color:${g[2]};border-color:${g[1]}">${g[0]}</span>`;
-// itinéraire : part de bonne neige le long du tracé (en %), risque max et terrain au-dessus
+// itinéraire : même règle que la version téléphone (palier dans tel/site/app.js). La neige est jugée là où il y en a (gs, ms, en %),
+// puis la note baisse si une bonne part de la montée se fait à pied (zs : altitude où la neige commence)
 function routeGrade(r) {
  if (r.rrMax > RR_MAX[S.tol] || (r.expoMax || 0) > 2) return GRADES[4];
- if (r.good >= 70 && !(r.expo > 0)) return GRADES[0];
- if (r.good >= 50) return GRADES[1];
- if (r.good >= 30) return GRADES[2];
- return GRADES[3];
+ const g = r.gs ?? r.good, d = g + (r.gs != null ? r.ms || 0 : r.mid || 0) / 2, n = d >= 70 && g >= 50 ? 0 : d >= 50 && g >= 30 ? 1 : d >= 30 ? 2 : 3;
+ if (r.gs == null) return GRADES[n];
+ const ski = r.zs == null ? 0 : Math.max(r.zMax, r.talt || 0) - r.zs, p = r.dplus ? ski / r.dplus : 1;
+ return GRADES[ski < 300 ? 3 : Math.max(n, p < .5 ? 2 : p < .75 ? 1 : 0)];
 }
+const neigeTxt = r => r.gs == null ? `${r.good} % de bonne neige` : r.zs == null ? 'pas assez de neige' : `${r.gs} % de bonne neige${r.ms >= 10 ? ` et ${r.ms} % de moyenne` : ''} sur la partie enneigée, qui commence vers ${Math.round(r.zs / 50) * 50} m`;
+const deStats = (s, talt) => ({good: Math.round(s.good * 100), mid: Math.round(s.mid * 100), gs: Math.round(s.goodS * 100), ms: Math.round(s.midS * 100), zs: s.zSnow, zMax: s.zMax, dplus: s.dplus, talt, rrMax: s.rrMax, expo: s.expo, expoMax: s.expoMax});
 // secteur : qualité de la neige (seuils des couleurs de la carte), déconseillé au-dessus de la limite de risque
 function sectorGrade(q, rr) { if (rr != null && rr > RR_MAX[S.tol]) return GRADES[4]; return q >= 2.75 ? GRADES[0] : q >= 2 ? GRADES[1] : q >= 1.25 ? GRADES[2] : GRADES[3]; }
 // 5 itinéraires selon tes critères, pris dans la liste calculée (à 20 km au moins les uns des autres, ou 10 km faute de mieux)
@@ -1779,9 +1782,9 @@ function goHtml() {
   ${o.warn.length ? `<p class="small" style="margin:2px 0 0;color:var(--acc)"><b>Attention :</b> ${esc(o.warn.join(' · '))}</p>` : ''}</div>`).join('') : '<p>Aucun secteur ne réunit assez de neige, un risque acceptable et une météo correcte. Journée à éviter ou à garder pour une sortie très douce.</p>'}
  ${d.elsewhere ? `<p class="small">${esc(d.elsewhere)}</p>` : ''}
  <h4 style="margin:14px 0 2px">Itinéraires recommandés</h4>${rfHtml()}
- ${routes.length ? `<p class="small" style="margin:0 0 4px">Les 5 meilleurs selon tes critères, même moins bons, classés par appréciation (part de bonne neige le long du tracé ; Déconseillé = passage au-dessus de ta limite ou terrain chargé au-dessus), puis par note (météo et engagement du secteur, marge de risque).</p>${routes.map((r, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b>${n + 1}. ${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''} ${gradeTag(routeGrade(r))}</b><button type="button" data-d="${k}" data-rt="${n}">Voir</button></div>
+ ${routes.length ? `<p class="small" style="margin:0 0 4px">Les 5 meilleurs selon tes critères, même moins bons, classés par appréciation (neige là où il y en a, puis note plus basse si une bonne part de la montée se fait à pied ; Déconseillé = passage au-dessus de ta limite ou terrain chargé au-dessus), puis par note (météo et engagement du secteur, marge de risque).</p>${routes.map((r, n) => `<div class="prob"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b>${n + 1}. ${esc(r.tgt || r.name)}${r.talt ? ` (${r.talt} m)` : ''} ${gradeTag(routeGrade(r))}</b><button type="button" data-d="${k}" data-rt="${n}">Voir</button></div>
   <span class="small">${esc(r.name)} · difficulté ${esc(r.diff || '–')}${r.dplus != null ? ` · ≈ ${r.dplus} m ${isDesc(r.name) ? 'de descente' : 'D+'}` : ''} · ${esc(findRegion((r.bb[1] + r.bb[3]) / 2, (r.bb[0] + r.bb[2]) / 2, S.features)?.properties.regions[0].name || r.region)}</span>
-  <p class="small" style="margin:4px 0 0"><b>Le long du tracé :</b> ${r.good} % bonne neige, ${r.mid} % moyenne, ${r.bad} % médiocre ou sans neige · risque max RR ${fmtRR(r.rrMax)} sur les passages raides${r.expo > 0 ? ` · <b style="color:#c25e00">exposé au terrain au-dessus sur ${r.expo} m</b> (RR ${fmtRR(r.expoMax)})` : ''}</p>
+  <p class="small" style="margin:4px 0 0"><b>Le long du tracé :</b> ${neigeTxt(r)} · risque max RR ${fmtRR(r.rrMax)} sur les passages raides${r.expo > 0 ? ` · <b style="color:#c25e00">exposé au terrain au-dessus sur ${r.expo} m</b> (RR ${fmtRR(r.expoMax)})` : ''}</p>
   ${r.timing ? `<p class="small" style="margin:2px 0 0"><b>Horaire :</b> ${esc(r.timing)}</p>` : ''}
   ${r.warn.length ? `<p class="small" style="margin:2px 0 0;color:var(--acc)"><b>Attention :</b> ${esc(r.warn.join(' · '))}</p>` : ''}
   ${r.url ? `<p class="small" style="margin:2px 0 0"><a href="${esc(r.url)}" target="_blank" rel="noopener">Fiche du CAS</a></p>` : ''}</div>`).join('')}` : '<p class="small">Aucun itinéraire ne correspond à tes critères ce jour-là.</p>'}
