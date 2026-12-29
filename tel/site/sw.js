@@ -1,7 +1,7 @@
 // Mounty sans réseau. App et données du jour : réseau d'abord, copie gardée en secours. Fonds et relief : copie d'abord.
 const V='mounty-tel-1',T='mounty-tuiles',Z='mounty-zone',MAX=2500; // MAX : tuiles vues gardées, les plus anciennes partent
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min';
-const BASE=['./','app.css','engine.js','terrain.js','carte.js','profil.js','app.js','badge.svg','manifest.webmanifest','data.json','passages.json','reseau.json','cabanes.json','sommets.json','massifs.json','exposition.json','../courses.json','../routes.json','../summary.json','live/live.json','live/retours.json','live/hist.json','live/ski_0.webp','live/ski_1.webp','live/ski_2.webp','live/ski_3.webp','map/raideur_vue.webp','map/ava_vue.webp'];
+const BASE=['./','app.css','engine.js','terrain.js','carte.js','profil.js','app.js','badge.svg','manifest.webmanifest','data.json','passages.json','reseau.json','cabanes.json','sommets.json','massifs.json','exposition.json','ski.json','../courses.json','../routes.json','../summary.json','live/live.json','live/retours.json','live/hist.json','live/ski_0.webp','live/ski_1.webp','live/ski_2.webp','live/ski_3.webp','map/raideur_vue.webp','map/ava_vue.webp'];
 const garde=async(c,u,o)=>{const r=await fetch(u,o);if(r.ok)await c.put(u,r.clone());return r};
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(V);await Promise.allSettled([...BASE.map(u=>garde(c,u)),garde(c,CDN+'.js',{mode:'cors'}),garde(c,CDN+'.css',{mode:'cors'})]);await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('mounty-')&&![V,T,Z].includes(k))await caches.delete(k);await self.clients.claim()})()));
