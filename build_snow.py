@@ -6,7 +6,7 @@ appels depuis un navigateur, d'où cette étape).
 Usage : python3 build_snow.py   (depuis n'importe quel dossier)
 Écrit : skicondis.html à côté de ce script, à partir de template.html
 """
-import html, json, math, os, re, sys, time, urllib.request, datetime, pathlib, concurrent.futures as cf
+import html, json, math, os, re, sys, time, urllib.request, urllib.error, datetime, pathlib, concurrent.futures as cf
 
 API = 'https://measurement-api.slf.ch/public/api'
 BOX = (45.75, 5.85, 47.90, 10.60)  # lat0, lon0, lat1, lon1 : toute la Suisse
@@ -15,14 +15,30 @@ HERE = pathlib.Path(__file__).resolve().parent
 
 def get(path):
     # l'API SLF expire parfois : 3 essais avant d'abandonner (échecs du workflow le 21 et le 22/12)
-    for k in range(3):
+    # une connexion coupée se retente vite (7 fois au plus), un serveur muet plus lentement
+    lent = 0
+    for k in range(7):
         try:
             req = urllib.request.Request(API + path, headers={'User-Agent': 'skicondis/3'})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.load(r)
+        except Exception as e:
+            coupe = isinstance(getattr(e, 'reason', e), ConnectionError)
+            lent += not coupe
+            if lent == 3 or k == 6: raise
+            time.sleep(1 if coupe else 10 * lent)
+
+
+def ouvrir(req, timeout=60, essais=5):
+    # le SLF coupe parfois la connexion (une fois sur trois le 29/12) : sans nouvel essai, les croûtes annoncées disparaissaient sans erreur
+    for k in range(essais):
+        try:
+            return urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or k == essais - 1: raise
         except Exception:
-            if k == 2: raise
-            time.sleep(10 * (k + 1))
+            if k == essais - 1: raise
+        time.sleep(1 + k)
 
 
 def inbox(s):
@@ -141,7 +157,7 @@ def main():
         print('croûtes des bulletins indisponibles :', e, file=sys.stderr)
     # profils de neige du SLF des 7 derniers jours ; facultatif
     try:
-        gj = json.loads(urllib.request.urlopen(urllib.request.Request(SDS_URL, headers={'User-Agent': 'skicondis'}), timeout=60).read())
+        gj = json.loads(ouvrir(urllib.request.Request(SDS_URL, headers={'User-Agent': 'skicondis'}), timeout=60).read())
         data['profiles'] = [[f['properties']['id'], round(f['geometry']['coordinates'][1], 5), round(f['geometry']['coordinates'][0], 5),
                              f['properties']['obsDate'], f['properties']['type'], f['properties'].get('stabilityLevel')] for f in gj['features']]
     except Exception as e:
@@ -186,7 +202,7 @@ C2C = 'https://api.camptocamp.org'
 def c2c_outings(days=10):
     import math
     def get_json(u):
-        return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'skicondis'}), timeout=60).read())
+        return json.loads(ouvrir(urllib.request.Request(u, headers={'User-Agent': 'skicondis'}), timeout=60).read())
     since = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
     today = datetime.date.today().isoformat()
     docs = []
@@ -238,7 +254,7 @@ def bulletin_crusts(days=3):
             if at > now:
                 continue
             try:
-                r = urllib.request.urlopen(f"https://aws.slf.ch/api/bulletin/caaml/fr/geojson?activeAt={at:%Y-%m-%dT%H:%M:%SZ}", timeout=60)
+                r = ouvrir(f"https://aws.slf.ch/api/bulletin/caaml/fr/geojson?activeAt={at:%Y-%m-%dT%H:%M:%SZ}", timeout=60)
                 feats = json.load(r)['features']
             except Exception as e:
                 print(f'bulletin du {at:%d/%m %H} h UTC :', e, file=sys.stderr)
@@ -259,7 +275,7 @@ def _nokey(e):
 
 def skitour(path):
     r = urllib.request.Request(SKT + path, headers={'cle': os.environ['SKITOUR_KEY'].strip(), 'User-Agent': 'mounty'})
-    with urllib.request.urlopen(r, timeout=60) as f:
+    with ouvrir(r, timeout=60) as f:
         d = json.load(f)
     if isinstance(d, dict) and d.get('ERROR'):
         raise RuntimeError(d['ERROR'])
