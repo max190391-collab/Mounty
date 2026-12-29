@@ -58,9 +58,21 @@ const out=await p.evaluate(async([R,KL,GE,TY])=>{const{S,evaluate,findRegion,set
 out.model='MétéoSuisse, '+source;console.log(out.model,Object.keys(OM).length,'jours',out.days,'descentes',Object.keys(out.r).length,out.pub);
 // carte : relief z11, un octet par pixel utile ; R = type de neige (0 = rien) + 16 x classe de pente, G = classe de risque + 4 x classe de hauteur
 const Z=11,X0=1061,X1=1084,Y0=715,Y1=733; // 6.6 à 10.6 E, 45.8 à 47.4 N
+// Topos Camptocamp et Skitour (topos.json), sans tracé connu : neige et risque tous les 100 m du départ au but, sur les versants du topo (les huit s'il n'en dit rien).
+// Neige jugée à 28°. Risque : le plus élevé trouvé, à la raideur de la cotation (1.x sous 30°, 2.x 30 à 35°, 3.x 35 à 40°). Mêmes règles que scoreRoute et neigeDuTrace dans template.html.
+// Par course et par jour, comme courses.json : [bonne %, moyenne %, risque, bonne % sur la partie enneigée, moyenne % idem, altitude où la neige commence, natures]
+const TP=(()=>{try{const F=path.join(path.dirname(path.resolve(DATA)),'topos.json'),B=JSON.parse(fs.readFileSync(path.join(path.dirname(F),'sommets.json')));return JSON.parse(fs.readFileSync(F)).map(t=>{const g=Array.isArray(t[1])?t[1]:[0,B[t[1]][1],B[t[1]][2],B[t[1]][3]];return[t[0],g[2],g[3],Math.max(g[1],t[5]+100),t[5],+t[3][0],t[6]]})}catch(e){console.error('topos',e.message);return[]}})();
+const topos={days:[],c:{}},topo=j=>p.evaluate(async T=>{const{S,evaluate,findRegion,shadeAt}=__sk,D={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315},R={};window.__carte=true;
+ if(!window.__ombre){window.__ombre=true;for(let i=0;i<T.length;i+=40)await Promise.all(T.slice(i,i+40).map(t=>shadeAt(t[1],t[2]).catch(()=>{})))}
+ for(const[id,la,lo,top,bas,deg,o]of T){const f=findRegion(lo,la,S.features);if(!f)continue;const A=o?o.split(' ').map(k=>D[k]):Object.values(D),pas=Math.max(100,(top-bas)/30),alt=[],nat={};let g=0,m=0,rr=0,n=0;
+  for(let z=bas+pas/2;z<top;z+=pas)for(const a of A){const e=evaluate(la,lo,z,28,a,f),nu=e.type==='none'||e.type==='thin';n++;alt.push([z,!nu]);if(nu)continue;nat[e.type]=(nat[e.type]||0)+1;if(e.q>=2)g++;else if(e.q>=1.25)m++;rr=Math.max(rr,evaluate(la,lo,z,[0,28,33,38][deg],a,f).mu.rr)}
+  const k=alt.filter(a=>a[1]).length;let zs=null;if(k){let x=n-k,mi=x;zs=bas;alt.forEach((a,i)=>{x+=a[1]?1:-1;if(x<mi&&(!alt[i+1]||alt[i+1][0]!==a[0])){mi=x;zs=alt[i+1]?alt[i+1][0]-pas/2:a[0]}})}
+  R[id]=[Math.round(g/n*100),Math.round(m/n*100),+rr.toFixed(2),k?Math.round(g/k*100):0,k?Math.round(m/k*100):0,zs==null?null:Math.round(zs),Object.entries(nat).sort((a,b)=>b[1]-a[1]).filter((x,i)=>!i||i===1&&x[1]/k>=.25).map(x=>x[0]).join(' ')]}
+ return R},TP).then(R=>{topos.days.push(out.jours[j]);for(const i in R)(topos.c[i]??=[])[j]=R[i]}).catch(e=>console.error('topos, jour',j,e.message));
 fs.mkdirSync(OUT,{recursive:true});out.jours=[];const nj=await p.evaluate(()=>__sk.S.maxOff??1);
 // une trame par jour, jusqu'à 4 jours après le bulletin ; à partir du deuxième, le danger reste celui du bulletin en cours
 for(let j=0;j<=nj;j++){await p.evaluate(j=>__sk.setDay(j),j);out.jours.push(await p.evaluate(()=>__sk.S.day.toLocaleDateString('sv-SE',{timeZone:'Europe/Zurich'})));
+console.time('topos '+j);await topo(j);console.timeEnd('topos '+j);
 console.time('carte '+j);const raw=await p.evaluate(async([Z,X0,X1,Y0,Y1])=>{window.__carte=true;const{S,evaluate,findRegion,shadeTile}=__sk,n=2**Z,TY=['none','powder','cold_old','spring','spring_am','wind_slab','wind_affected','wind_crust','sun_crust','wet','rain_crust','old','thin','powder_wind'];
  const W=(X1-X0+1)*256,H=(Y1-Y0+1)*256,B=new Uint8Array(W*H*2),lat=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI,q=[];for(let y=Y0;y<=Y1;y++)for(let x=X0;x<=X1;x++)q.push([x,y]);
  const D=window.__dem??=new Map,dem=async(x,y)=>{const cle=x+'/'+y;if(D.has(cle))return D.get(cle);const m=await createImageBitmap(await(await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${x}/${y}.png`)).blob()),c=new OffscreenCanvas(256,256),g=c.getContext('2d');g.drawImage(m,0,0);const d=g.getImageData(0,0,256,256).data,e=new Float32Array(65536);for(let i=0;i<65536;i++)e[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;D.set(cle,e);return e};
@@ -70,4 +82,4 @@ console.time('carte '+j);const raw=await p.evaluate(async([Z,X0,X1,Y0,Y1])=>{win
    B[k]=(TY.indexOf(r.type)+1)+16*(s<5?0:s<20?1:s<=50?2:3);B[k+1]=r.risk+4*(h>=150?3:h>=80?2:h>=40?1:0)}}}));
  let s='';for(let i=0;i<B.length;i+=32768)s+=String.fromCharCode.apply(null,B.subarray(i,i+32768));return[W,H,btoa(s)]},[Z,X0,X1,Y0,Y1]);
 console.timeEnd('carte '+j);fs.writeFileSync(path.join(W,`ski_${j}.bin`),Buffer.from(raw[2],'base64'));out.ski={z:Z,x:X0,y:Y0,w:raw[0],h:raw[1]}}
-fs.writeFileSync(path.join(W,'grille.json'),JSON.stringify({d:out.days[0],TY,grille:out.grille}));delete out.grille;fs.writeFileSync(path.join(W,'live0.json'),JSON.stringify(out));await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});
+fs.writeFileSync(path.join(W,'grille.json'),JSON.stringify({d:out.days[0],TY,grille:out.grille}));delete out.grille;fs.writeFileSync(path.join(W,'live0.json'),JSON.stringify(out));fs.writeFileSync(path.join(OUT,'topos.json'),JSON.stringify(topos));console.log('topos notés',Object.keys(topos.c).length);await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});
