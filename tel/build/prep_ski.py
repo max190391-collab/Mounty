@@ -56,7 +56,7 @@ for r in R:
     if not G:c['incompatible']+=1;continue
     a,b=min(ix[t[3]] for t in G),max(ix[t[3]] for t in G)
     if b-a>2:c['topos en désaccord']+=1;continue
-    c['cotées']+=1;c[f'écart {b-a}']+=1;out[r[0]]=e+[RT[a],RT[b],[[t[0],t[1]] for t in sorted(G,key=lambda t:-ix[t[3]])[:3]]];ex.append((r[1],r[2],r[3],o,[(t[2],t[3],t[5]) for t in G]))
+    c['cotées']+=1;c[f'écart {b-a}']+=1;out[r[0]]=e+[RT[a],RT[b],[[t[0],t[1]] for t in sorted(G,key=lambda t:-ix[t[3]])]];ex.append((r[1],r[2],r[3],o,[(t[2],t[3],t[5]) for t in G]))
 print(c,collections.Counter(len(v) for v in O.values()),collections.Counter(k for v in O.values() for k in v))
 s=json.dumps(out,ensure_ascii=False,separators=(',',':'));open(SITE+'ski.json','w').write(s);print(len(s)//1000,'ko')
 if '-v' in sys.argv:
