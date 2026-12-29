@@ -1,7 +1,7 @@
 // Mounty sur téléphone : navigation (onglets, volet, pages), listes, fiche et horaire. La carte est dans carte.js, les calculs dans engine.js.
 {
 let IT_ok=false;const $=i=>document.getElementById(i),K=window.Carte,esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),r10=x=>Math.round(x/10)*10,nf=(x,n=1)=>x.toFixed(n).replace('.',',');
-const TY=['none','powder','cold_old','spring','spring_am','wind_slab','wind_affected','wind_crust','sun_crust','wet','rain_crust','old','thin','powder_wind'],NON=['fort','marque','profonde','plus','neuf'],RC=['#3f7cc0','#7a3b8f','#7a3b8f','#b23a2a'];
+const TY=['none','powder','cold_old','spring','spring_am','wind_slab','wind_affected','wind_crust','sun_crust','wet','rain_crust','old','thin','powder_wind'],NON=['fort','marque','profonde','plus','neuf'];
 const NQ={excellent:4,good:3,average:2,poor:1,awful:0},NT=['très mauvaise','mauvaise','moyenne','bonne','excellente'],up=s=>s.replace(/^./,c=>c.toUpperCase()),dj=(s,o={day:'numeric',month:'long'})=>pd(s).toLocaleDateString('fr-CH',{...o,timeZone:'UTC'});
 const ui={vue:0,act:'ski',day:0,cotn:0,cot:1,expn:1,exp:2,skn:0,sk:4,up:1600,umin:800,ori:[],pts:'',lieu:null,pace:'500',gros:false,keep:null,dep:null};try{Object.assign(ui,JSON.parse(localStorage.getItem('mounty-tel')||'{}'));if(ui.des){ui.pts='raide'}delete ui.des}catch(e){}
 ui.day=0; // toujours le premier jour à l'ouverture : c'est celui de la carte
@@ -37,21 +37,23 @@ function verdict(x,k=ui.day){ // même règle que l'outil pente raide
  return{rr,q,no:NON.includes(q),...{fort:['no','Non : danger fort','Aucune pente raide en danger 4 ou 5.'],marque:['no','Non : danger marqué','La méthode demande de rester sous 40° en danger 3.'],profonde:['no','Non : couche fragile ancienne','Elle ne se voit pas depuis la surface. Reste sous 30°.'],plus:['no','Non : danger 2+',`Pas de marge à cette raideur (risque ${t}).`],neuf:['no','Non : trop de neige ou de vent récents',`Risque ${t}, bien au-dessus de ta limite de 1.`],cond:['mid','Au-dessus de ta limite',`Risque ${t} pour une limite de 1. Seulement si tous les points clés sont bons sur place ; un seul doute, demi-tour.`],mid:['mid','Acceptable, sans marge',`Risque ${t} pour une limite de 1. Vérifie chaque point clé sur place.`],go:['go','Le bulletin ne s’y oppose pas',`Risque ${t} pour une limite de 1. La neige et la chute restent à juger sur place.`]}[q].reduce((o,s,i)=>({...o,['ctp'[i]]:s}),{})};
 }
 const snow=v=>v?`<span class="sn" style="--c:${K.fam(v.t)[0]}">${esc(K.TN[v.t])}</span>`:'Neige non calculée';
-const demi=q=>q.good+(q.mid||0)/2; // une neige moyenne (soufflée, regel) compte pour moitié
+const demi=q=>q.good+(q.mid||0)/2; // une neige moyenne (soufflée, regel) compte pour moitié, mais ne suffit jamais à elle seule pour « Bon »
 const part=q=>`${q.good} % de bonne neige${q.mid>=10?`, ${q.mid} % de moyenne`:''}`;
 // Deux questions à part : comment est la neige là où il y en a, et où elle commence. La note vient de la neige, puis baisse si on ne skie qu'une partie de la montée.
 const NC={powder:'poudreuse',powder_wind:'poudreuse ventée',cold_old:'neige froide',spring:'neige de printemps',spring_am:'regel dur',wind_slab:'neige soufflée',wind_affected:'neige ventée',wind_crust:'neige ventée dure',sun_crust:'croûte regelée',wet:'neige lourde',rain_crust:'croûte de pluie',old:'neige ancienne'};
 const haut=q=>Math.max(q.zMax,q.talt||0),aski=q=>q.zs==null?0:haut(q)-q.zs,apied=q=>q.dplus-aski(q),r50=v=>Math.round(v/50)*50;
 const nature=q=>q.nat==null?part(q):q.zs==null?'pas assez de neige':q.nat.split(' ').map(t=>NC[t]||t).join(' et ').replace('poudreuse et poudreuse ventée','poudreuse, ventée par endroits').replace('poudreuse ventée et poudreuse','poudreuse, ventée par endroits');
+// Passage du tracé que la carte (tous les 50 m) met au-dessus de la limite alors que la note de la course reste dessous : [mètres, altitude], écrit par live.py
+const sauf=q=>q.rrMax<=1&&K.live?.px?.[q.id]?.[(K.live.jours||[]).indexOf(S?.days[ui.day]?.date)]||null;
 const depuis=q=>q.nat==null||q.zs==null?'':apied(q)<50?'Neige dès le départ':`Neige dès ${r50(q.zs)} m environ : ${r50(apied(q))} m à pied, ${r50(aski(q))} m à ski`;
-const NOTES=[['Très bon','#15803d'],['Bon','#3b9ee6'],['Moyen','#c8b68c'],['Médiocre','#966e50']];
-const palier=q=>{const v=q.nat==null?q:{good:q.gs,mid:q.ms},d=demi(v),n=d>=70&&v.good>=50?0:d>=50?1:d>=30?2:3,p=q.dplus?aski(q)/q.dplus:1;return q.nat==null?n:q.zs==null||aski(q)<300?3:Math.max(n,p<.5?2:p<.75?1:0)};
+const NOTES=[['Très bon','#1d4ed8'],['Bon','#3b9ee6'],['Moyen','#c8b68c'],['Médiocre','#7a4f33']];
+const palier=q=>{const v=q.nat==null?q:{good:q.gs,mid:q.ms},d=demi(v),n=d>=70&&v.good>=50?0:d>=50&&v.good>=30?1:d>=30?2:3,p=q.dplus?aski(q)/q.dplus:1;return q.nat==null?n:q.zs==null||aski(q)<300?3:Math.max(n,p<.5?2:p<.75?1:0)};
 const noteT=t=>K.Q[t]>=2.5?0:K.Q[t]>=2?1:K.Q[t]>=1.25?2:3,neigeH=(n,t,s)=>`<div class="ng" style="--c:${n?n[1]:'#8d8f94'}"><small>Neige</small><b>${n?n[0]+' : '+esc(t):esc(up(t))}</b>${s}</div>`;
 const good=q=>q.ko?['Déconseillé','#c8371e']:q.rrMax>1||q.expoMax>2?['Risque trop élevé','#c8371e']:NOTES[palier(q)];
 const ou1=(p,m)=>[...new Set([K.regAt(...p)?.n,MA.m[m]?.[0]].filter(Boolean))].map(esc).join(', ');
 const row=(id,t,h,s,x='')=>`<button type="button" class="it" data-o="${id}"><b>${t}</b><strong>${esc(h)}</strong><i aria-hidden="true">›</i><small>${s}${x?'<br>'+x:''}</small></button>`;
 const rowR=x=>{const v=LI(x),d=verdict(x);return row('r'+x.i,RT[x.r],name(x),`${x.e?'E'+x.e+' · ':''}+${r10(climb(x).u)} m · ${esc(ori(x))}<br>${ou1(x.p,MA.r[x.i])}`,(v?snow(v)+'<br>':'')+(d.no?`<span class="no">${d.t}</span>`:d.t))};
-const rowS=(q,t)=>{const g=good(q);return row('s'+q.id,esc(q.diff||'?'),t||q.tgt+(q.talt?', '+q.talt+' m':''),`+${r10(q.dplus)} m · risque ${nf(q.rrMax,2)}${q.hut?' · depuis une cabane':''}<br>${q.p?ou1(q.p,q.m):esc(q.region||'')}`,`<span class="sn" style="--c:${g[1]}">${g[0]}${q.ko?' : '+esc(q.ko[0]):', '+nature(q)}</span>${depuis(q)?`<br>${depuis(q)}`:''}`)};
+const rowS=(q,t)=>{const g=good(q);return row('s'+q.id,esc(q.diff||'?'),t||q.tgt+(q.talt?', '+q.talt+' m':''),`+${r10(q.dplus)} m · risque ${nf(q.rrMax,2)}${sauf(q)?`, plus de 1 vers ${r50(sauf(q)[1])} m`:''}${q.hut?' · depuis une cabane':''}<br>${q.p?ou1(q.p,q.m):esc(q.region||'')}`,`<span class="sn" style="--c:${g[1]}">${g[0]}${q.ko?' : '+esc(q.ko[0]):', '+nature(q)}</span>${depuis(q)?`<br>${depuis(q)}`:''}`)};
 // Courses du Club alpin du jour choisi, les meilleures d'abord. courses.json les note toutes ; sans lui, les 60 premières du résumé.
 const POOL={},HUTTE=/h(ü|ue)tte|cabane|capanna|rifugio|biwak|bivacco|bivouac|refuge/i;
 function pool(){
@@ -88,7 +90,7 @@ function reglages(){
 }
 const filters=()=>`<details class="fl"${filters.on?' open':''}><summary>Filtres <span>${resume()}</span></summary><div>${reglages()}</div></details>`;
 // Petite carte : un massif se touche pour le choisir. Couleur : les trois meilleures courses du massif ; chiffre : courses selon les filtres.
-const GQ=[['Très bon','#15803d'],['Bon','#3b9ee6'],['Moyen','#c8b68c'],['Médiocre','#966e50'],['Déconseillé','#c8371e']],XY=(la,lo)=>[(lo-5.92)*69,(47.32-la)*100].map(v=>+v.toFixed(1));
+const GQ=[['Très bon','#1d4ed8'],['Bon','#3b9ee6'],['Moyen','#c8b68c'],['Médiocre','#7a4f33'],['Déconseillé','#c8371e']],XY=(la,lo)=>[(lo-5.92)*69,(47.32-la)*100].map(v=>+v.toFixed(1));
 const noteR=x=>{const v=LI(x);if(!v)return null;return verdict(x).no?4:noteT(v.t)},noteS=q=>{const i=GQ.findIndex(g=>g[1]===good(q)[1]);return i<0?4:i};
 function mini(L){ // L : résultat de trouve(), tous lieux confondus
  const G=MA.m.map(()=>[]);for(const[m,,n]of L)G[m]?.push(n);const b=map.getBounds(),[x0,y0]=XY(b.getNorth(),b.getWest()),[x1,y1]=XY(b.getSouth(),b.getEast());
@@ -174,7 +176,7 @@ function fiche(){
  else{const q=cur.q=pool().find(y=>y.id===cur.q.id)||cur.q,g=good(q),L=S.days.map((d,i)=>[i,up(dj(d.date,{weekday:'short',day:'numeric'})),CO?.days.includes(d.date)?CO.c[q.id]?.[2+CO.days.indexOf(d.date)]:d.pool.some(y=>y.id===q.id)]).filter(v=>v[2]),p=[(q.bb[0]+q.bb[2])/2,(q.bb[1]+q.bb[3])/2];cur.date=S.days[ui.day].date;
   el.innerHTML=`<h1>${esc(q.tgt)}</h1><p>${esc(q.name)}</p><div class="ch"><span>${esc(q.diff||'?')}</span><span>${q.p?ou1(q.p,q.m):esc(q.region||'')}</span></div>${seg('day',L,ui.day)}
   ${neigeH(q.nat!=null&&q.zs==null?null:NOTES[palier(q)],nature(q),q.nat==null||q.zs==null?'':`${depuis(q)}. ${q.gs} % de bonne neige${q.ms>=10?` et ${q.ms} % de moyenne`:''} sur la partie enneigée.`)}
-  <div class="vd ${q.ko||q.rrMax>1||q.expoMax>2?'no':q.rrMax<=.5?'go':'mid'}"><small>Risque</small><b>${q.ko?'Déconseillé : '+esc(q.ko.join(', ')):q.rrMax>1||q.expoMax>2?'Trop élevé':q.rrMax<=.5?'Le bulletin ne s’y oppose pas':'Acceptable, sans marge'}</b>Risque ${nf(q.rrMax,2)} au plus sur le tracé, pour une limite de 1.${q.expoMax>1?' Une pente au-dessus du tracé peut partir : ne traîne pas dessous.':''}</div>
+  <div class="vd ${q.ko||q.rrMax>1||q.expoMax>2?'no':q.rrMax<=.5&&!sauf(q)?'go':'mid'}"><small>Risque</small><b>${q.ko?'Déconseillé : '+esc(q.ko.join(', ')):q.rrMax>1||q.expoMax>2?'Trop élevé':sauf(q)?'Acceptable, sauf un passage':q.rrMax<=.5?'Le bulletin ne s’y oppose pas':'Acceptable, sans marge'}</b>Risque ${nf(q.rrMax,2)} au plus sur le tracé, pour une limite de 1.${sauf(q)?` Mais sur la carte, plus détaillée, environ ${sauf(q)[0]} m du tracé dépassent 1, vers ${r50(sauf(q)[1])} m. Regarde ce passage sur le profil, couleur « Risque », et prépare un contournement.`:''}${q.expoMax>1?' Une pente au-dessus du tracé peut partir : ne traîne pas dessous.':''}</div>
   <div class="big3"><div><b>+${r10(q.dplus)} m</b>montée</div><div><b>${q.talt||q.zMax} m</b>sommet</div><div><b>${len(q)?nf(len(q))+' km':'?'}</b>de tracé</div></div>${acts('s'+q.id,q.url,'Topo CAS')}${PASS[q.id]?`<p><b>Sur le tracé :</b> ${pas(PASS[q.id])}, d’après swisstopo.</p>`:''}${Profil.html()}
   ${avaH(q.id)}<h2>L’horaire</h2>${slider(ui.dep??8.5)}<div id="hor">${horS()}</div>${q.warn?.length?`<h2>Attention</h2>${q.warn.map(w=>`<p>${esc(up(String(w)))}.</p>`).join('')}`:''}${q.timing?`<p>${esc(up(q.timing))}.</p>`:''}${retours(p)}${near(p)}`;}
  jourC();Profil.montre(cur.x?'r'+cur.x.i:'s'+cur.q.id,cur.x&&LI(cur.x),TY);
@@ -197,7 +199,7 @@ function sortie(){const id=ui.keep;$('sob').innerHTML=id?`<p>Ta sortie gardée, 
 function cond(){
  const c=map.getCenter(),p=[c.lat,c.lng],r=K.regAt(...p),V=K.live,Z=(V?.st||[]).map(s=>[km(p,[s.lat,s.lon]),s]).filter(v=>v[0]<30).sort((a,b)=>a[0]-b[0]).slice(0,4);
  $('cob').innerHTML=majH()+`<p class="mu">Autour du centre de la carte. Déplace la carte pour changer de région.</p>`+(r?`<h1>${esc(r.n)}</h1><p><span class="lv" style="background:${K.LV[r.l]||'#ccc'};${r.l>3?'color:#fff':''}">${K.lvl(r)}</span> <b>Danger ${['inconnu','faible','limité','marqué','fort','très fort'][r.l||0]}</b></p>${r.pr?.length?`<ul class="ps">${r.pr.map(q=>`<li><b style="font-size:15px">${q[2]?'≥ '+esc(q[2]):'Partout'}</b><span><strong>${esc(up(K.PB[q[0]]||q[0]))}</strong><br>${esc(String(q[1]||'').replace(/W/g,'O')||'tous versants')}</span></li>`).join('')}</ul>`:''}`:'<p>Hors de la zone du bulletin suisse.</p>')
- +`<p><a href="https://whiterisk.ch/fr/conditions">Lire le bulletin complet du SLF</a></p><h2>Stations proches</h2>${Z.length?`<ul class="ps">${Z.map(([d,s])=>`<li><b style="font-size:16px">${s.z} m</b><span><strong>${esc(s.name)}</strong><br>${esc(K.staTxt(s))}</span></li>`).join('')}</ul>`:'<p>Aucune station à moins de 30 km.</p>'}`+retours(p)+near(p);
+ +`<p><a class="tl" href="https://whiterisk.ch/fr/conditions">Lire le bulletin complet du SLF</a></p><h2>Stations proches</h2>${Z.length?`<ul class="ps">${Z.map(([d,s])=>`<li><b style="font-size:16px">${s.z} m</b><span><strong>${esc(s.name)}</strong><br>${esc(K.staTxt(s))}</span></li>`).join('')}</ul>`:'<p>Aucune station à moins de 30 km.</p>'}`+retours(p)+near(p);
 }
 
 // ---------- carte ----------
@@ -223,7 +225,7 @@ K.avantLeg=()=>['non','pen','ava'].includes(K.set.col)&&!ui.pts||!days().length?
 function pill(){if(!map||!K.live)return;const c=map.getCenter(),r=K.regAt(c.lat,c.lng),b=$('bdan');b.hidden=!r?.l;if(r?.l){b.innerHTML='Danger '+K.lvl(r)+(neuf?'<small>bulletin dépassé</small>':K.tendance()?`<small>bulletin du ${dj(K.live.days[0],{day:'numeric'})}</small>`:'');b.style.background=K.LV[r.l];b.style.color=r.l>3?'#fff':'#2b2420';b.setAttribute('aria-label',`${r.n}, danger ${K.lvl(r)}. Ouvrir les conditions`)}}
 function dots(){jourC();
  des.clearLayers();if(!ui.pts)return;const z=map.getZoom(),b=map.getBounds().pad(.1),pt=(p,c,ll=p)=>L.circleMarker(ll,{radius:z<9.75?4:z<12?7:10,color:'#fffaf0',weight:z<9.75?1:2,fillColor:c,fillOpacity:1,bubblingMouseEvents:false}).on('click',()=>here(L.latLng(p))).addTo(des);
- if(ui.pts==='raide'){for(const x of A){const p=posX(x);if(pass(x)&&b.contains(p))pt(p,RC[Math.min(3,x.r)])}return}
+ if(ui.pts==='raide'){for(const x of A){const p=posX(x);if(pass(x)&&b.contains(p)){const n=noteR(x);pt(p,n==null?'#8d95a0':GQ[n][1])}}return}
  // randonnée : un point par but, à la couleur de sa meilleure course ; à côté de l'icône du sommet pour ne pas la couvrir. De près, les tracés aussi.
  const G=new Map;for(const q of pool()){if(!passS(q))continue;const p=posQ(q),k=p.map(v=>v.toFixed(3)).join();if(b.contains(p)&&!G.has(k))G.set(k,[p,q])}
  const V=[...G.values()].reverse(),d=K.set.som&&z>=K.zMin?13:0;if(z>=11.5)for(const[,q]of V.slice(-60))if(IT[q.id])L.polyline(line(IT[q.id]),{color:good(q)[1],weight:9,opacity:.45,interactive:false}).addTo(des);

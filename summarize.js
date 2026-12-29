@@ -12,6 +12,8 @@ const TYPE_FR = { powder: 'poudreuse', powder_wind: 'poudreuse ventée par endro
 const Q = { powder: 3, powder_wind: 2.25, cold_old: 2, spring: 3, spring_am: 1.5, wind_slab: 1.75, wind_affected: 1.25, wind_crust: 1, sun_crust: 1, wet: 1, rain_crust: .5, old: 1.5, thin: .5, none: 0 };
 const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r; return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2)); };
 
+// trop peu de bonne neige là où il y en a, ou moins de la moitié de la montée à ski
+const peu = r => r.goodS < .3 || r.zSnow == null || Math.max(r.zMax, r.talt || 0) - r.zSnow < .5 * r.dplus;
 function judge(c, off) {
   const am = c.am, pm = c.pm, dw = am.dw || {}, why = [], warn = [], drop = [];
   // 1. neige de base, mesurée par des stations proches
@@ -100,7 +102,14 @@ function judge(c, off) {
   const p = await b.newPage({ viewport: { width: 1300, height: 900 } });
   p.on('pageerror', e => console.error('erreur page :', e.message));
   // réponses d'Open-Meteo gardées pour tel/build/live.js : la carte du téléphone part ainsi des mêmes prévisions que les notes des courses
-  const meteo = {}; p.on('response', async r => { if (r.ok() && r.url().startsWith('https://api.open-meteo.com/')) try { const t = await r.text(); if (!JSON.parse(t).error) meteo[r.url()] = t; } catch (e) {} });
+  // si Open-Meteo refuse (quota), les prévisions locales de MétéoSuisse le remplacent, ici comme sur la carte
+  const meteo = {}; let secours = null;
+  await p.route('https://api.open-meteo.com/**', async r => {
+    const u = r.request().url(); let t = null;
+    if (!secours) try { const a = await fetch(u, { signal: AbortSignal.timeout(40000) }); if (a.ok) { t = await a.text(); if (JSON.parse(t).error) t = null; } } catch (e) { t = null; }
+    if (!t) try { secours ??= require(path.join(__dirname, 'tel/build/secours.js'))(fs.mkdtempSync(path.join(require('os').tmpdir(), 'meteo-'))); t = secours(u); console.error('Open-Meteo refuse : prévisions locales de MétéoSuisse'); } catch (e) { console.error('météo : ' + e.message); return r.abort(); }
+    meteo[u] = t; return r.fulfill({ body: t, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json' });
+  });
   await p.goto('file://' + file);
   await p.waitForFunction(() => /stations/.test(document.getElementById('status').textContent), null, { timeout: 240000 });
   // notes de qualité de la page, corrigées ou non par les retours
@@ -183,7 +192,7 @@ function judge(c, off) {
         const ctr = { lat: (r.bb[0] + r.bb[2]) / 2, lon: (r.bb[1] + r.bb[3]) / 2 };
         const sd = seeds.slice().sort((a, b) => km(a, ctr) - km(b, ctr))[0];
         const x = { ...r, ctr, total: r.score + .6 * sd.score - 1.5 * r.rrMax - 1.5 * Math.max(0, (r.expoMax || 0) - 1) - Math.min(1.5, (r.expo || 0) * 3), seed: sd }; // marge de risque sur les passages raides
-        const ko = r.rrMax > 1 || r.good < .3 || (r.expoMax || 0) > 2; // trop risqué, trop peu de bonne neige ou terrain au-dessus trop chargé
+        const ko = r.rrMax > 1 || peu(r) || (r.expoMax || 0) > 2; // trop risqué, trop peu de bonne neige ou terrain au-dessus trop chargé
         if (ko) x.total -= 3; else cand.push(x);
         all.push(x); // liste complète, pour 5 itinéraires selon les critères de chacun, même moins bons
       }
@@ -201,8 +210,8 @@ function judge(c, off) {
         const ctr = { lat: (r.bb[0] + r.bb[2]) / 2, lon: (r.bb[1] + r.bb[3]) / 2 }; let sd = null, m = 20;
         for (const c of L) { if (Math.abs(c.lat - ctr.lat) > .2) continue; const d = km(c, ctr) + Math.abs(c.z - (r.zMax - 300)) / 100; if (d < m) { m = d; sd = c; } }
         const av = sd?.avis; let k = -1; if (sd) { k = num.get(sd); if (k === undefined) { num.set(sd, k = S.length); S.push(av.drop ? { d: av.drop } : { w: av.warn, h: av.horaire }); } }
-        const total = r.score + .6 * (av?.score ?? 1) - 1.5 * r.rrMax - 1.5 * Math.max(0, (r.expoMax || 0) - 1) - Math.min(1.5, (r.expo || 0) * 3) - (r.rrMax > 1 || r.good < .3 || (r.expoMax || 0) > 2 ? 3 : 0) - (av?.drop ? 5 : 0);
-        (cours.c[r.id] ??= [Math.round(r.dplus), Math.round(r.zMax)])[2 + off] = [Math.round(r.good * 100), Math.round(r.mid * 100), +r.rrMax.toFixed(2), +(r.expoMax || 0).toFixed(1), k, Math.round(total * 100), Math.round(r.goodS * 100), Math.round(r.midS * 100), r.zSnow, r.natures.join(' ')];
+        const total = r.score + .6 * (av?.score ?? 1) - 1.5 * r.rrMax - 1.5 * Math.max(0, (r.expoMax || 0) - 1) - Math.min(1.5, (r.expo || 0) * 3) - (r.rrMax > 1 || peu(r) || (r.expoMax || 0) > 2 ? 3 : 0) - (av?.drop ? 5 : 0);
+        (cours.c[r.id] ??= [Math.round(r.dplus), Math.round(r.zMax)])[2 + off] = [Math.round(r.good * 100), Math.round(r.mid * 100), +r.rrMax.toFixed(2), +(r.expoMax || 0).toFixed(2), k, Math.round(total * 100), Math.round(r.goodS * 100), Math.round(r.midS * 100), r.zSnow, r.natures.join(' ')];
       }
       cours.sect.push(S);
       console.error(`jour +${off} : ${T.length} courses notées pour la version téléphone en ${Math.round((Date.now() - t0) / 1000)} s`);
@@ -214,8 +223,8 @@ function judge(c, off) {
     days.push({ date: meta.day.slice(0, 10), label: lbl,
       note: off > 1 ? 'Tendance : météo et neige prévues par MeteoSuisse, mais le danger d\'avalanche de ce jour-là n\'est pas encore connu (celui du bulletin en cours est repris). Sert à repérer un secteur, pas à décider.' : off ? 'Projection : météo et neige prévues, danger du bulletin en cours relevé si de fortes chutes sont attendues. À revoir après le bulletin de 17 h.' : `Bulletin valable jusqu'au ${new Date(meta.valid).toLocaleString('fr-CH', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' })}.`,
       elsewhere: dl.length ? `Sur ${tot} secteurs examinés, écartés surtout pour : ${dl.join(', ')}.` : '',
-      pool: pool.map(r => ({ id: r.id, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), dplus: r.dplus, good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, expo: Math.round((r.expo || 0) * 1000), expoMax: +(r.expoMax || 0).toFixed(2), region: r.seed.am.region, timing: r.seed.timing, warn: [...(r.expo > 0 ? [`passage exposé au terrain au-dessus sur ${Math.round(r.expo * 1000)} m (pente de ${r.expoAt.sl}° vers ${r.expoAt.z} m, RR ${r.expoMax.toFixed(1)}, ${r.expoAt.why}) : s'espacer, ne pas stationner dessous`] : []), ...r.seed.warn].slice(0, 2) })),
-      routes: routes.map(r => ({ id: r.id, dplus: r.dplus, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, expo: Math.round((r.expo || 0) * 1000), expoMax: +(r.expoMax || 0).toFixed(2), expoAt: r.expoAt || null, region: r.seed.am.region, timing: r.seed.timing, warn: [...(r.expo > 0 ? [`passage exposé au terrain au-dessus sur ${Math.round(r.expo * 1000)} m (pente de ${r.expoAt.sl}° vers ${r.expoAt.z} m, RR ${r.expoMax.toFixed(1)}, ${r.expoAt.why}) : s'espacer, ne pas stationner dessous`] : []), ...r.seed.warn].slice(0, 2) })),
+      pool: pool.map(r => ({ id: r.id, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), dplus: r.dplus, good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), gs: Math.round(r.goodS * 100), ms: Math.round(r.midS * 100), zs: r.zSnow, rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, expo: Math.round((r.expo || 0) * 1000), expoMax: +(r.expoMax || 0).toFixed(2), region: r.seed.am.region, timing: r.seed.timing, warn: [...(r.expo > 0 ? [`passage exposé au terrain au-dessus sur ${Math.round(r.expo * 1000)} m (pente de ${r.expoAt.sl}° vers ${r.expoAt.z} m, RR ${r.expoMax.toFixed(1)}, ${r.expoAt.why}) : s'espacer, ne pas stationner dessous`] : []), ...r.seed.warn].slice(0, 2) })),
+      routes: routes.map(r => ({ id: r.id, dplus: r.dplus, name: r.name, tgt: r.tgt, talt: r.talt, diff: r.diff, url: r.url, bb: r.bb.map(v => +v.toFixed(4)), good: Math.round(r.good * 100), mid: Math.round(r.mid * 100), bad: Math.round(r.bad * 100), gs: Math.round(r.goodS * 100), ms: Math.round(r.midS * 100), zs: r.zSnow, rrMax: +r.rrMax.toFixed(2), zMax: r.zMax, expo: Math.round((r.expo || 0) * 1000), expoMax: +(r.expoMax || 0).toFixed(2), expoAt: r.expoAt || null, region: r.seed.am.region, timing: r.seed.timing, warn: [...(r.expo > 0 ? [`passage exposé au terrain au-dessus sur ${Math.round(r.expo * 1000)} m (pente de ${r.expoAt.sl}° vers ${r.expoAt.z} m, RR ${r.expoMax.toFixed(1)}, ${r.expoAt.why}) : s'espacer, ne pas stationner dessous`] : []), ...r.seed.warn].slice(0, 2) })),
       picks: picks.map(c => ({ region: c.am.region, asp: c.asp, aspFr: ASP_FR[c.asp], z0: c.z0, lat: +c.lat.toFixed(4), lon: +c.lon.toFixed(4), type: c.am.type, conf: c.am.conf, score: +c.score.toFixed(2), why: c.why, warn: c.warn, timing: c.timing, cam: c.cam, pts: c.pts })) });
     console.error(`jour +${off} : ${tot} secteurs, ${ok.length} retenus ; ${picks.map(c => `${c.am.region} ${c.asp} ${c.z0} (${c.score.toFixed(2)}${c.glacier >= .3 ? ', glacier' : ''}${c.cov != null ? ', couv ' + Math.round(c.cov * 100) + '%' : ''})`).join(' | ')} ; écartés : ${JSON.stringify(drops)}`);
   }

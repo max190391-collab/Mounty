@@ -27,10 +27,12 @@
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const Q = {powder: 3, powder_wind: 2.25, cold_old: 2, spring: 3, spring_am: 1.5, wind_slab: 1.75, wind_affected: 1.25, wind_crust: 1, sun_crust: 1, wet: 1, rain_crust: .5, old: 1.5, thin: .5, none: 0};
 const T = {powder: 'poudreuse', powder_wind: 'poudreuse, ventée par endroits', cold_old: 'neige froide', spring: 'moquette', spring_am: 'regel dur', wind_slab: 'neige soufflée', wind_affected: 'neige ventée', wind_crust: 'croûte ventée', sun_crust: 'croûte de soleil', wet: 'neige mouillée', rain_crust: 'croûte de pluie', old: 'neige ancienne', thin: 'neige mince', none: 'pas de neige'};
-const G = [['Très bon', '#1d4ed8', '#fff'], ['Bon', '#3b9ee6', '#fff'], ['Moyen', '#c8b68c', '#111'], ['Médiocre', '#966e50', '#fff'], ['Déconseillé', '#c8371e', '#fff']];
+const G = [['Très bon', '#1d4ed8', '#fff'], ['Bon', '#3b9ee6', '#fff'], ['Moyen', '#c8b68c', '#111'], ['Médiocre', '#7a4f33', '#fff'], ['Déconseillé', '#c8371e', '#fff']];
 const tag = g => `<span class="tag" style="background:${g[1]};color:${g[2]}">${g[0]}</span>`;
 const sg = q => G[q >= 2.75 ? 0 : q >= 2 ? 1 : q >= 1.25 ? 2 : 3];
-const rg = r => r.rrMax > 1 || (r.expoMax || 0) > 2 ? G[4] : r.good >= 70 && !(r.expo > 0) ? G[0] : r.good >= 50 ? G[1] : r.good >= 30 ? G[2] : G[3];
+const rg = r => r.rrMax > 1 || (r.expoMax || 0) > 2 ? G[4] : G[note(r)];
+// même règle que la carte (routeGrade) et la version téléphone (palier)
+const note = r => { const g = r.gs ?? r.good, d = g + (r.gs != null ? r.ms || 0 : r.mid || 0) / 2, n = d >= 70 && g >= 50 ? 0 : d >= 50 && g >= 30 ? 1 : d >= 30 ? 2 : 3; if (r.gs == null) return n; const ski = r.zs == null ? 0 : Math.max(r.zMax, r.talt || 0) - r.zs, p = r.dplus ? ski / r.dplus : 1; return ski < 300 ? 3 : Math.max(n, p < .5 ? 2 : p < .75 ? 1 : 0); };
 const km = (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 76);
 const hut = /(hütte|huette|cabane|capanna|rifugio|biwak|bivouac|bivacco)/i;
 fetch('summary.json').then(r => r.json()).then(S => {
@@ -42,7 +44,7 @@ fetch('summary.json').then(r => r.json()).then(S => {
  document.getElementById('today').innerHTML = `<h2 style="margin:0 0 4px">${d.date === new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Zurich'}) ? 'Aujourd\'hui : ' : ''}${esc(d.label)}</h2><p class="small" style="margin:0 0 14px">${esc(d.note)} Mis à jour le ${new Date(S.built).toLocaleString('fr-CH', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich'})}, pour deux personnes espacées, risque résiduel ≤ 1.</p>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px">
  <div class="card"><h3 style="margin-top:0">Secteurs</h3>${picks.map((o, n) => `<p style="margin:0 0 10px"><b>${n + 1}. ${esc(o.region)}</b> ${tag(sg(Q[o.type] ?? 0))}<br><span class="small">Versants ${esc(o.aspFr)}, ${o.z0}–${o.z0 + 300} m · ${esc(T[o.type] || '')}${o.warn?.length ? ' · ⚠ ' + esc(o.warn[0]) : ''}</span></p>`).join('') || '<p>Aucun secteur recommandé.</p>'}</div>
- <div class="card"><h3 style="margin-top:0">Itinéraires</h3>${out.map((r, n) => `<p style="margin:0 0 10px"><b>${n + 1}. <a href="carte.html#route=${r.id}">${esc(r.tgt || r.name)}</a></b> ${tag(rg(r))}<br><span class="small">${r.talt ? r.talt + ' m · ' : ''}${esc(r.diff || '')}${r.dplus ? ' · ≈ ' + r.dplus + ' m D+' : ''} · ${r.good} % de bonne neige</span></p>`).join('') || '<p>Aucun itinéraire.</p>'}
+ <div class="card"><h3 style="margin-top:0">Itinéraires</h3>${out.map((r, n) => `<p style="margin:0 0 10px"><b>${n + 1}. <a href="carte.html#route=${r.id}">${esc(r.tgt || r.name)}</a></b> ${tag(rg(r))}<br><span class="small">${r.talt ? r.talt + ' m · ' : ''}${esc(r.diff || '')}${r.dplus ? ' · ≈ ' + r.dplus + ' m D+' : ''} · ${r.gs == null ? r.good + ' % de bonne neige' : r.zs == null ? 'pas assez de neige' : r.gs + ' % de bonne neige là où il y en a, dès ' + Math.round(r.zs / 50) * 50 + ' m environ'}</span></p>`).join('') || '<p>Aucun itinéraire.</p>'}
  <p class="small" style="margin:0">Choisis ton D+ et ta difficulté dans <a href="carte.html">la carte</a>, onglet « Où aller ».</p></div></div>`;
 }).catch(() => { document.getElementById('today').innerHTML = '<p class="small">Le résumé du jour n\'est pas disponible. <a href="carte.html">Ouvre la carte</a>.</p>'; });
 </script>
