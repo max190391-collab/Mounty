@@ -99,6 +99,8 @@ function judge(c, off) {
   const b = await chromium.launch(launch);
   const p = await b.newPage({ viewport: { width: 1300, height: 900 } });
   p.on('pageerror', e => console.error('erreur page :', e.message));
+  // réponses d'Open-Meteo gardées pour tel/build/live.js : la carte du téléphone part ainsi des mêmes prévisions que les notes des courses
+  const meteo = {}; p.on('response', async r => { if (r.ok() && r.url().startsWith('https://api.open-meteo.com/')) try { const t = await r.text(); if (!JSON.parse(t).error) meteo[r.url()] = t; } catch (e) {} });
   await p.goto('file://' + file);
   await p.waitForFunction(() => /stations/.test(document.getElementById('status').textContent), null, { timeout: 240000 });
   // notes de qualité de la page, corrigées ou non par les retours
@@ -217,6 +219,7 @@ function judge(c, off) {
       picks: picks.map(c => ({ region: c.am.region, asp: c.asp, aspFr: ASP_FR[c.asp], z0: c.z0, lat: +c.lat.toFixed(4), lon: +c.lon.toFixed(4), type: c.am.type, conf: c.am.conf, score: +c.score.toFixed(2), why: c.why, warn: c.warn, timing: c.timing, cam: c.cam, pts: c.pts })) });
     console.error(`jour +${off} : ${tot} secteurs, ${ok.length} retenus ; ${picks.map(c => `${c.am.region} ${c.asp} ${c.z0} (${c.score.toFixed(2)}${c.glacier >= .3 ? ', glacier' : ''}${c.cov != null ? ', couv ' + Math.round(c.cov * 100) + '%' : ''})`).join(' | ')} ; écartés : ${JSON.stringify(drops)}`);
   }
+  if (Object.keys(meteo).length) fs.writeFileSync(path.join(path.dirname(file), 'openmeteo.json'), JSON.stringify(meteo));
   await b.close();
   const summary = { built: new Date().toISOString(), settings: 'à deux espacés, RR ≤ 1 à 30°', days };
   // version légère pour la page d'accueil (summary.json, à côté de la page)

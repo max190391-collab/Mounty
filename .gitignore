@@ -6,3 +6,4 @@ package*.json
 _tel_live/
 summary.json
 courses.json
+openmeteo.json

@@ -2,8 +2,9 @@ name: Publier SkiCondis
 
 on:
   schedule:
-    - cron: "40 16 * * *"   # 17 h 40 en hiver (heure de Zurich), après le bulletin de 17 h
-    - cron: "50 6 * * *"    # 7 h 50, après la mise à jour du matin
+    # GitHub part souvent avec plusieurs heures de retard : une demande toutes les demi-heures, et le premier travail
+    # arrête celles qui n'apporteraient rien (tel/build/verifier.py : nouveau bulletin, ou données de plus de 4 h)
+    - cron: "11,41 * * * *"
   push:
     branches: [main]
   workflow_dispatch:
@@ -15,10 +16,21 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'push' }}   # une mise à jour programmée n'interrompt pas celle en cours
 
 jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.v.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          if [ "${{ github.event_name }}" = schedule ]; then python3 tel/build/verifier.py https://max190391-collab.github.io/Mounty "${{ github.sha }}" >> "$GITHUB_OUTPUT"; else echo go=oui >> "$GITHUB_OUTPUT"; fi
   build:
+    needs: verifier
+    if: needs.verifier.outputs.go == 'oui'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +67,7 @@ jobs:
           npm install --no-save --silent playwright-core
           python3 tel/build/live.py _tel_live
       - name: Préparer le site
-        run: mkdir -p _site && cp skicondis.html _site/carte.html && cp skicondis.html _site/gpx.html && cp skicondis.html _site/conditions.html && cp site/* _site/ && cp routes.json glaciers.json _site/ && cp -r brand _site/ && cp brand/favicon.ico _site/ && (cp summary.json _site/ || true) && (cp courses.json _site/ || true) && (cp avalanches_hist.json _site/ || true) && cp -r tel/site _site/tel && (cp -r _tel_live _site/tel/live || true)
+        run: mkdir -p _site && cp skicondis.html _site/carte.html && cp skicondis.html _site/gpx.html && cp skicondis.html _site/conditions.html && cp site/* _site/ && cp routes.json glaciers.json _site/ && cp -r brand _site/ && cp brand/favicon.ico _site/ && (cp summary.json _site/ || true) && (cp courses.json _site/ || true) && (cp avalanches_hist.json _site/ || true) && cp -r tel/site _site/tel && (cp -r _tel_live _site/tel/live || true) && echo ${{ github.sha }} > _site/version.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

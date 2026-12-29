@@ -3,7 +3,7 @@
 usage, après prep_avalancheux.py travail/ (même dossier) : python3 tel/build/prep_profils.py travail/   (numpy ; environ 1 minute)
 Randonnées (routes.json) : tracé swisstopo, du point bas vers le but ; les morceaux qui se touchent sont mis bout à bout, les variantes laissées de côté.
 Pentes raides (data.json) : ligne de plus grande pente calculée sur le relief depuis l'entrée du couloir (couloir.json), à défaut depuis la pente placée par le topo. Ce n'est pas une trace.
-Écrit tel/site/profils/{k}.json, k = numéro modulo 128 : {s|r + numéro : [[lat, lon, écarts...] en 1e-5 degré, altitudes, raideurs, classes 0 à 5 en texte]}."""
+Écrit tel/site/profils/{k}.json, k = numéro modulo 128 : {s|r + numéro : [[lat, lon, écarts...] en 1e-5 degré, altitudes, raideurs, classes 0 à 5 en texte, mètres manquants sous le but si le tracé s'arrête avant]}."""
 import json,math,os,sys
 import numpy as np
 D=sys.argv[1].rstrip('/')+'/';ICI=os.path.dirname(os.path.abspath(__file__));SITE=os.path.join(ICI,'..','site')+'/';RAC=os.path.join(ICI,'..','..')+'/'
@@ -42,6 +42,32 @@ def chaine(M): # morceaux qui se touchent (moins de 60 m), en partant du plus lo
                 if ok:break
             if ok:M.remove(m);break
     return L
+def versbut(M,but): # chemin le plus court dans tous les morceaux, du point bas vers le point le plus haut : quand la chaîne simple prend une variante et manque le but
+    import heapq
+    V,E={},{};G=[[(g[i],g[i+1]) for i in range(0,len(g),2)] for g in M]
+    def lie(a,b):
+        d=km(a,b);E.setdefault(a,[]).append((d,b));E.setdefault(b,[]).append((d,a))
+    for g in G:
+        for a,b in zip(g,g[1:]):lie(a,b)
+        for a in g:V[a]=alt(*px(*a)) or 0
+    for g in G:
+        for a in(g[0],g[-1]):
+            for h in G:
+                if h is g:continue
+                b=min(h,key=lambda q:km(a,q))
+                if 0<km(a,b)<.06:lie(a,b)
+    b=max(V,key=lambda p:-abs(V[p]-but)) if but else max(V,key=V.get)
+    D,Q,pr={b:0},[(0,b)],{}
+    while Q:
+        d,a=heapq.heappop(Q)
+        if d>D[a]:continue
+        for l,c in E.get(a,[]):
+            if d+l<D.get(c,9e9):D[c]=d+l;pr[c]=a;heapq.heappush(Q,(d+l,c))
+    a=min((g[i] for g in G for i in(0,-1) if g[i] in D),key=lambda p:V[p],default=None)
+    if a is None:return None
+    L=[a]
+    while a!=b:a=pr[a];L.append(a)
+    return L
 def pente(x,y): # direction de plus grande pente, lissée sur 50 m environ : (vers le bas en x, en y, degrés)
     c=40075016.7*math.cos(math.radians(ll(x,y)[0]))/n;v=[alt(x+1.5,y),alt(x-1.5,y),alt(x,y+1.5),alt(x,y-1.5)]
     if None in v:return None
@@ -59,7 +85,7 @@ def coule(p,sens,zfin,lmax): # suit la pente vers le bas (1) ou vers le haut (-1
         if plat>=160 or(zfin is not None and(b-zfin)*sens<0):break
         x,y,d=x2,y2,(u,v);l+=20;L.append(ll(x,y))
     return L
-O={};nb=[0,0,0]
+O={};nb=[0,0,0];rep=court=0
 def pose(k,i,v):
     if v:O.setdefault(i%128,{})[f'{k}{i}']=v;nb[k=='r']+=1
     else:nb[2]+=1
@@ -67,6 +93,10 @@ for r in json.load(open(RAC+'routes.json')):
     if not r[5]:continue
     v=profil(chaine(r[6]))
     if v and v[1][0]>v[1][-1]:v=profil(chaine(r[6])[::-1])
+    if v and r[4] and r[4]-max(v[1])>100:
+        w=versbut(r[6],r[4]);w=w and profil(w)
+        if w and max(w[1])>max(v[1])+30:v=w;rep+=1
+        if r[4]-max(v[1])>150:court+=1;v.append(r[4]-max(v[1])) # le tracé publié s'arrête avant le but : la fiche le dit
     pose('s',r[0],v)
 KL=json.load(open(ICI+'/couloir.json'))
 for x in json.load(open(SITE+'data.json')):
@@ -78,4 +108,4 @@ for x in json.load(open(SITE+'data.json')):
 os.makedirs(SITE+'profils',exist_ok=True);t=0
 for k in range(128):
     s=json.dumps(O.get(k,{}),separators=(',',':'));open(f'{SITE}profils/{k}.json','w').write(s);t+=len(s)
-print(nb[0],'randonnées,',nb[1],'pentes raides,',nb[2],'sans profil,',t//1000,'ko')
+print(rep,'tracés recollés,',court,'arrêtés avant le but');print(nb[0],'randonnées,',nb[1],'pentes raides,',nb[2],'sans profil,',t//1000,'ko')

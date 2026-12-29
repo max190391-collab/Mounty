@@ -25,8 +25,8 @@ const img=src=>new Promise((y,n)=>{const i=new Image;i.onload=()=>y(i);i.onerror
 let ras=null,jr=0;
 C.jourD=()=>C.live&&(C.live.jours||C.live.days)[jr];C.tendance=()=>jr>0;
 C.jour=d=>{const j=Math.max(0,(C.live?.jours||[]).indexOf(d));if(!C.live||j===jr)return false;jr=j;ras=null;apply();return true};
-function raster(){const j0=jr;return ras??=(async()=>{const s=C.live.ski,w=s.w/2,h=s.h/2,q=[],j=jr;for(let i=0;i<4;i++){const im=await img(`live/ski_${j?j+'_':''}${i}.webp`),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const D=g.getImageData(0,0,w,h).data,o=new Uint16Array(w*h);for(let k=0;k<o.length;k++)o[k]=D[k*4]<<8|D[k*4+1];q.push(o)}
- return(x,y)=>{x=Math.floor(x)-s.x*256;y=Math.floor(y)-s.y*256;return x<0||y<0||x>=s.w||y>=s.h?0:q[(y>=h?2:0)+(x>=w?1:0)][(y%h)*w+x%w]}})().catch(e=>{if(j0===jr)ras=null;throw e})}
+function raster(){const j0=jr;return ras??=(async()=>{const s=C.live.ski,w=s.w/2,h=s.h/2,q=[],j=jr;for(let i=0;i<4;i++){const im=await img(`live/ski_${j?j+'_':''}${i}.webp`),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const D=g.getImageData(0,0,w,h).data,o=new Uint16Array(w*h);for(let k=0;k<o.length;k++)o[k]=D[k*4]<<8|D[k*4+1];q.push(o)}if(j0===jr&&C.ras!==true){C.ras=true;C.onRas?.()}
+ return(x,y)=>{x=Math.floor(x)-s.x*256;y=Math.floor(y)-s.y*256;return x<0||y<0||x>=s.w||y>=s.h?0:q[(y>=h?2:0)+(x>=w?1:0)][(y%h)*w+x%w]}})().catch(e=>{if(j0===jr){ras=null;if(C.ras!==false){C.ras=false;C.onRas?.()}}throw e})}
 const dec=v=>v>>8?{t:TY[(v>>8&15)-1],sl:v>>12,rr:v&3,h:v>>2&3}:null,hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const HATCH=(()=>{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.strokeStyle='#d70000';g.lineWidth=2.4;g.beginPath();for(const d of[-8,0,8]){g.moveTo(d-1,9);g.lineTo(d+9,-1)}g.stroke();return c})();
 function shade(v,mode){const d=dec(v);if(!d||!d.sl)return null;if(mode==='ski')return d.sl===3?null:Q[d.t]?qual(d.t)[1]:'#8d8f94';if(mode==='typ')return fam(d.t)[0];if(mode==='ris')return RK[d.rr][0];return HT[d.h][0]}
@@ -134,6 +134,7 @@ const sw=(c,t,x='')=>`<span><i style="background:${c}${x}"></i>${t}</span>`;
 function legend(){
  const m=set.col,d=C.live?`Neige du ${day(C.jourD(),{day:'numeric',month:'long'})}`:'',z=map.getZoom();let h='';
  if(!['non','pen','ava'].includes(m)&&!C.live)h=C.liveOff?'<span>L’état de la neige ne se charge pas.</span>':'<span>Chargement de la neige du jour…</span>';
+ else if(['ski','typ','ris','hau'].includes(m)&&C.ras===false)h='<span>Les couleurs de ce jour ne se chargent pas.</span>';
  else if(m==='ski')h=`<b>${d}</b>`+QC.map(c=>sw(c[1],c[2])).join('')+sw('#8d8f94','Pas assez de neige')+'<span><i style="background:repeating-linear-gradient(135deg,#d70000 0 2px,#fff 2px 5px)"></i>Risque au-dessus de 1</span>';
  else if(m==='typ')h=`<b>${d}</b>`+FAM.map(f=>sw(f[0],f[1])).join('');else if(m==='ris')h=`<b>Risque résiduel, ${C.live?day(C.jourD(),{day:'numeric',month:'long'}):''}</b>`+RK.map(r=>sw(r[0],r[1])).join('');else if(m==='hau')h=`<b>${d}</b>`+HT.map(r=>sw(r[0],r[1])).join('');
  else if(m==='ava')h='<b>Terrain avalancheux</b>'+AVA.map(a=>sw(a[0],a[1])).reverse().join('')+'<span>Calcul sur le relief et la forêt seuls : il ne dit rien de la neige du jour.</span>';
