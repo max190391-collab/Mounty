@@ -15,10 +15,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
       - env:
           SKITOUR_KEY: ${{ secrets.SKITOUR_KEY }}   # clé personnelle Skitour, jamais écrite dans le dépôt
           N: ${{ inputs.combien }}
         run: python3 tel/build/skitour_topos.py "$N"
       - run: |
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add tel/build/skitour.json && git commit -m "Topos Skitour : variantes et traces" && git pull --rebase origin main && git push || echo "rien de nouveau"
+          git add tel/build/skitour.json && git commit -m "Topos Skitour : variantes et traces" && git pull --rebase origin "$GITHUB_REF_NAME" && git push || echo "rien de nouveau"
