@@ -321,15 +321,18 @@ function dangerAt(f, z, asp) {
  return {lvl, sub, probs, core: probs.some(a => a.problemType !== 'gliding_snow')};
 }
 // Méthode de réduction de Munter (version élémentaire) : risque résiduel RR = potentiel de danger / facteurs de réduction
-function munter(slope, d, asp, extra) {
+// L'orientation ne réduit plus rien (f2 = 1) : par neige mouillée, et là où la méthode élémentaire s'arrête : danger 3 dès 35°, danger 4 dès 30°.
+// Sur un versant que le bulletin ne cite pas, le danger compte un degré de moins : ces deux limites montent de 5° (Max, 30/12/2026, d'après ses fiches de la méthode de réduction).
+function munter(slope, d, asp, extra, wet) {
  if (!d.lvl) return {rr: .1, dp: 0, f1: 1, f2: 1, f3: 1};
  if (d.lvl >= 5) return {rr: 99, dp: 32, f1: 1, f2: 1, f3: 1};
  let dp = [0, 2, 4, 8, 16][d.lvl] * (d.sub === 'plus' ? 1.4 : d.sub === 'minus' ? .75 : 1);
  if (extra) dp *= extra === true ? 1.5 : extra; // surcharge météo absente du bulletin
  const f1 = slope < 30 ? 6 : slope < 35 ? 4 : slope < 40 ? 2 : 1;
- const f2 = !d.core ? 4 : SUNNY.includes(asp) ? 3 : HALF.includes(asp) ? 2 : 1;
+ const plein = wet ? 'neige mouillée' : d.lvl >= 3 && slope >= (d.lvl >= 4 ? 30 : 35) + (d.core ? 0 : 5) ? `danger ${d.lvl} dans une pente de cette raideur` : '';
+ const f2 = plein ? 1 : !d.core ? 4 : SUNNY.includes(asp) ? 3 : HALF.includes(asp) ? 2 : 1;
  const f3 = Math.round(S.group);
- return {rr: dp / (f1 * f2 * f3), dp, f1, f2, f3};
+ return {rr: dp / (f1 * f2 * f3), dp, f1, f2, f3, plein};
 }
 const rrClass = rr => rr <= .5 ? 0 : rr <= 1 ? 1 : rr <= 1.5 ? 2 : 3;
 
@@ -766,7 +769,7 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   if (S.period === 'pm' && meltToday && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('réchauffement : neige qui s\'humidifie l\'après-midi');
   else if (!refroze && wetNow && !d.probs.some(a => a.problemType === 'wet_snow')) wf.push('pas de regel nocturne et réchauffement');
  }
- const mu = munter(slope, d, asp, wf.length ? critX : false), risk = rrClass(mu.rr);
+ const mu = munter(slope, d, asp, wf.length ? critX : false, type === 'wet' || d.probs.some(a => a.problemType === 'wet_snow')), risk = rrClass(mu.rr);
  return {asp, d, f, w, wind, rel, hs: hs == null ? null : Math.round(hs), type, q: ST[type].q, risk, mu, wf, fresh, rain, crust, sun: eT ? {rad: Math.round(eT.rad), flat: Math.round(flat), am: Math.round(eT.am), pm: Math.round(eT.pm), refroze} : null};
 }
 
@@ -1933,7 +1936,7 @@ async function pointInfo(ll) {
  const r = evaluate(ll.lat, ll.lng, elev, s, a, f), d = r.d, p = f?.properties, st = ST[r.type];
  const reasons = [];
  const mu = r.mu;
- if (d.lvl) reasons.push(`Risque résiduel = ${fmtRR(mu.dp)} ÷ (pente ${mu.f1} × exposition ${mu.f2} × groupe ${mu.f3}) = ${fmtRR(mu.rr)}. Niveau ${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}${r.wf.length ? ', potentiel majoré pour la météo (×1,5, ou ×2 au double de la hauteur critique)' : ''}, point ${d.core ? 'dans' : 'hors'} des zones critiques du bulletin.`);
+ if (d.lvl) reasons.push(`Risque résiduel = ${fmtRR(mu.dp)} ÷ (pente ${mu.f1} × exposition ${mu.f2} × groupe ${mu.f3}) = ${fmtRR(mu.rr)}. Niveau ${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}${r.wf.length ? ', potentiel majoré pour la météo (×1,5, ou ×2 au double de la hauteur critique)' : ''}, point ${d.core ? 'dans' : 'hors'} des zones critiques du bulletin.${mu.plein ? ` L'orientation ne réduit pas le risque ici : ${mu.plein}.` : ''}`);
  for (const w of r.wf) reasons.push('Météo : ' + w + '.');
  if (r.type === 'wet' || (r.type === 'spring' && S.period === 'pm')) reasons.push('La méthode de réduction ne couvre pas la neige mouillée : pars tôt et sois hors des pentes raides avant le ramollissement.');
  if (s < 25) reasons.push('Pente douce : vérifie les pentes raides au-dessus (zone de dépôt).');
