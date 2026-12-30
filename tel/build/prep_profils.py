@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Profils des itinéraires pour la fiche : altitude, raideur et terrain avalancheux tous les 40 m environ. Ne dépend ni de la neige ni du jour.
-usage, après prep_avalancheux.py travail/ (même dossier) : python3 tel/build/prep_profils.py travail/   (numpy ; environ 1 minute)
+usage, après prep_avalancheux.py travail/ (même dossier) : python3 tel/build/prep_profils.py travail/   dossier/lignes_raides.json (numpy ; environ 1 minute)
 Randonnées (routes.json) : tracé swisstopo, du point bas vers le but ; les morceaux qui se touchent sont mis bout à bout, les variantes laissées de côté.
-Pentes raides (data.json) : ligne de plus grande pente calculée sur le relief depuis l'entrée du couloir (couloir.json), à défaut depuis la pente placée par le topo. Ce n'est pas une trace.
+Pentes raides (data.json) : ligne de plus grande pente calculée sur le relief sous la ligne de prep_lignes.py (trace publiée, couloir retrouvé ou estimé : lg de data.json), à défaut depuis l'entrée du couloir (couloir.json).
 Écrit tel/site/profils/{k}.json, k = numéro modulo 128 : {s|r + numéro : [[lat, lon, écarts...] en 1e-5 degré, altitudes, raideurs, classes 0 à 5 en texte, mètres manquants sous le but si le tracé s'arrête avant]}."""
 import json,math,os,sys
 import numpy as np
@@ -98,11 +98,15 @@ for r in json.load(open(RAC+'routes.json')):
         if w and max(w[1])>max(v[1])+30:v=w;rep+=1
         if r[4]-max(v[1])>150:court+=1;v.append(r[4]-max(v[1])) # le tracé publié s'arrête avant le but : la fiche le dit
     pose('s',r[0],v)
+LR=json.load(open(sys.argv[2])) if len(sys.argv)>2 else {} # lignes de prep_lignes.py
+def il(e,n):
+    y=(e-2.6e6)/1e6;x=(n-1.2e6)/1e6;lo=2.6779094+4.728982*y+.791484*y*x+.1306*y*x*x-.0436*y**3;la=16.9023892+3.238272*x-.270978*y*y-.002528*x*x-.0447*y*y*x-.014*x**3;return la*100/36,lo*100/36
 KL=json.load(open(ICI+'/couloir.json'))
 for x in json.load(open(SITE+'data.json')):
     if x['k']!='r' or not x.get('s'):continue
     k=KL.get(str(x['i']));z0=x.get('z0')
-    if k:L=[tuple(b[4:6]) for b in k['b']]
+    if str(x['i']) in LR:P=LR[str(x['i'])]['P'];L=[il(*p[:2]) for p in P[::4]+P[-1:]]
+    elif k:L=[tuple(b[4:6]) for b in k['b']]
     else:p=tuple(x['s']['p']);L=coule(p,-1,min(x['z'],x['s']['z']+250),600)[::-1]+[p]
     L=L+coule(L[-1],1,z0,2500);pose('r',x['i'],profil(L) if len(L)>1 else None)
 os.makedirs(SITE+'profils',exist_ok=True);t=0

@@ -102,7 +102,7 @@ function points(){
 C.zMin=9; // en dessous, les tracés et les buts couvriraient toute la carte
 let NET=null,netR;const TR=C.TR=[['Itinéraire à ski',null],['Passage à pied','.1 7'],['Prudence accrue','9 5']];
 async function iti(){
- G.iti.clearLayers();const z=map.getZoom();if(!set.iti||z<C.zMin)return;
+ ajouts(); G.iti.clearLayers();const z=map.getZoom();if(!set.iti||z<C.zMin)return;
  try{NET??=fetch('reseau.json').then(r=>{if(!r.ok)throw 0;return r.json()});const N=await NET;if(!set.iti||map.getZoom()!==z)return;G.iti.clearLayers();const b=map.getBounds().pad(.05),w=z<12.5?1.8:z<13.5?2.4:3;
   const V=[];for(const n of N){const g=n[2];if(!n.P){n.P=[];for(let i=0;i<g.length;i+=2)n.P.push([g[i],g[i+1]]);n.B=L.latLngBounds(n.P)}if(b.intersects(n.B))V.push(n)}
   if(z<11){L.polyline(V.map(n=>n.P),{pane:'net',renderer:netR,color:'#2b2420',weight:z<10?.9:1.3,opacity:.85,interactive:false,smoothFactor:1.5}).addTo(G.iti);return} // vue d'ensemble : un trait fin
@@ -110,6 +110,21 @@ async function iti(){
   for(const n of V)L.polyline(n.P,{pane:'net',renderer:netR,color:'#2b2420',weight:n[0]===1?w+1.2:w,dashArray:TR[n[0]][1],lineCap:n[0]===2?'butt':'round',interactive:false,smoothFactor:.5}).addTo(G.iti);fleches(V,w)}
  catch(e){NET=null}
 }
+// Tracés que Mounty ajoute (traces.json) : trace publiée d'un topo hors du réseau swisstopo, couloir retrouvé, ou zone quand l'emplacement n'est qu'approximatif. En violet, selon les mêmes filtres que les courses.
+const AJ=C.AJ='#7b2cbf';let TRC=null,VUS=[];C.zAj=12;
+const suite=c=>{const P=[[c[0]/1e5,c[1]/1e5]];let a=c[0],b=c[1];for(let i=2;i<c.length;i+=2){a+=c[i];b+=c[i+1];P.push([a/1e5,b/1e5])}return P};
+C.traces=()=>TRC??=fetch('traces.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(T=>{for(const k in T){const t=T[k];for(const n of['t','q'])t[n]=(t[n]||[]).map(suite);if(t.d)t.d=suite(t.d);if(t.z)t.z=suite(t.z);t.B=L.latLngBounds([...t.t.flat(),...(t.d||[]),...(t.z||[]),...(t.t.length||t.d||t.z?[]:t.q.flat())])}return T}).catch(e=>{TRC=null;throw e});
+async function ajouts(){
+ G.aj.clearLayers();VUS=[];const z=map.getZoom();if(!set.iti||z<C.zAj)return;let T;try{T=await C.traces()}catch(e){return}if(map.getZoom()!==z||!set.iti)return;G.aj.clearLayers();VUS=[];const b=map.getBounds().pad(.05),ok=C.trOk?.(),w=z<13?2:2.6,o={pane:'net',renderer:netR,interactive:false,smoothFactor:.5};
+ for(const k in T)if(b.intersects(T[k].B)&&(!ok||ok.has(k)))VUS.push([k,T[k]]);
+ for(const[,t]of VUS)if(t.z&&z>=13)L.polygon(t.z,{...o,color:AJ,weight:2,opacity:.9,dashArray:'3 5',fillColor:AJ,fillOpacity:.1}).addTo(G.aj);
+ const X=VUS.flatMap(([,t])=>[...t.t.map(p=>[p,w]),...(t.d?[[t.d,w+1.6]]:[])]);
+ for(const[p,e]of X)L.polyline(p,{...o,color:'#ffffff',weight:e+3,opacity:.9}).addTo(G.aj);for(const[p,e]of X)L.polyline(p,{...o,color:AJ,weight:e}).addTo(G.aj);
+}
+C.ajouts=ajouts;
+C.ajAt=ll=>{const q=map.latLngToLayerPoint(ll),R=[],D=P=>{const X=P.map(p=>map.latLngToLayerPoint(p));let d=99;for(let i=1;i<X.length;i++)d=Math.min(d,L.LineUtil.pointToSegmentDistance(q,X[i-1],X[i]));return d},dans=P=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if(P[i][0]>ll.lat!==P[j][0]>ll.lat&&ll.lng<(P[j][1]-P[i][1])*(ll.lat-P[i][0])/(P[j][0]-P[i][0])+P[i][1])c=!c;return c};
+ for(const[k,t]of VUS){let d=Math.min(99,...t.t.map(D),t.d?D(t.d):99);if(d>=18&&t.z&&map.getZoom()>=13&&dans(t.z))d=17;if(d<18)R.push([d,k])}return R.sort((a,b)=>a[0]-b[0])}; // tracés ajoutés sous le doigt
+let LIE=null;C.liens=()=>LIE??=fetch('liens.json').then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{LIE=null;throw e});
 // Flèches de swisstopo : sens 1 (et 10, au départ) = tracé de montée ; 2 (et 20, au départ) = tracé de descente. Les tracés sont orientés de la vallée vers le haut.
 function fleches(V,w){
  const s=w+4.5,pt=(g,o)=>L.polygon(g.map(p=>map.layerPointToLatLng(p)),{pane:'net',renderer:netR,interactive:false,smoothFactor:0,...o}).addTo(G.iti);
@@ -127,7 +142,7 @@ function buts(){
 }
 C.buts=buts;
 C.netAt=async ll=>{ // segment du réseau sous le doigt
- if(!set.iti||map.getZoom()<11||!NET)return null;const q=map.latLngToLayerPoint(ll);let best=null;for(const n of await NET){if(!n.B||!n.B.pad(.2).contains(ll)&&map.latLngToLayerPoint(n.B.getCenter()).distanceTo(q)>400)continue;const P=n.P.map(p=>map.latLngToLayerPoint(p));for(let i=1;i<P.length;i++){const d=L.LineUtil.pointToSegmentDistance(q,P[i-1],P[i]);if(d<18&&(!best||d<best.d))best={d,n,ll:map.layerPointToLatLng(L.LineUtil.closestPointOnSegment(q,P[i-1],P[i]))}}}return best};
+ if(!set.iti||map.getZoom()<11||!NET)return null;const q=map.latLngToLayerPoint(ll);let best=null;const TOUS=await NET;for(const n of TOUS){if(!n.B||!n.B.pad(.2).contains(ll)&&map.latLngToLayerPoint(n.B.getCenter()).distanceTo(q)>400)continue;const P=n.P.map(p=>map.latLngToLayerPoint(p));for(let i=1;i<P.length;i++){const d=L.LineUtil.pointToSegmentDistance(q,P[i-1],P[i]);if(d<18&&(!best||d<best.d))best={d,n,i:TOUS.indexOf(n),ll:map.layerPointToLatLng(L.LineUtil.closestPointOnSegment(q,P[i-1],P[i]))}}}return best};
 
 // ---------- légende, choix ----------
 const sw=(c,t,x='')=>`<span><i style="background:${c}${x}"></i>${t}</span>`;
@@ -139,7 +154,7 @@ function legend(){
  else if(m==='typ')h=`<b>${d}</b>`+FAM.map(f=>sw(f[0],f[1])).join('');else if(m==='ris')h=`<b>Risque résiduel, ${C.live?day(C.jourD(),{day:'numeric',month:'long'}):''}</b>`+RK.map(r=>sw(r[0],r[1])).join('');else if(m==='hau')h=`<b>${d}</b>`+HT.map(r=>sw(r[0],r[1])).join('');
  else if(m==='ava')h='<b>Terrain avalancheux</b>'+AVA.map(a=>sw(a[0],a[1])).reverse().join('')+'<span>Calcul sur le relief et la forêt seuls : il ne dit rien de la neige du jour.</span>';
  else if(m==='pen')h='<b>Raideur</b>'+C.SC.map(s=>sw(s[1],s[2])).join('')+'<span>Repérage à 10 m, plus fin près des descentes</span>';
- if(C.desOn?.())h+=`<b>${C.desOn()==='ski'?'Randonnées, par but':'Pente raide'}</b>`+[['#1d4ed8','Très bon'],['#3b9ee6','Bon'],['#c8b68c','Moyen'],['#7a4f33','Médiocre'],['#c8371e','Déconseillé'],...(C.desOn()==='raide'?[['#8d95a0','Non calculé']]:[])].map(v=>sw(v[0],v[1],';border-radius:50%;width:16px')).join('');if(set.iti)h+='<b>Tracés, comme sur la carte swisstopo</b>'+(z<C.zMin?'<span>Zoome davantage pour les voir.</span>':z<11?'<span>Zoome davantage pour distinguer les types.</span>':'')+TR.map((t,i)=>[t,i]).sort((a,b)=>[0,2,1][a[1]]-[0,2,1][b[1]]).map(([t,i])=>`<span><svg width="44" height="10" aria-hidden="true"><path d="M3 5H41" style="stroke:#fff8e7;stroke-width:8"/><path d="M3 5H41" style="stroke:#2b2420;stroke-width:${i===1?4:3};stroke-linecap:${i===2?'butt':'round'}${t[1]?';stroke-dasharray:'+t[1]:''}"/></svg>${t[0]}</span>`).join('')+'<span><svg width="44" height="18" aria-hidden="true"><path d="M3 9H41" style="stroke:#fff8e7;stroke-width:8"/><path d="M3 9H41" style="stroke:#2b2420;stroke-width:3;stroke-dasharray:9 5"/><path d="M30 9 17 2V16z" style="fill:#2b2420;stroke:#fff8e7;stroke-width:1.500"/></svg>Flèche : tracé de montée ou de descente</span>';
+ if(C.desOn?.())h+=`<b>${C.desOn()==='ski'?'Randonnées, par but':'Pente raide'}</b>`+[['#1d4ed8','Très bon'],['#3b9ee6','Bon'],['#c8b68c','Moyen'],['#7a4f33','Médiocre'],['#c8371e','Déconseillé'],...(C.desOn()==='raide'?[['#8d95a0','Non calculé']]:[])].map(v=>sw(v[0],v[1],';border-radius:50%;width:16px')).join('');if(set.iti)h+='<b>Tracés, comme sur la carte swisstopo</b>'+(z<C.zMin?'<span>Zoome davantage pour les voir.</span>':z<11?'<span>Zoome davantage pour distinguer les types.</span>':'')+TR.map((t,i)=>[t,i]).sort((a,b)=>[0,2,1][a[1]]-[0,2,1][b[1]]).map(([t,i])=>`<span><svg width="44" height="10" aria-hidden="true"><path d="M3 5H41" style="stroke:#fff8e7;stroke-width:8"/><path d="M3 5H41" style="stroke:#2b2420;stroke-width:${i===1?4:3};stroke-linecap:${i===2?'butt':'round'}${t[1]?';stroke-dasharray:'+t[1]:''}"/></svg>${t[0]}</span>`).join('')+'<span><svg width="44" height="18" aria-hidden="true"><path d="M3 9H41" style="stroke:#fff8e7;stroke-width:8"/><path d="M3 9H41" style="stroke:#2b2420;stroke-width:3;stroke-dasharray:9 5"/><path d="M30 9 17 2V16z" style="fill:#2b2420;stroke:#fff8e7;stroke-width:1.500"/></svg>Flèche : tracé de montée ou de descente</span><b>Tracés ajoutés par Mounty</b>'+(z<C.zAj?'<span>Zoome davantage pour les voir.</span>':'')+`<span><svg width="44" height="10" aria-hidden="true"><path d="M3 5H41" style="stroke:#fff;stroke-width:8"/><path d="M3 5H41" style="stroke:${AJ};stroke-width:3"/></svg>Trace ou couloir d’un topo, trait épais dans la pente raide</span><span><svg width="44" height="18" aria-hidden="true"><rect x="3" y="2" width="38" height="14" rx="6" style="fill:${AJ};fill-opacity:.15;stroke:${AJ};stroke-width:2;stroke-dasharray:3 4"/></svg>Couloir quelque part dans cette zone</span>`;
  if(set.som||set.cab)h+='<b>Touche-les pour ouvrir</b>'+(z<C.zMin?'<span>Zoome davantage pour les voir.</span>':'')+(set.som?`<span><i class="lg km">${PIC}</i>Sommet et ses topos</span><span><i class="lg km kl">${COL}</i>Col et ses topos</span>`:'')+(set.cab?`<span><i class="lg kh">${CAB}</i>Cabane et ses infos</span>`:'');$('mleg').innerHTML=(C.avantLeg?.()||'')+h;
 }
 function apply(){
@@ -161,9 +176,9 @@ C.routes=()=>(IT??=fetch('../routes.json').then(r=>r.json()));
 C.start=async o=>{
  map=o.map;A=o.A;box=$('mapbox');Object.assign(C,{lv95:o.lv95,patch:o.patch,scol:o.scol,SC:o.SC,top:o.top});
  for(const[n,z,e]of[['relief',210,1],['topo',220,1],['snow',300,.62],['pen',310,.62],['reg',350,.8]]){const p=map.createPane(n);p.style.zIndex=z;p.style.opacity=e;p.style.pointerEvents='none';if(n==='snow'||n==='pen')p.classList.add('mul')}
- C.rr=L.canvas({pane:'reg'});{const p=map.createPane('net');p.style.zIndex=360;p.style.pointerEvents='none';netR=L.canvas({pane:'net'})}[topoL,grisL]=['farbe','grau'].map(c=>L.tileLayer(WMTS(c,'{z}','{x}','{y}'),{pane:'topo',detectRetina:true,maxNativeZoom:18,maxZoom:18}));snowL=new Snow({pane:'snow',keepBuffer:1});raiL=new Rai({pane:'pen',keepBuffer:1,src:'raideur_',pal:()=>C.SC.map(v=>v[1])});avaL=new Rai({pane:'pen',keepBuffer:1,src:'ava_',pal:()=>AVA.map(v=>v[0])});for(const k of['iti','dan','but','sta','sor','cam'])G[k]=L.layerGroup().addTo(map);
+ C.rr=L.canvas({pane:'reg'});{const p=map.createPane('net');p.style.zIndex=360;p.style.pointerEvents='none';netR=L.canvas({pane:'net'})}[topoL,grisL]=['farbe','grau'].map(c=>L.tileLayer(WMTS(c,'{z}','{x}','{y}'),{pane:'topo',detectRetina:true,maxNativeZoom:18,maxZoom:18}));snowL=new Snow({pane:'snow',keepBuffer:1});raiL=new Rai({pane:'pen',keepBuffer:1,src:'raideur_',pal:()=>C.SC.map(v=>v[1])});avaL=new Rai({pane:'pen',keepBuffer:1,src:'ava_',pal:()=>AVA.map(v=>v[0])});for(const k of['iti','aj','dan','but','sta','sor','cam'])G[k]=L.layerGroup().addTo(map);
  const P=$('mpan');for(const i of P.querySelectorAll('input')){if(i.type==='radio')i.checked=set[i.name]===i.value;else i.checked=set[i.name];i.onchange=()=>{set[i.name]=i.type==='radio'?i.value:i.checked;keep();if(i.name==='base'||i.name==='col')apply();else{points();legend()}C.onSet?.()}}
- const far=()=>box.classList.toggle('far',map.getZoom()<9.75);far();map.on('zoomend',()=>{far();legend()});map.on('moveend',()=>{slopes();iti();buts();if(set.dan)points()});map.on('click',async e=>{const h=await C.netAt(e.latlng);h?C.onRoute(h):point(e)});
+ const far=()=>box.classList.toggle('far',map.getZoom()<9.75);far();map.on('zoomend',()=>{far();legend()});map.on('moveend',()=>{slopes();iti();buts();if(set.dan)points()});map.on('click',async e=>{const a=C.ajAt(e.latlng),h=await C.netAt(e.latlng);h||a.length?C.onRoute(h,a,e.latlng):point(e)});
  new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
  const J=f=>fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()});legend();
  await Promise.all([J('live/live.json').then(v=>{C.live=v}).catch(()=>{C.liveOff=true}),J('sommets.json').then(v=>{C.som=v}).catch(()=>{}),J('cabanes.json').then(v=>{C.cab=v}).catch(()=>{}),J('live/cams.json').then(v=>{C.cams=v}).catch(()=>{})]);apply();points();

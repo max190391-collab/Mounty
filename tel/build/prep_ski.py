@@ -5,7 +5,7 @@ Versants : orientation du relief (moyenne sur environ 80 m) le long du tracé, l
 et celui que le Club alpin nomme dans son titre. Contrôle sur les 244 courses dont le titre nomme un versant : le même dans environ 85 % des cas, à un secteur près dans 98 %.
 Cotation à ski (échelle Toponeige, 1.1 à 5.6) : le portail du Club alpin ne la donne pas. Elle vient des topos Camptocamp et Skitour du même but et du même versant (ou du même départ, si le topo ne dit pas son versant),
 s'ils s'accordent entre eux et avec la difficulté du Club alpin. Sinon rien : mieux vaut pas de cotation qu'une cotation fausse.
-Écrit tel/site/ski.json : {numéro : [versants en texte, cotation basse, cotation haute, [[src, id], …]]}, les trois derniers seulement si la cotation est connue."""
+Écrit tel/site/ski.json : {numéro : [versants en texte, cotation basse, cotation haute (la plus sévère : c'est elle que la page affiche), [[src, id, cotation, topo parent d'une variante], …]]}, les trois derniers seulement si la cotation est connue."""
 import json,math,os,sys,glob,collections,re,unicodedata
 import numpy as np
 D=sys.argv[1].rstrip('/')+'/';ICI=os.path.dirname(os.path.abspath(__file__));SITE=os.path.join(ICI,'..','site')+'/';RAC=os.path.join(ICI,'..','..')+'/'
@@ -56,7 +56,7 @@ for r in R:
     if not G:c['incompatible']+=1;continue
     a,b=min(ix[t[3]] for t in G),max(ix[t[3]] for t in G)
     if b-a>2:c['topos en désaccord']+=1;continue
-    c['cotées']+=1;c[f'écart {b-a}']+=1;out[r[0]]=e+[RT[a],RT[b],[[t[0],t[1]] for t in sorted(G,key=lambda t:-ix[t[3]])]];ex.append((r[1],r[2],r[3],o,[(t[2],t[3],t[5]) for t in G]))
+    c['cotées']+=1;c[f'écart {b-a}']+=1;out[r[0]]=e+[RT[a],RT[b],[j for t in sorted(G,key=lambda t:-ix[t[3]]) for j in ([k[:3]+k[4:5] for k in t[7]] if len(t)>7 and t[7] else [[t[0],t[1],t[3]]+t[8:9]])]];ex.append((r[1],r[2],r[3],o,[(t[2],t[3],t[5]) for t in G]))
 print(c,collections.Counter(len(v) for v in O.values()),collections.Counter(k for v in O.values() for k in v))
 s=json.dumps(out,ensure_ascii=False,separators=(',',':'));open(SITE+'ski.json','w').write(s);print(len(s)//1000,'ko')
 if '-v' in sys.argv:
