@@ -1,45 +1,51 @@
 {
- "date": "2026-12-31T10:11:00Z",
+ "date": "2027-01-01T10:11:00Z",
  "zones": [
   {
-   "name": "Jura (Les Rasses, Tête de Ran)",
+   "name": "Jura (Tête de Ran)",
    "lat": 46.95,
    "lon": 6.7,
    "r_km": 30,
-   "snowN": 1300,
-   "snowS": 1400,
-   "note": "Neige fraîche, nuages bas ; prés et forêts blancs vers 1400 m, couche mince."
+   "snowN": 900,
+   "snowS": 1100,
+   "note": "Éclaircies ; neige continue vers 1400 m et prés blancs jusque dans le Val-de-Ruz, couche mince. Chasseral : caméra givrée."
   },
   {
    "name": "Chablais (Portes du Soleil)",
    "lat": 46.18,
    "lon": 6.82,
    "r_km": 20,
+   "snowN": 1300,
+   "snowS": 1600,
    "windAbove": 2100,
-   "note": "Il neige, visibilité faible ; herbe à nu sur l'arête vers 2100 m."
+   "note": "Couvert, bonne visibilité sous les nuages ; belle couche, herbe à nu sur l'arête vers 2100 m."
   },
   {
-   "name": "Préalpes vaudoises (Rochers de Naye)",
-   "lat": 46.43,
-   "lon": 6.98,
-   "r_km": 15,
-   "note": "Nuages ; crête blanchie à 2000 m, le reste n'est pas visible."
+   "name": "Préalpes (Rochers de Naye, La Berra)",
+   "lat": 46.5,
+   "lon": 7.05,
+   "r_km": 20,
+   "snowN": 1200,
+   "snowS": 1500,
+   "windAbove": 1600,
+   "note": "Éclaircies ; neige soulevée par le vent à La Berra et à Naye, couche continue vers 1600 m, versants raides tachés plus bas."
   },
   {
    "name": "Diablerets (Glacier 3000)",
    "lat": 46.33,
    "lon": 7.2,
    "r_km": 12,
-   "note": "Dans les nuages ; neige fraîche à 2970 m, arêtes rocheuses."
+   "windAbove": 2900,
+   "note": "Éclaircies ; bonne couche fraîche, rochers à nu sur les arêtes."
   },
   {
    "name": "Val de Bagnes, Entremont (Verbier, Vichères)",
    "lat": 46.07,
    "lon": 7.24,
    "r_km": 20,
-   "snowN": 1400,
+   "snowN": 1300,
    "snowS": 1700,
-   "note": "Éclaircies ; belle couche fraîche et continue vers 2300 m, rochers à nu au Mont Fort."
+   "note": "Couvert ; belle couche continue vers 2300 m, versants sud de la vallée du Rhône dégarnis plus bas."
   },
   {
    "name": "Saanenland (Gstaad)",
@@ -47,49 +53,51 @@
    "lon": 7.32,
    "r_km": 20,
    "snowN": 1250,
-   "snowS": 1500,
-   "note": "Éclaircies ; neige continue à 1430 m, versants sud blanchis mais tachés plus haut."
+   "snowS": 1450,
+   "note": "Éclaircies ; neige continue à 1430 m, versants en face bien blancs."
   },
   {
    "name": "Crans-Montana",
    "lat": 46.34,
    "lon": 7.48,
    "r_km": 15,
-   "windAbove": 2250,
-   "note": "Nuages ; couche continue, terre à nu sur quelques bosses vers 2270 m."
+   "snowS": 1700,
+   "note": "Couvert ; couche continue vers 2270 m, quelques rochers à nu."
   },
   {
    "name": "Kandersteg, Gemmi",
    "lat": 46.45,
    "lon": 7.66,
    "r_km": 20,
-   "snowN": 1700,
-   "snowS": 1900,
-   "note": "Nuages bas ; belle couche fraîche à la Gemmi, neige mince sur l'herbe à Oeschinen (1680 m)."
+   "snowN": 1600,
+   "snowS": 1850,
+   "note": "Nuages ; belle couche à la Gemmi et fond de Loèche blanc, neige mince et irrégulière à Oeschinen (1680 m)."
   },
   {
    "name": "Zermatt",
    "lat": 45.99,
    "lon": 7.72,
    "r_km": 20,
-   "snowS": 2600,
-   "note": "Éclaircies ; neige mince, herbe qui perce au soleil à Schönbiel (2700 m), neige continue au nord."
+   "snowS": 2700,
+   "windAbove": 2700,
+   "note": "Nuages ; neige soufflée à Schönbiel (2700 m), herbe qui perce, glaciers bien blancs au Gornergrat."
   },
   {
-   "name": "Emmental, Sörenberg (Marbachegg)",
+   "name": "Emmental, Sörenberg (Marbachegg, Brienzer Rothorn)",
    "lat": 46.8,
    "lon": 7.92,
    "r_km": 20,
-   "snowN": 1400,
-   "snowS": 1500,
-   "note": "Nuages ; prés de nouveau blancs à 1470 m, Brienzer Rothorn dans le brouillard."
+   "snowN": 1200,
+   "snowS": 1400,
+   "windAbove": 2200,
+   "note": "Soleil ; neige continue à 1470 m, arête sculptée par le vent au Brienzer Rothorn."
   },
   {
    "name": "Haute altitude bernoise (Mönchsjoch)",
    "lat": 46.55,
    "lon": 8.0,
    "r_km": 12,
-   "note": "Jungfraujoch dans les nuages ; glacier bien blanc au Mönchsjoch, rochers dégarnis."
+   "note": "Jungfraujoch et Mönchsjoch presque entièrement dans les nuages."
   },
   {
    "name": "Saas (Hohsaas)",
@@ -97,15 +105,23 @@
    "lon": 7.99,
    "r_km": 15,
    "windAbove": 2800,
-   "note": "Éclaircies ; neige mince, versants et arêtes pierreux vers 3000 m."
+   "note": "Couvert ; neige mince, versants et arêtes pierreux autour de 3000 m."
+  },
+  {
+   "name": "Simplon (Hübschhorn)",
+   "lat": 46.24,
+   "lon": 8.05,
+   "r_km": 15,
+   "windAbove": 2900,
+   "note": "Couvert, visibilité correcte ; versants blancs autour du col, pierres et arêtes à nu plus haut."
   },
   {
    "name": "Aletsch, Belalp",
    "lat": 46.4,
    "lon": 8.04,
    "r_km": 15,
-   "windAbove": 2850,
-   "note": "Éclaircies ; belle couche vers 2650 m, pierres apparentes sur l'arête au-dessus."
+   "windAbove": 2700,
+   "note": "Couvert ; belle couche vers 2650 m, pierres apparentes sur l'arête du Bettmerhorn."
   },
   {
    "name": "Grimsel (Oberaar)",
@@ -113,24 +129,32 @@
    "lon": 8.26,
    "r_km": 12,
    "windAbove": 2500,
-   "note": "Éclaircies ; bonne couche fraîche, dos et arêtes pierreux plus haut."
+   "note": "Nuages, lumière plate ; bonne couche, rochers à nu sur les dos."
   },
   {
-   "name": "Suisse centrale (Wildspitz)",
+   "name": "Engelberg (Titlis)",
+   "lat": 46.77,
+   "lon": 8.43,
+   "r_km": 12,
+   "note": "Dans les nuages ; neige fraîche à 3060 m."
+  },
+  {
+   "name": "Suisse centrale (Rigi, Wildspitz)",
    "lat": 47.05,
    "lon": 8.55,
    "r_km": 20,
-   "snowN": 1450,
-   "snowS": 1600,
+   "snowN": 1350,
+   "snowS": 1550,
    "windAbove": 1550,
-   "note": "Rigi dans le brouillard ; neige fraîche mince, herbe qui perce sur la crête à 1580 m."
+   "note": "Éclaircies ; neige continue vers 1500 m au Rigi, crête de la Wildspitz presque dégarnie, prés verts en bas."
   },
   {
    "name": "Andermatt (Gemsstock)",
    "lat": 46.6,
    "lon": 8.61,
    "r_km": 15,
-   "note": "Nuages ; neige fraîche, arêtes rocheuses vers 2900 m."
+   "windAbove": 2900,
+   "note": "Nuages qui se déchirent ; bonne couche, arêtes rocheuses vers 2900 m."
   },
   {
    "name": "Schächental (Weissenboden)",
@@ -138,60 +162,84 @@
    "lon": 8.76,
    "r_km": 15,
    "snowN": 1400,
-   "snowS": 1650,
-   "note": "Couvert ; bonne couche continue à 1720 m, visibilité correcte."
+   "snowS": 1600,
+   "note": "Éclaircies ; bonne couche continue à 1720 m."
   },
   {
    "name": "Surselva (Disentis)",
    "lat": 46.73,
    "lon": 8.83,
    "r_km": 15,
-   "note": "Nuages élevés ; belle couche continue vers 2200 m."
+   "snowN": 1300,
+   "snowS": 1500,
+   "note": "Éclaircies ; belle couche continue vers 2200 m."
+  },
+  {
+   "name": "Tessin (Monte Tamaro, Pizzo Matro)",
+   "lat": 46.25,
+   "lon": 8.9,
+   "r_km": 25,
+   "snowN": 1400,
+   "snowS": 1700,
+   "note": "Soleil ; neige fraîche sur les crêtes, continue dès 1700-1800 m, fonds de vallée sans neige."
   },
   {
    "name": "Glaris (Braunwald)",
    "lat": 46.94,
    "lon": 8.98,
    "r_km": 15,
-   "note": "Nuages ; belle couche vers 1900 m, quelques rochers à nu."
+   "snowN": 1400,
+   "snowS": 1600,
+   "note": "Soleil voilé ; belle couche vers 1900 m, quelques rochers à nu."
   },
   {
    "name": "San Bernardino, Splügen",
    "lat": 46.5,
    "lon": 9.28,
    "r_km": 20,
-   "note": "Nuages, lumière plate ; belle couche continue vers 2150-2300 m."
+   "snowN": 1500,
+   "snowS": 1700,
+   "note": "Soleil ; belle couche continue vers 2150-2300 m, surface travaillée par le vent par endroits."
   },
   {
    "name": "Flumserberg, Flims-Laax",
    "lat": 47.0,
    "lon": 9.25,
    "r_km": 20,
-   "note": "Dans les nuages ; neige fraîche à 2200 m, visibilité presque nulle."
+   "snowN": 1500,
+   "snowS": 1700,
+   "windAbove": 2200,
+   "note": "Soleil ; belle couche, herbe à nu et neige soufflée sur les crêtes du Leist (2200 m)."
   },
   {
    "name": "Alpstein (Säntis, Kronberg)",
    "lat": 47.27,
    "lon": 9.34,
    "r_km": 15,
-   "snowN": 1400,
-   "snowS": 1600,
-   "note": "Nuages ; Kronberg blanchi jusqu'à la crête (1660 m), couche mince, Säntis dans le brouillard."
+   "snowN": 1100,
+   "snowS": 1400,
+   "windAbove": 1650,
+   "note": "Soleil ; prés blancs jusque dans la vallée, crête du Kronberg en partie dégarnie."
   },
   {
    "name": "Rätikon (Malbun)",
    "lat": 47.1,
    "lon": 9.62,
    "r_km": 12,
-   "note": "Nuages ; belle couche fraîche à 1990 m."
+   "snowN": 1500,
+   "snowS": 1700,
+   "windAbove": 1950,
+   "note": "Soleil ; neige soulevée par le vent sur toutes les crêtes, accumulations visibles à 1990 m."
   },
   {
    "name": "Lenzerheide, Arosa",
    "lat": 46.76,
    "lon": 9.63,
    "r_km": 18,
-   "windAbove": 2650,
-   "note": "Éclaircies à Arosa ; belle couche dans les cuvettes, crêtes pierreuses dès 2650 m."
+   "snowN": 1500,
+   "snowS": 1700,
+   "windAbove": 2500,
+   "note": "Soleil ; belle couche dans les cuvettes, neige soulevée par le vent sur les crêtes."
   },
   {
    "name": "Bregaglia, Haute-Engadine, Albula",
@@ -199,18 +247,18 @@
    "lon": 9.75,
    "r_km": 25,
    "snowN": 1600,
-   "snowS": 1850,
-   "note": "Couvert ; bonne couche à Albigna (2170 m) et à l'Albula (1790 m), nuages à Saint-Moritz."
+   "snowS": 1800,
+   "note": "Soleil ; belle couche à Albigna (2170 m), à l'Albula (1790 m) et au-dessus de Saint-Moritz."
   },
   {
    "name": "Basse-Engadine (Scuol)",
    "lat": 46.8,
    "lon": 10.29,
    "r_km": 20,
-   "snowN": 1400,
-   "snowS": 1450,
-   "note": "Il neige faiblement ; prés blancs dès 1440 m, couche mince sur les pentes sud."
+   "snowN": 1350,
+   "snowS": 1600,
+   "note": "Soleil ; prés blancs à Ftan (1650 m), talus sud qui percent, couche mince à Sent (1440 m)."
   }
  ],
- "summary": "Neige fraîche la nuit et ce matin, nuages bas presque partout : beaucoup de webcams sont dans le brouillard, éclaircies en Valais, au Grimsel et à Arosa. Les prés sont de nouveau blancs dès 1300-1450 m, mais la couche y reste mince. Belle couche continue vers 2200-2300 m à Verbier, à la Gemmi, à Splügen et à Disentis. Neige mince et herbe qui perce au soleil vers Zermatt jusqu'à 2600-2700 m. Crêtes dégarnies dès 1550 m en Suisse centrale, 2100-2250 m dans le Chablais et à Crans, 2500-2850 m au Grimsel, à Arosa, à Saas et à Aletsch."
+ "summary": "Soleil à l'est, au Tessin et des éclaircies sur les Préalpes ; nuages sur les hauts sommets du Valais, de l'Oberland et du Gothard. Belle couche continue vers 1400-1700 m dans la plupart des régions et jusque vers 1000 m dans le Jura, mais mince en bas. Le vent transporte de la neige : crêtes qui fument à Malbun, à Arosa et à La Berra, accumulations visibles vers 2000 m à Malbun. Crêtes dégarnies dès 1550-1650 m en Suisse centrale et au Kronberg, 2100-2200 m dans le Chablais et au Flumserberg, 2700-2900 m en Valais. Herbe qui perce à Zermatt jusque vers 2700 m."
 }
