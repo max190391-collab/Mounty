@@ -494,9 +494,10 @@ async function loadWeather() {
  });
 }
 const _wxC = new Map(), _wiC = new Map();
-function memo(m, f, lat, lon) { const k = Math.round(lat * 100) * 1000 + Math.round(lon * 100); if (m.has(k)) return m.get(k); const v = f(lat, lon); m.set(k, v); return v; }
+// calculé au centre de la maille (1 km environ), pas au premier point demandé : même résultat quel que soit l'ordre des calculs
+function memo(m, f, lat, lon) { const a = Math.round(lat * 100), o = Math.round(lon * 100), k = a * 1000 + o; if (m.has(k)) return m.get(k); const v = f(a / 100, o / 100); m.set(k, v); return v; }
 function nearestWx(lat, lon) { return memo(_wxC, nearestWx0, lat, lon); }
-function windAt(lat, lon, z) { const zb = Math.round(z / 400), k = Math.round(lat * 100) * 1e5 + Math.round(lon * 100) * 10 + zb; if (_wiC.has(k)) return _wiC.get(k); const v = windAt0(lat, lon, zb * 400); _wiC.set(k, v); return v; }
+function windAt(lat, lon, z) { const zb = Math.round(z / 400), a = Math.round(lat * 100), o = Math.round(lon * 100), k = a * 1e6 + o * 100 + zb; if (_wiC.has(k)) return _wiC.get(k); const v = windAt0(a / 100, o / 100, zb * 400); _wiC.set(k, v); return v; }
 function nearestWx0(lat, lon) { let best = null, bd = 1e9; for (const w of S.wx) { const d = kmDist(lat, lon, w.lat, w.lon); if (d < bd) { bd = d; best = w; } } return best; }
 function windAt0(lat, lon, z) {
  // station de vent IMIS la plus représentative : proche (< 20 km) et d'altitude comparable (1 km d'écart ≈ 10 km de distance)
@@ -531,22 +532,25 @@ const ageTxt = d => { const a = Math.floor((new Date(new Date().toLocaleDateStri
 // Limite de la neige skiable d'après les sorties Camptocamp récentes (≤ 5 jours, ≤ 8 km, « skis aux pieds dès »), par groupe d'exposition
 const _c2cC = new Map();
 const _fmC = new Map();
+// la maille ne sert qu'à présélectionner les stations (2 km et 160 m de marge) : distance et altitude sont vérifiées pour chaque point, le résultat ne dépend pas de l'ordre des calculs
 function freshMeasured(lat, lon, z) {
- const k = Math.round(lat * 40) * 1e6 + Math.round(lon * 40) * 100 + Math.round(z / 300); if (_fmC.has(k)) return _fmC.get(k);
+ const a = Math.round(lat * 40), o = Math.round(lon * 40), h = Math.round(z / 300), k = a * 1e6 + o * 100 + h;
+ let l = _fmC.get(k); if (!l) _fmC.set(k, l = (SNOW?.stations || []).filter(s => s.hn72 != null && Math.abs(s.z - h * 300) <= 560 && kmDist(a / 40, o / 40, s.lat, s.lon) <= 17));
  let v = null;
- for (const s of SNOW?.stations || []) { if (s.hn72 == null || Math.abs(s.z - z) > 400 || kmDist(lat, lon, s.lat, s.lon) > 15) continue; v = Math.max(v ?? 0, s.hn72); }
- _fmC.set(k, v); return v;
+ for (const s of l) { if (Math.abs(s.z - z) > 400 || kmDist(lat, lon, s.lat, s.lon) > 15) continue; v = Math.max(v ?? 0, s.hn72); }
+ return v;
 }
 function c2cLine(lat, lon) {
- const k = Math.round(lat * 50) * 1e4 + Math.round(lon * 50); if (_c2cC.has(k)) return _c2cC.get(k);
+ const a = Math.round(lat * 50), b = Math.round(lon * 50), k = a * 1e4 + b;
+ let l = _c2cC.get(k); if (!l) _c2cC.set(k, l = (SNOW?.c2c || []).filter(o => o.upSnow && ageDays(o.date) <= Math.min(3, S.fieldDays) + 1 && kmDist(a / 50, b / 50, o.lat, o.lon) <= 10));
  let N = null, Sd = null;
- for (const o of SNOW?.c2c || []) {
-  if (!o.upSnow || ageDays(o.date) > Math.min(3, S.fieldDays) + 1 || kmDist(lat, lon, o.lat, o.lon) > 8) continue;
+ for (const o of l) {
+  if (kmDist(lat, lon, o.lat, o.lon) > 8) continue;
   const sh = (o.ori || []).some(a => SHADY.includes(a)), su = (o.ori || []).some(a => SUNNY.includes(a));
   if (sh || !o.ori?.length) N = N == null ? o.upSnow : Math.min(N, o.upSnow);
   if (su) Sd = Sd == null ? o.upSnow : Math.min(Sd, o.upSnow);
  }
- const v = N == null && Sd == null ? null : {N, S: Sd}; _c2cC.set(k, v); return v;
+ return N == null && Sd == null ? null : {N, S: Sd};
 }
 function obsHtml() {
  if (!OBS) return '';
