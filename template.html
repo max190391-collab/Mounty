@@ -500,11 +500,13 @@ function windAt(lat, lon, z) { const zb = Math.round(z / 400), k = Math.round(la
 function nearestWx0(lat, lon) { let best = null, bd = 1e9; for (const w of S.wx) { const d = kmDist(lat, lon, w.lat, w.lon); if (d < bd) { bd = d; best = w; } } return best; }
 function windAt0(lat, lon, z) {
  // station de vent IMIS la plus représentative : proche (< 20 km) et d'altitude comparable (1 km d'écart ≈ 10 km de distance)
- let best = null, bd = 1e9;
+ let best = null, bd = 1e9, near2 = null, nd = 1e9;
  // au-delà du lendemain, le vent mesuré ces 3 derniers jours ne dit plus rien : modèle seul
- if (S.dayOff < 2) for (const s of S.wind) { const d = kmDist(lat, lon, s.lat, s.lon); if (d > 20) continue; const sc = d + Math.abs(s.z - z) / 100; if (sc < bd) { bd = sc; best = s; } }
+ if (S.dayOff < 2) for (const s of S.wind) { const d = kmDist(lat, lon, s.lat, s.lon); if (d > 20) continue; const sc = d + Math.abs(s.z - z) / 100; if (sc < bd) { near2 = best; nd = bd; bd = sc; best = s; } else if (sc < nd) { nd = sc; near2 = s; } }
+ // « poudreuse ventée » : la plus ventée des deux stations proches décide (top), une station abritée peut manquer une tempête
+ const windier = best && near2 && nd < 25 && near2.wMax > best.wMax ? near2 : null;
  const w = nearestWx0(lat, lon);
- if (best && bd < 25) return {from: best.wFrom, transport: best.wTransportH >= 3 || best.wMax >= 40, max: best.wMax, src: `mesuré à ${best.name} (${best.z} m)`, fcst: w && w.windNoon >= 35 ? w.dirNoon : null};
+ if (best && bd < 25) return {from: best.wFrom, transport: best.wTransportH >= 3 || best.wMax >= 40, max: best.wMax, top: windier ? windier.wMax : best.wMax, topSrc: windier ? `${windier.name} (${windier.z} m)` : null, src: `mesuré à ${best.name} (${best.z} m)`, fcst: w && w.windNoon >= 35 ? w.dirNoon : null};
  if (w) {
   // le vent du modèle est celui de l'altitude du point de grille : on l'augmente au-dessus, on le réduit en dessous
   const k = clamp(1 + (z - w.elev) / 2500, .7, 1.5), wm = Math.round(w.windMax * k), gm = w.gustMax * k;
@@ -748,7 +750,7 @@ function evaluate(lat, lon, z, slope, aspDeg, f) {
   else if (SHADY.includes(asp) && z >= 1500 && (w ? w.fzl14 < z + 200 : true)) type = 'cold_old';
   else type = 'old';
   // grosse chute récente et vent modéré (retours du 20 au 24/12, accord de Max le 26/12) : le vent n'abîme pas toute la pente. Le risque reste calculé à part.
-  if (['wind_slab', 'wind_affected', 'wind_crust'].includes(type) && fresh >= 15 && wind && wind.max * _kw < 50 && !(sunny && sunToday && meltPast())) type = 'powder_wind';
+  if (['wind_slab', 'wind_affected', 'wind_crust'].includes(type) && fresh >= 15 && wind && (wind.top ?? wind.max) * _kw < 50 && !(sunny && sunToday && meltPast())) type = 'powder_wind';
   if (S.period === 'pm' && type === 'spring' && (eT ? eT.pm > 220 : w?.today && w.today.fmax > z + 600)) type = 'wet';
   // croûte annoncée par le bulletin : elle l'emporte sur la neige calculée, pas sur une neige déjà humide ou une croûte de pluie
   if (['powder', 'powder_wind', 'cold_old', 'old', 'wind_slab', 'wind_affected', 'wind_crust'].includes(type)) { crust = bulletinCrust(f, w, z, fresh); if (crust) type = 'sun_crust'; }
@@ -1951,7 +1953,7 @@ async function pointInfo(ll) {
   <b>Neige estimée</b><span>${r.hs != null ? '≈ ' + r.hs + ' cm' : '–'}</span>
   <b>Neige fraîche 72 h</b><span>${Math.round(r.fresh)} cm (modèle à cette altitude)${r.rain >= 2 ? ` · pluie ${Math.round(r.rain)} mm` : ''}</span>${r.crust ? `<b>Croûte</b><span>annoncée ${r.crust.part ? 'par endroits ' : ''}par le SLF sous ${r.crust.z} m (bulletin du ${esc(new Date(r.crust.date + 'T12:00:00').toLocaleDateString('fr-CH', {day: 'numeric', month: 'long'}))}), pas encore recouverte de 10 cm de neige</span>` : ''}
   ${r.sun ? `<b>Au soleil</b><span>${esc(sunTxt(sunHours(ll.lat, ll.lng, s, a)))}, relief compris, si le ciel est dégagé</span><b>Soleil reçu</b><span>${r.sun.flat ? Math.round(100 * r.sun.rad / r.sun.flat) : '–'} % de ce que reçoit un terrain plat (soleil du ${esc(S.day.toLocaleDateString('fr-CH', {day: 'numeric', month: 'long'}))}, nuages compris) · ${r.sun.refroze ? 'regel cette nuit' : 'pas de regel cette nuit'}</span>` : ''}
-  <b>Vent</b><span>${r.wind ? `${esc(r.wind.src)}, max ${r.wind.max} km/h du ${esc(ASP_FR[sector(r.wind.from)])} → ${['sous le vent', 'de côté', 'au vent'][r.rel]}` : '–'}</span>
+  <b>Vent</b><span>${r.wind ? `${esc(r.wind.src)}, max ${r.wind.max} km/h du ${esc(ASP_FR[sector(r.wind.from)])} → ${['sous le vent', 'de côté', 'au vent'][r.rel]}${r.wind.topSrc ? ` ; ${r.wind.top} km/h à ${esc(r.wind.topSrc)}` : ''}` : '–'}</span>
   <b>Région SLF</b><span>${esc(p ? p.regions.map(x => x.name).join(', ') : '–')}</span>
   <b>Danger</b><span>${d.lvl ? `<span class="lvl" style="background:${LVL_COL[d.lvl]}">${d.lvl}${d.sub === 'plus' ? '+' : d.sub === 'minus' ? '−' : ''}</span> ${LVL_NAME[d.lvl]}` : '–'}</span></div>
   ${reasons.length ? '<ul>' + reasons.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''}

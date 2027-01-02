@@ -39,7 +39,7 @@ const out=await p.evaluate(async([R,KL,GE,TY])=>{const{S,evaluate,findRegion,set
  const parois=h=>T=>{let m=0;T.forEach((t,i)=>{const a=((t.az*180/Math.PI+360)%360)/10,j=Math.floor(a)%36,u=(h.charCodeAt(j)-48)*1.5,v=(h.charCodeAt((j+1)%36)-48)*1.5;if(Math.asin(t.se)*180/Math.PI<u+(v-u)*(a%1))m|=1<<i});return m};
  // vent dans la forme réelle du terrain : [type corrigé, 0 rien / 1 neige déposée / 2 neige arrachée / 3 vent canalisé dans le couloir]
  // après 15 cm de neige, un vent moyen de moins de 50 km/h ne change pas toute la surface (33 retours du 20 au 24/12, accord de Max le 26/12)
- const vent=(e,z,asp,ab,g)=>{const r=vent0(e,z,asp,ab,g);return e.fresh>=15&&(e.wind?.max??0)<50&&['wind_slab','wind_crust','wind_affected'].includes(r[0])?['powder_wind',r[1],r[0]]:r};
+ const vent=(e,z,asp,ab,g)=>{const r=vent0(e,z,asp,ab,g);return e.fresh>=15&&(e.wind?.top??e.wind?.max??0)<50&&['wind_slab','wind_crust','wind_affected'].includes(r[0])?['powder_wind',r[1],r[0]]:r};
  const vent0=(e,z,asp,ab,g)=>{const v=e.wind,t=e.type;if(!v?.transport||v.from==null||z<1800||!['powder','powder_wind','cold_old','old','wind_slab','wind_crust','wind_affected'].includes(t))return[t,0];
   const a=(ab.charCodeAt(Math.round(v.from/45)%8)-97)*5,axe=Math.abs(((v.from-asp+540)%360)-180)<=40,c=g===2&&axe?3:a>=20?1:a<=5?2:0;if(t==='powder'&&z<2400)return[t,0,c===1?'wind_slab':c?'wind_crust':null]; // peu ventée d'après le moteur : l'effet du vent reste dans la fourchette
   return[c===1?'wind_slab':c?'wind_crust':t[0]==='w'?'wind_affected':t,c]};
